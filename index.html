@@ -3968,9 +3968,9 @@ function updateHeli(dt) {
 
 /* ---------- airport & aircraft ---------- */
 const AIR = {
-  avioneta: { name: 'Avioneta',    max: 34, acc: 7,  takeoff: 15, turn: 0.8, back: 15, seat: { x: 0, y: 0.7, z: -1.0, s: 0.85 } },
-  jet:      { name: 'Jet privado', max: 52, acc: 11, takeoff: 22, turn: 0.6, back: 19, seat: { x: 0, y: 0.95, z: -4.2, s: 0.85 } },
-  heli:     { name: 'Helicóptero', max: 22, acc: 9,  back: 13, lift: 1.45, seat: { x: -0.45, y: -1.3, z: -1.8, s: 0.85 } }
+  avioneta: { name: 'Avioneta',    max: 34, acc: 7,  takeoff: 15, turn: 0.8, back: 15, nose: 3.6, seat: { x: 0, y: 0.7, z: -1.0, s: 0.85 } },
+  jet:      { name: 'Jet privado', max: 52, acc: 11, takeoff: 22, turn: 0.6, back: 19, nose: 6, seat: { x: 0, y: 0.95, z: -4.2, s: 0.85 } },
+  heli:     { name: 'Helicóptero', max: 22, acc: 9,  back: 13, nose: 2.6, lift: 1.45, seat: { x: -0.45, y: -1.3, z: -1.8, s: 0.85 } }
 };
 const aircraft = [];
 function makePlane(kind) {
@@ -4084,7 +4084,7 @@ function updateAir(dt) {
     if (a.rotor) { a.rotor.rotation.y += dt * 26 * a.spin; a.tail.rotation.x += dt * 30 * a.spin; }
   }
   const a = player.air; if (!a || state !== 'play') return;
-  const S = AIR[a.type], turn = input.r - input.l, px = a.x, pz = a.z;
+  const S = AIR[a.type], turn = input.r - input.l, px = a.x, pz = a.z, pyaw = a.yaw;
   let ground = hgt(a.x, a.z), alt = a.y - ground;
   if (a.type === 'heli') {
     const tgt = player.gas && alt > 0.5 ? S.max : 0;
@@ -4094,13 +4094,17 @@ function updateAir(dt) {
     a.pitch += (-(a.speed / S.max) * 0.22 - a.pitch) * Math.min(1, dt * 3);
     a.roll += (-turn * 0.22 - a.roll) * Math.min(1, dt * 3);
   } else {
-    a.speed = clamp(a.speed + (player.gas ? S.acc : alt < 0.3 ? -6 : -2) * dt, 0, S.max);
-    if (input.down && alt < 0.3) a.speed = Math.max(0, a.speed - 10 * dt);
-    if (alt < 0.3) {
-      a.yaw -= turn * 1.1 * dt * clamp(a.speed / 5, 0, 1);
+    if (alt < 0.3) {   // en tierra: ▼ frena y, ya parado, mete marcha atrás (hasta 5 m/s) para destrabarse
+      if (input.down && a.speed > 0.3) a.speed = Math.max(0, a.speed - 10 * dt);
+      else if (input.down) { if (player.gas) { player.gas = false; bF.classList.remove('on'); } a.speed = Math.max(-5, a.speed - 3 * dt); }
+      else if (player.gas) a.speed = Math.min(S.max, a.speed + (a.speed < 0 ? 8 : S.acc) * dt);
+      else a.speed -= Math.sign(a.speed) * Math.min(Math.abs(a.speed), 6 * dt);
+      // gira aunque esté quieto (como carreteando con un motor más que el otro); en reversa la cola va para el otro lado
+      a.yaw -= turn * 1.1 * dt * Math.max(0.8, clamp(Math.abs(a.speed) / 5, 0, 1)) * (a.speed < -0.2 ? -1 : 1);
       a.vy = input.up && a.speed > S.takeoff ? 5 : 0;
       a.roll *= 0.9; a.pitch += ((input.up && a.speed > S.takeoff * 0.85 ? 0.12 : 0) - a.pitch) * Math.min(1, dt * 4);
     } else {
+      a.speed = clamp(a.speed + (player.gas ? S.acc : -2) * dt, 0, S.max);
       a.yaw -= turn * S.turn * dt;
       a.vy = ((input.up ? 1 : 0) - (input.down ? 1 : 0)) * a.speed * 0.32;
       if (a.speed < S.takeoff * 0.8) a.vy -= 10;   // too slow: the wings stop lifting
@@ -4116,7 +4120,15 @@ function updateAir(dt) {
   }
   a.y = Math.min(a.y, ground + 90);
   alt = a.y - ground;
-  if (alt < 14 && solidAt(a.x, a.z)) { a.x = px; a.z = pz; sfx('crash'); shake = 0.4; burst(a.x, alt + 1, a.z, 0xffd23c, 6, 3); a.speed *= -0.25; }
+  if (alt < 14) {   // choques: el centro y la trompa. Solo frena lo que METE un punto en algo sólido; salir siempre se puede
+    const pts = (x, z, yw) => [solidAt(x, z), solidAt(x - Math.sin(yw) * S.nose, z - Math.cos(yw) * S.nose)];
+    const was = pts(px, pz, pyaw), now = pts(a.x, a.z, a.yaw);
+    if ((now[0] && !was[0]) || (now[1] && !was[1])) {
+      a.x = px; a.z = pz; a.yaw = pyaw;
+      if (Math.abs(a.speed) > 2) { sfx('crash'); shake = 0.4; burst(a.x, alt + 1, a.z, 0xffd23c, 6, 3); a.speed = -Math.sign(a.speed) * Math.min(3, Math.abs(a.speed) * 0.25); }
+      else a.speed = 0;
+    }
+  }
   if (alt < 0.5) { a.z = Math.min(a.z, SHORE); a.x = clamp(a.x, SHORE_W, SHORE_E); }
   placeAir(a);
   player.x = a.x; player.z = a.z; player.yaw = a.yaw; player.h = cardinal(a.yaw);
@@ -5289,8 +5301,8 @@ function updatePlayer(dt) {
     setTurnMode(false);
     const a = player.air, S = AIR[a.type], alt = a.y - hgt(a.x, a.z);
     setCtx(alt < 0.4 && Math.abs(a.speed) < 3 ? 'BAJARSE' : null, exitAir);
-    const t = carHintT > 0 ? (a.type === 'heli' ? '▲ AVANZAR · ◀ ▶ GIRAR · PIÑA SUBE · PATADA BAJA' : '▲ MOTOR · ◀ ▶ GIRAR · PIÑA DESPEGA · PATADA BAJA')
-      : S.name.toUpperCase() + ' · ' + Math.round(Math.abs(a.speed) * 8) + ' KM/H · ' + Math.round(alt) + ' M';
+    const t = carHintT > 0 ? (a.type === 'heli' ? '▲ AVANZAR · ◀ ▶ GIRAR · PIÑA SUBE · PATADA BAJA' : '▲ MOTOR · ▼ FRENO Y MARCHA ATRÁS · ◀ ▶ GIRAR · PIÑA DESPEGA')
+      : S.name.toUpperCase() + ' · ' + (a.speed < -0.2 ? 'MARCHA ATRÁS' : Math.round(Math.abs(a.speed) * 8) + ' KM/H') + ' · ' + Math.round(alt) + ' M';
     if (hintEl.textContent !== t) hintEl.textContent = t;
     hintEl.hidden = false; return;
   }
