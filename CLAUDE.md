@@ -47,7 +47,8 @@ aeropuerto/aviones → **negocios y robos** (`BIZ`, `bizOf`, `buildRoom`, `enter
   Choques: se revisan el centro y la trompa (`AIR[t].nose`) y solo se frena un movimiento que **mete** un punto en algo sólido (salir siempre se puede, así no se traban); a más de 2 m/s rebota un poco para atrás. El cartel dice "MARCHA ATRÁS".
 - **Disparar desde el auto:** con pistola o metralleta, el botón DISPARAR y la mira siguen en el auto; el tiro sale por la ventana hacia `camYaw + camLook` (`shotDir`), el personaje gira en el asiento y saca el brazo. Los tiros propios no dañan el auto propio.
 - **Dos armas de fuego a la vez:** `player.guns` guarda pistola y metralleta, cada una con sus balas; `player.gun` es la que está en la mano. Botón chico `#bW` arriba de DISPARAR (muestra a cuál cambiás) o tecla Q (`swapGun`). Si la de la mano se queda sin balas, cambia sola a la otra. Agarrar del piso un arma que no tenés la suma y la pone en la mano; una que ya tenés solo suma un cargador a esa arma. Las balas de la armería van al arma de la mano.
-- **Plata inicial:** se arranca cada partida con $500 (`startGame`; `player.earned` arranca en 0).
+- **Plata inicial:** se arranca cada partida con $500 (`startGame`; `player.earned` arranca en 0) y con una **pistola cargada** (`equipGun('pistola')`).
+- **Caminar:** velocidad a pie 4,6 → 6,2 m/s (sube con el tiempo de juego), de costado 6,8, para atrás 3,8; adentro de los locales 4,2.
 - **Negocios robables:** kioscos, almacenes, farmacias, joyerías, casas de cambio (fachadas por `bizOf`, deterministas), minimercado de las nafta,
   supermercados y **3 bancos fijos**: chico `(-1,-1)` centro, mediano `(5,2)` paseo, grande `(6,-5)` microcentro.
   Interior = escena Three aparte (`room.scene`, `state === 'inside'`); el mundo de afuera se congela.
@@ -82,8 +83,18 @@ aeropuerto/aviones → **negocios y robos** (`BIZ`, `bizOf`, `buildRoom`, `enter
   al norte, pasando `ZN = -13P`, la **sierra**. `fuera(x, z, m)` dice si un punto pasó la última calle (spawns, giros de los autos, arena).
   `enArena` frena los autos solo en las playas. `planTurn` no deja doblar hacia afuera de la ciudad.
 - **Villa Obrera** (`obrero`, i −13..−10, j −6..1): monoblocks (`buildMonoblocks`, `monoMat`) y canchitas caminables (`cancha` en `specialOf`/`buildSpecial`/`lotObs`).
-- **La sierra** (`sierra`, j·P < ZN): relieve = loma + `CERROS` (gaussianas) con la hoya del `LAGO`; malla propia (`armarSierra`), bosque instanciado (`ARBOLES_S`, también obstáculos),
-  ruta de montaña `RUTA_S` desde la calle x = 0 hasta un mirador, y el mar del norte (`SHORE_N`). El piso de calles queda hundido debajo (`updateGroundHeights`).
+- **La sierra** (`sierra`, z < ZN − HALF, hasta `SHORE_N = -1010`; se achicó y se rehízo): sección "la sierra" del código.
+  Relieve = `hgtBase` (loma + `CERROS`) + planitos (`PLANOS_S`: `PUEBLO`, `MIRADOR_S`, `CAMPING`) + hoya del `LAGO` + cauce del `ARROYO` (`baseS`);
+  `armarRelieveSierra` lo precalcula en una grilla de 2 m (`SIERRA_H`, `hgtGrid`) y **las rutas lo aplanan** (banquina + talud). `hgt()` usa la grilla en la sierra.
+  Rutas en `RUTAS_S` (control → `curvaS`, puntos cada 3 m, alturas suavizadas en `alturasRutas`, búsqueda con `rutaCerca`):
+  `lazo` (circuito asfaltado: sale de la calle x = 0, cruza el pueblo, sube el Cerro Alto, vuelve por la costa norte con puente sobre el arroyo, baja por el bosque y entra por x = −8P),
+  `mirador` (desvío al mirador), `sendero` y `camping` (tierra, angostos). Barandas automáticas donde hay barranco y carteles de curva.
+  Zonas: Pueblo del Valle (casitas `casitaS`, plaza con capilla, **almacén robable** `almacen@77,-77`, surtidor, vecinos `spawnAldeanos` y autos estacionados),
+  el lago (muelle y botes), el bosque cerrado al oeste (`bosqueF`, árboles cada ~5,4 m: el auto apenas pasa), camping con cabañas y carpas, Cerro Alto pelado con piedras y antenas.
+  Obstáculos en `OBS_S` (grilla de 16 m: círculos, cajas y segmentos) → `empujarSierra` (desde `clampWalk`) y `solidoSierra` (desde `solidAt`).
+  Árboles y piedras en mallas combinadas por zona de 64 m (`mallasCombinadas`), suelo en parches de 128 m; `updateSierraChunks` muestra solo lo cercano. Lo estático se fusiona por material (`fusionarGrupo`).
+  Mapas: `SMAPA` (dibujo de la sierra a 4 m/px) + `dibujarSierraEn`. Nombres de zona: pueblo, lago, mirador, camping, bosque, cerro.
+  **Picadas en la sierra:** si te desafían manejando en la sierra (pasa 3× más seguido), se corre por el lazo hasta una salida a la ciudad (`rutaPicadaSierra`, `setupRaceSierra`).
 - **Autopista del Sur elevada** (`AU`, `auElev`, `deckAt`, `nivelEntidad`, `armarAutopistaSur`): por el medio de la fila j = 3 (zona `bajoau`, estacionamientos debajo),
   a 5 m, con bajadas en las dos costas y en el cruce a nivel con la calle x = 0. Autos y jugador tienen `nivel`/`y`; arriba circulan autos `state 'au'` (`spawnAutoAU`).
 - **Aeropuerto** más grande (`AP`: i −9..−6, j −6..1, pista en `RWX = -400`, terminal con mangas, torre, dos hangares) y **puerto** más ancho (`PORT` hasta 12P, 4 grúas, 3 buques).
@@ -100,6 +111,7 @@ De esa rama se pueden reusar ideas (relieve con sierra y lago, autopistas elevad
 
 - [ ] **Helicóptero divertido:** hoy solo se lo pierde metiéndose en callejones. Pensar formas de escapar o pelearlo (esconderse bajo techos/túneles, derribarlo, que se vaya tras un tiempo, etc.).
 - [ ] **Dificultad de la policía:** seguir afinando con juego real (ya se bajó la velocidad de patrulleros).
+- [ ] Sierra: probar en celular real el rendimiento del bosque denso (con gráficos por software rinde ~la mitad que la sierra vieja). Ideas: tránsito por el lazo, que el helicóptero no te vea bajo el bosque.
 - [ ] Opcional: abrir los jardines de barrio residencial y casitas (hoy cerrados por ligustrinas/cercas).
 - [ ] Ideas para trabajos: más tipos (policía, bomberos, delivery), racha de viajes con bonus, que los heridos aparezcan después de peleas reales.
 - [ ] Idea: que la estación de servicio repare el auto (hoy el daño solo se "cura" cambiando de vehículo).
