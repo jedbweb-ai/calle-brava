@@ -201,7 +201,7 @@ body.menu-open #hud,body.menu-open #controls,body.menu-open #hint,body.menu-open
   <div class="col">
     <div class="stat right"><span class="lbl">Plata</span><b id="money" class="cash">$0</b></div>
     <canvas id="map" width="224" height="224" aria-label="Mapa del barrio"></canvas>
-    <div id="wanted" hidden><span class="wl"><i></i><i></i><i></i></span><b id="wantedTxt">TE PERSIGUEN</b></div>
+    <div id="wanted" hidden><span class="wl"><i></i><i></i><i></i><i></i><i></i></span><b id="wantedTxt">TE PERSIGUEN</b></div>
   </div>
 </div>
 <div id="hint" hidden></div>
@@ -255,7 +255,7 @@ body.menu-open #hud,body.menu-open #controls,body.menu-open #hint,body.menu-open
       <span class="chip m">◀ ▶</span><span>Moverte de costado. Dos toques rápidos en ◀ giran a la izquierda; dos en ▶, a la derecha</span>
       <span class="chip m">MIRA</span><span>Arrastrá el dedo sobre la pantalla para girar la cámara (en la compu el juego toma el mouse: lo movés y gira, sin hacer clic; Esc lo suelta): el personaje gira con ella y la mira del centro marca adónde van los tiros y los golpes. Manejando, arrastrar solo mira a los costados</span>
       <span class="chip p">PIÑA</span><span>Golpe rápido. Con un arma en la mano, la usás</span>
-      <span class="chip m">DISPARAR</span><span>Con pistola o metralleta. Manejando también: sacás el arma por la ventana y tirás hacia la mira; arrastrá la pantalla para apuntar a los costados o para atrás. Si tenés pistola y metralleta, el botón chico de arriba (o la Q) cambia de una a otra; cada una guarda sus balas</span>
+      <span class="chip m">DISPARAR</span><span>Con pistola o metralleta. Manejando también: sacás el arma por la ventana y tirás hacia la mira; arrastrá la pantalla para apuntar a los costados o para atrás. Si tenés pistola y metralleta, el botón chico de arriba (o la Q) cambia de una a otra; cada una guarda sus balas. En la armería hay fusiles, bazuca, granadas y granadas de humo; las granadas se tiran hacia la mira</span>
       <span class="chip k">PATADA</span><span>Más alcance, más daño</span>
       <span class="chip c">$</span><span>Cada desmayado larga plata. Gastala en las armerías (el rombo amarillo): bates, espadas, pistolas, metralletas. En la calle también aparecen pistolas y metralletas tiradas: si ya tenés una, te suman balas</span>
       <span class="chip p">CHOQUES</span><span>Los autos se rompen con choques y tiros. Primero largan humo y después explotan, lastimando a todo lo que está cerca. Fijate el DAÑO arriba mientras manejás</span>
@@ -263,10 +263,10 @@ body.menu-open #hud,body.menu-open #controls,body.menu-open #hint,body.menu-open
       <span class="chip m">AVIÓN</span><span>En el aeropuerto, al oeste, hay avionetas, un jet y helicópteros. PIÑA sube, PATADA baja</span>
       <span class="chip c">GENTE</span><span>Si pegás, atropellás o disparás, algunos salen corriendo y otros se te vienen encima. Hay grupos de amigos charlando y caminando juntos</span>
       <span class="chip p">BANDAS</span><span>Los Rojos y Los Azules cuidan sus esquinas armados. Si tocás a uno, te tira toda la banda</span>
-      <span class="chip k">POLICÍA</span><span>Hay patrullas caminando y tres comisarías (cuadrado azul en el mapa). Solo te persiguen si te ven delinquir o te reconocen poco después. Escondete en los callejones. En nivel 3 llega el helicóptero (lo podés desactivar en Opciones)</span>
+      <span class="chip k">POLICÍA</span><span>Hay patrullas caminando y tres comisarías (cuadrado azul en el mapa). Solo te persiguen si te ven delinquir o te reconocen poco después. Escondete en los callejones o tirá una granada de humo: no ven a través y van a donde te vieron por última vez. Hay 5 niveles: en el 1 te persigue un patrullero, en el 2 y el 3 más; en el 4 llega la policía militar con fusiles y en el 5 más de todo. El helicóptero (nivel 5) viene apagado: se activa en Opciones</span>
       <span class="chip c">ROBO</span><span>Kioscos, almacenes, farmacias, joyerías, casas de cambio, minimercados, supers y tres bancos (el $ verde del mapa). Entrá, pegale a alguien o apuntá con el arma y te dan la plata: quedate cerca del mostrador hasta que te den todo. Unos se tiran al piso, otros huyen y otros pelean. Si suena la alarma llega la policía; en los bancos suena siempre y hay guardias armados</span>
       <span class="chip m">PICADA</span><span>Manejando, a veces te desafían a una carrera. Seguí las flechas hasta la meta</span>
-      <span class="chip c">TRABAJOS</span><span>Subite a un taxi o a una ambulancia (hay una en cada hospital) y te ofrecen un turno. Seguí la flecha y la luz amarilla, frená al lado de la persona para que suba y llevala a destino antes de que se acabe el tiempo. En el taxi, si llegás rápido y sin chocar, hay propina</span>
+      <span class="chip c">TRABAJOS</span><span>Subite a un taxi o a una ambulancia (hay una en cada hospital) y te ofrecen un turno. Seguí la flecha y la luz amarilla, frená al lado de la persona para que suba y llevala a destino antes de que se acabe el tiempo. En el taxi, si llegás rápido y sin chocar, hay propina. Con el pasajero arriba, pasar raspando gente, autos, árboles o postes sin tocarlos te da plata extra (y combo). Si te persigue la policía, el viaje paga mucho más</span>
     </div>
     <p>La ciudad: microcentro al este, paseo turístico y el puerto al sudeste, zona industrial más allá, barrios y aeropuerto al oeste, mansiones en la loma al norte, la playa al sur. Pasando la loma está la sierra: el Pueblo del Valle (con un almacén para robar), el lago, un bosque cerrado con senderos y un camping, y el Cerro Alto con el mirador. Su ruta es un circuito que sale y vuelve a la ciudad: ideal para picadas y para escaparte de la policía. Dos autopistas la cruzan. Tocá el minimapa (o la tecla M) para ver el mapa completo.</p>
     <span class="keys">Teclado: W caminar (mantener; dos toques: solo) / acelerar · S atrás/freno · Q cambiar de arma · A D o ← → costado y volante (dos toques: girar) · mouse: mirar y apuntar sin hacer clic (Esc lo suelta y pausa) · clic izquierdo disparar (sin arma de fuego: piña) · clic derecho patada · clic de la rueda piña · J piña (auto: freno, avión: subir) · K patada (avión: bajar) · E entrar o salir · F subir/bajar · L disparar · R recargar · P pausa</span>
@@ -353,8 +353,9 @@ const pick = a => a[(Math.random() * a.length) | 0];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 const hash = (i, j) => (Math.imul(i, 73856093) ^ Math.imul(j, 19349663) ^ 0x5bd1e995) >>> 0;
-const settings = { police: true, heli: true, gangs: true, races: true, traffic: true, sound: true, mouseSens: 1 };
+const settings = { police: true, heli: false, gangs: true, races: true, traffic: true, sound: true, mouseSens: 1 };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('calle-brava-settings') || '{}')); } catch (e) {}
+if (!settings.v5) { settings.heli = false; settings.v5 = 1; try { localStorage.setItem('calle-brava-settings', JSON.stringify(settings)); } catch (e) {} }   // el helicóptero ahora viene apagado
 
 /* ---------- city grid ----------
    Streets run along x = k*P and z = k*P. Each street is 14 wide: 8 of road, 3 of sidewalk each side.
@@ -564,6 +565,7 @@ function solidAt(x, z) {
   return true;
 }
 function losClear(ax, az, bx, bz) {
+  for (const h of humos) if (h.r > 2 && segDist(h.x, h.z, ax, az, bx, bz) < h.r * 0.85) return false;   // nadie ve a través del humo
   const n = Math.ceil(Math.hypot(bx - ax, bz - az) / 2);
   for (let k = 1; k < n; k++) { const u = k / n; if (solidAt(ax + (bx - ax) * u, az + (bz - az) * u)) return false; }
   return true;
@@ -2554,6 +2556,12 @@ const WEAPON_ICON = {
   curita: '<rect x="5" y="13" width="26" height="10" rx="5" fill="#f1c9a5" transform="rotate(-30 18 18)"/><circle cx="18" cy="18" r="2" fill="#c98a6a"/>',
   pistola: '<path d="M6 12h22v6H14l-2 10H7l2-10H6z" fill="#c9ccd2"/><path d="M27 12h3v3h-3z" fill="#888"/>',
   metralleta: '<path d="M3 13h26v5H3z" fill="#c9ccd2"/><path d="M10 18h5l-1 10h-4zM18 18h4v7h-4z" fill="#8d97a3"/><path d="M29 14h5v2h-5z" fill="#888"/>',
+  fusil: '<path d="M2 14h28v4H2z" fill="#c9ccd2"/><path d="M12 18h4l-1 9h-4zM20 18h3l1 6h-3z" fill="#8d97a3"/><path d="M2 13h6v7H2z" fill="#8d97a3"/><path d="M30 15h5v2h-5z" fill="#888"/>',
+  ruso: '<path d="M2 14h28v4H2z" fill="#c9ccd2"/><path d="M2 13h8v8H2z" fill="#d08a4a"/><path d="M16 18h4q1 6-3 9l-3-1q3-3 2-8z" fill="#8d97a3"/><path d="M30 15h5v2h-5z" fill="#888"/>',
+  bazuca: '<path d="M2 13h30v8H2z" fill="#5a6a3a"/><path d="M12 21h4v6h-4z" fill="#2b2b2b"/><path d="M30 11h4v12h-4z" fill="#3a4428"/>',
+  granada: '<ellipse cx="18" cy="21" rx="9" ry="10" fill="#4a5a32"/><path d="M14 11h8v3h-8z" fill="#888"/><path d="M22 9q6 0 6 6" stroke="#888" stroke-width="2" fill="none"/>',
+  humo: '<path d="M11 12h14v20H11z" fill="#9aa0a8"/><path d="M13 9h10v3H13z" fill="#555"/><circle cx="25" cy="7" r="4" fill="#ddd"/><circle cx="30" cy="10" r="3" fill="#eee"/>',
+  cohetes: '<path d="M6 16h20l6 2-6 2H6z" fill="#5a6a3a"/><path d="M6 14l-3-2v12l3-2z" fill="#c9483a"/>',
   balas: '<path d="M9 30V14l3-6 3 6v16zM16 30V14l3-6 3 6v16zM23 30V14l3-6 3 6v16z" fill="#ffc93c" stroke="#1d1b2e" stroke-width="1.2"/>',
   botiquin: '<rect x="6" y="10" width="24" height="18" rx="3" fill="#fff4e2"/><path d="M18 13v12M12 19h12" stroke="#ef5a3c" stroke-width="4"/>'
 };
@@ -2727,6 +2735,13 @@ function alarm(x, z, rad, shot, except) {
     else if (p.mood === 'flee' || shot) { p.scared = rand(6, 10); p.post = null; if (said++ < 2) pop(pick(SCREAMS), p.x, 2.7 * p.rig.s, p.z, 'talk'); }
   }
 }
+function asustar(x, z, rad) {   // algo que no hizo el jugador: la gente grita y se aleja, pero nadie te denuncia ni te busca pelea
+  let said = 0;
+  for (const p of peds) {
+    if (p.state === 'ko' || p.cop || p.gang || p.foe || p.culpable || p.manos || p.phone > 0 || p.medic || p.angry || Math.hypot(p.x - x, p.z - z) > rad) continue;
+    p.scared = rand(5, 8); p.post = null; if (said++ < 2) pop(pick(SCREAMS), p.x, 2.7 * p.rig.s, p.z, 'talk');
+  }
+}
 function makePed(rig, x, z, dx, dz, o = {}) {
   const tough = !!rig.tough, lat = lateralOf(x, z, dx);
   const p = {
@@ -2755,7 +2770,10 @@ function spawnPed() {
   const rig = randomRig(tough, tourist);
   const weapon = tough && Math.random() < 0.45 ? pick(['bate', 'cano', 'palo']) : null;
   if (weapon) hold(rig, weapon);
+  const pistolero = tough && !weapon && Math.random() < 0.3;   // algunos andan calzados
+  if (pistolero) darPistola(rig);
   const first = makePed(rig, pos.x, pos.z, same ? fx : -fx, same ? fz : -fz, { weapon, speed: same ? rand(0.7, 1.0) : 0, lane: lat });
+  if (pistolero) first.pistol = true;
   if (!tough && Math.random() < 0.32) {   // friends, couples and families walk side by side
     const n = Math.random() < 0.6 ? 1 : 2, dir = (Math.abs(lat) > 7.4 ? -1 : 1) * Math.sign(lat);
     for (let k = 1; k <= n; k++) { const l2 = lat + dir * 0.85 * k, d = l2 - lat; makePed(randomRig(false, tourist), pos.x + (fx === 0 ? d : 0), pos.z + (fx === 0 ? 0 : d), first.dx, first.dz, { speed: first.speed, lane: l2 }).mood = first.mood; }
@@ -2945,9 +2963,9 @@ function buildCar(g, type, bm, skin) {
     if (T[3]) { add(T[0] * 2 + 0.06, 0.16, 0.14, dark, 0, T[3], ZF - 0.03); add(T[0] * 2 + 0.06, 0.16, 0.14, dark, 0, T[3], ZB + 0.03); }
   }
 }
-function makeCar(x, z, th, st, type) {
+function makeCar(x, z, th, st, type, color) {
   type = type || pickCarType(zoneAt(x, z));
-  const spec = CAR_TYPES[type], g = new THREE.Group(), col = pick(spec.colors || CAR_COLORS), bm = mat(col);
+  const spec = CAR_TYPES[type], g = new THREE.Group(), col = color || pick(spec.colors || CAR_COLORS), bm = mat(col);
   buildCar(g, type, bm, carSkin(col));
   const sh = new THREE.Mesh(shadowGeo, shadowMat); sh.rotation.x = -PI / 2; sh.position.y = 0.012; sh.scale.set(spec.hw * 2, spec.hl * 2.1, 1); g.add(sh);
   g.rotation.order = 'YXZ'; g.position.set(x, hgt(x, z), z); g.rotation.y = th; scene.add(g);
@@ -2988,6 +3006,7 @@ function driverOut(c, angry) {
     pop(pick(['¡MI AUTO!', '¡BAJATE DE AHÍ!', '¿¡QUÉ HACÉS!?', '¡FIJATE POR DÓNDE ANDÁS!']), out.x, 2.6, out.z, 'talk');
   }
   if (c.police) { p.cop = true; p.speed = 3.4; p.hp = 6; }
+  if (c.military) { p.military = true; p.hp = 9; }
   c.state = 'parked'; sfx('door');
   return p;
 }
@@ -3080,6 +3099,8 @@ function updateCars(dt) {
       c.th -= (input.r - input.l) * c.spec.steer * dt * clamp(c.speed / 5, -1, 1);
     } else if (c.state === 'police') {
       policeDrive(c, dt);
+    } else if (c.state === 'respond') {
+      respondDrive(c, dt);
     } else if (c.state === 'medic') {
       medicDrive(c, dt);
     } else if (c.state === 'medicStop') {
@@ -3195,7 +3216,9 @@ function updateCars(dt) {
         if (Math.abs(ah) < c.hl && Math.abs(sd) < c.hw) {
           pop('¡PUM!', p.x, 2.2, p.z); sfx('crash');
           knockOut(p, Math.abs(c.speed) * 0.8, fx * sg, fz * sg, c.state === 'player');
-          if (c.state === 'player') { addHeat(0.5); alarm(p.x, p.z, 15, false, p); }
+          if (c.state === 'player') { addHeat(0.5); alarm(p.x, p.z, 15, false, p);
+            if (job && job.stage === 'ride' && job.car === c) { job.combo = 0; pasajeroDice(pick(['¡UY, SE DESMAYÓ!', '¡UY! ¿ESTÁ BIEN ESE?', '¡LO PISASTE!'])); setTimeout(() => { if (job && job.stage === 'ride') pasajeroDice(pick(['...NO, LO MATASTE', '...BUENO, YA FUE. ¡SEGUÍ!', '...¿NO VAS A PARAR? ¡GROSO!'])); }, 1400); job.charlaT = 3; }
+          } else if (c.driver && !c.police && c.state !== 'medic' && c.state !== 'race' && c.state !== 'escort') incidenteNPC(c, p);
           c.speed *= 0.85;
         }
       }
@@ -3443,7 +3466,8 @@ function knockOut(p, kb, fx, fz, award = true) {
   pop('¡DESMAYADO!', p.x, 2.9, p.z, 'ko');
   if (award) setTimeout(() => { addMoney(p.cash); sfx('cash'); pop('+$' + p.cash, p.x, 1.6, p.z, 'cash'); }, 380);
   if (p.weapon) { hold(p.rig, null); dropPickup(p.weapon, p.x + rand(-0.6, 0.6), p.z + rand(-0.6, 0.6)); }
-  else if ((p.cop || p.gang) && Math.random() < 0.4) dropPickup('pistola', p.x + rand(-0.6, 0.6), p.z + rand(-0.6, 0.6));   // armed ones may drop their gun
+  else if (p.military && Math.random() < 0.35) dropPickup('fusil', p.x + rand(-0.6, 0.6), p.z + rand(-0.6, 0.6));
+  else if ((p.cop || p.gang || p.pistol) && Math.random() < 0.4) dropPickup('pistola', p.x + rand(-0.6, 0.6), p.z + rand(-0.6, 0.6));   // armed ones may drop their gun
   const st = new THREE.Group();
   for (let i = 0; i < 3; i++) {
     const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.11, 0), basic(0xffd23c));
@@ -3804,12 +3828,19 @@ window.addEventListener('keyup', e => {
 
 /* ---------- shop ---------- */
 const GUNS = {
-  pistola: { name: 'Pistola', ammo: 24, rate: 0.28, auto: false, price: 150, desc: 'Un tiro por toque. Cargador de 24 balas + 1 de reserva. Desmaya de un disparo.' },
-  metralleta: { name: 'Metralleta', ammo: 60, rate: 0.09, auto: true, price: 400, desc: 'Ráfaga mientras dejás apretado DISPARAR. Cargador de 60 balas + 1 de reserva.' }
+  pistola: { name: 'Pistola', ammo: 24, rate: 0.28, auto: false, price: 150, dmg: 12, desc: 'Un tiro por toque. Cargador de 24 balas + 1 de reserva. Desmaya de un disparo.' },
+  metralleta: { name: 'Metralleta', ammo: 60, rate: 0.09, auto: true, price: 400, dmg: 7, desc: 'Ráfaga mientras dejás apretado DISPARAR. Cargador de 60 balas + 1 de reserva.' },
+  fusil: { name: 'Fusil de asalto', ammo: 30, rate: 0.1, auto: true, price: 700, dmg: 14, spread: 0.012, reload: 1.4, desc: 'Ráfagas precisas y potentes: rompe autos rápido. Cargador de 30 + 1 de reserva.' },
+  ruso: { name: 'Fusil ruso', ammo: 30, rate: 0.12, auto: true, price: 600, dmg: 18, spread: 0.06, reload: 1.5, desc: 'El que más pega, pero patea y se abre. Cargador de 30 + 1 de reserva.' },
+  bazuca: { name: 'Bazuca', ammo: 1, rate: 1.2, auto: false, price: 1200, rocket: true, reload: 2, desc: 'Un cohete que hace volar todo lo que toca. 1 cargado + 1 de reserva (en la armería venden cohetes).' },
+  granada: { name: 'Granadas', ammo: 4, rate: 0.7, auto: false, price: 220, throw: 'boom', desc: '4 granadas: las tirás hacia la mira y explotan a los 2 segundos.' },
+  humo: { name: 'Granadas de humo', ammo: 3, rate: 0.7, auto: false, price: 160, throw: 'humo', desc: '3 de humo: la policía no ve a través de la nube y pierde tu rastro. Ideal para escapar.' }
 };
 const SHOP = [
-  { id: 'pistola', gun: true }, { id: 'metralleta', gun: true },
-  { id: 'balas', name: 'Caja de balas', desc: 'Un cargador de reserva para recargar tu arma (hasta 5).', price: 40 },
+  { id: 'pistola', gun: true }, { id: 'metralleta', gun: true }, { id: 'fusil', gun: true }, { id: 'ruso', gun: true },
+  { id: 'bazuca', gun: true }, { id: 'cohetes', name: 'Cohetes', desc: '2 cohetes más para la bazuca (hasta 6).', price: 180 },
+  { id: 'granada', gun: true }, { id: 'humo', gun: true },
+  { id: 'balas', name: 'Caja de balas', desc: 'Un cargador de reserva para el arma que tenés en la mano (hasta 5).', price: 40 },
   { id: 'bate', w: true }, { id: 'cano', w: true }, { id: 'espada', w: true }, { id: 'katana', w: true },
   { id: 'botines', name: 'Botines con punta', desc: '+1 de daño en cada patada. Para siempre en esta partida.', price: 80 },
   { id: 'curita', name: 'Curita', desc: 'Recuperás 1 corazón.', price: 25 },
@@ -3819,14 +3850,17 @@ let nearShop = null;
 const shopOv = document.getElementById('shopOv'), itemsEl = document.getElementById('items');
 function renderShop() {
   document.getElementById('shopMoney').textContent = '$' + player.money;
-  document.getElementById('shopHeld').textContent = 'Tenés: ' + (player.weapon ? WEAPONS[player.weapon].name.toLowerCase() + ' (' + player.uses + ' golpes)' : 'las manos') + (Object.keys(player.guns).length > 1 ? ' · pistola (' + player.guns.pistola.ammo + ' + ' + player.guns.pistola.reserve + ') y metralleta (' + player.guns.metralleta.ammo + ' + ' + player.guns.metralleta.reserve + '), en la mano: ' + GUNS[player.gun.key].name.toLowerCase() : '') + (Object.keys(player.guns).length === 1 ? ' · ' + GUNS[player.gun.key].name.toLowerCase() + ' (' + player.gun.ammo + ' + ' + player.gun.reserve + ' de reserva)' : '');
+  const armas = Object.values(player.guns).map(g => GUNS[g.key].name.toLowerCase() + ' (' + (GUNS[g.key].throw ? g.ammo : g.ammo + ' + ' + g.reserve) + ')' + (g === player.gun ? ' en la mano' : ''));
+  document.getElementById('shopHeld').textContent = 'Tenés: ' + (player.weapon ? WEAPONS[player.weapon].name.toLowerCase() + ' (' + player.uses + ' golpes)' : 'las manos') + (armas.length ? ' · ' + armas.join(', ') : '');
   itemsEl.innerHTML = '';
   for (const it of SHOP) {
     const W = it.w && WEAPONS[it.id], G = it.gun && GUNS[it.id];
     const name = W ? W.name : G ? G.name : it.name, price = W ? W.price : G ? G.price : it.price;
     const desc = W ? `Daño ${W.dmg} · ${W.uses} golpes${W.cleave ? ' · corta a varios juntos' : ''}` : G ? G.desc : it.desc;
     let blocked = player.money < price, label = '$' + price;
-    if (it.id === 'balas' && (!player.gun || player.gun.reserve >= GUNS[player.gun.key].ammo * 5)) { blocked = true; label = player.gun ? 'RESERVA LLENA' : 'SIN ARMA'; }
+    if (it.id === 'balas' && (!player.gun || GUNS[player.gun.key].throw || GUNS[player.gun.key].rocket || player.gun.reserve >= GUNS[player.gun.key].ammo * 5)) { blocked = true; label = !player.gun || GUNS[player.gun.key].throw || GUNS[player.gun.key].rocket ? 'SIN ARMA DE BALAS' : 'RESERVA LLENA'; }
+    if (it.id === 'cohetes' && (!player.guns.bazuca || player.guns.bazuca.ammo + player.guns.bazuca.reserve >= 6)) { blocked = true; label = player.guns.bazuca ? 'LLENO' : 'SIN BAZUCA'; }
+    if (G && G.throw && player.guns[it.id] && player.guns[it.id].ammo >= G.ammo * 3) { blocked = true; label = 'LLENO'; }
     if (it.id === 'botines' && player.kickBonus) { blocked = true; label = 'YA LOS TENÉS'; }
     if ((it.id === 'curita' || it.id === 'botiquin') && player.hp >= player.maxHp) { blocked = true; label = 'VIDA LLENA'; }
     const row = document.createElement('div'); row.className = 'item';
@@ -3840,8 +3874,10 @@ function buy(it, price) {
   if (player.money < price) return;
   addMoney(-price); sfx('cash');
   if (it.w) equip(it.id);
+  else if (it.gun && GUNS[it.id].throw && player.guns[it.id]) { player.guns[it.id].ammo += GUNS[it.id].ammo; equipGun(it.id, false); }
   else if (it.gun) equipGun(it.id);
   else if (it.id === 'balas') { player.gun.reserve += GUNS[player.gun.key].ammo; updateShootBtn(); }
+  else if (it.id === 'cohetes') { player.guns.bazuca.reserve += 2; updateShootBtn(); }
   else if (it.id === 'botines') player.kickBonus = 1;
   else if (it.id === 'curita') player.hp = Math.min(player.maxHp, player.hp + 1);
   else if (it.id === 'botiquin') player.hp = player.maxHp;
@@ -3905,9 +3941,13 @@ function explodeCar(c) {
   if (c.g.userData.bar) { for (const b of c.g.userData.bar) b.visible = false; c.g.userData.bar = null; }
   c.g.traverse(o => { if (o.isMesh && o.material !== shadowMat) o.material = wreckMat; });
   c.fire = new THREE.Mesh(flameGeo, wreckFireMat); c.fire.position.y = 1.4; c.fire.scale.set(1.4, 1.4, 1.4); c.g.add(c.fire); c.fireT = 14; c.smokeT = 0;
+  explosion(x, z, R, by, c);
+}
+/* una explosión cualquiera (autos, cohetes, granadas): bola de fuego, desmaya y empuja a todos, lastima al jugador, voltea postes y daña autos */
+function explosion(x, z, R, by, skip) {
   const fb = new THREE.Mesh(boomGeo, boomMat.clone()); fb.position.set(x, hgt(x, z) + 1, z); scene.add(fb); booms.push({ m: fb, t: 0 });
   burst(x, 1.2, z, 0xff7a2a, 14, 6); burst(x, 1, z, 0x2b2838, 10, 5); burst(x, 1.5, z, 0xffd23c, 8, 7);
-  sfx('boom'); pop('¡BOOM!', x, 3, z);
+  sfx('boom'); pop('¡BOOM!', x, 3, z); if (by) alarm(x, z, 40, true); else asustar(x, z, 40);
   const pd = Math.hypot(player.x - x, player.z - z); shake = Math.max(shake, clamp(0.7 - pd * 0.02, 0.1, 0.7));
   for (const p of peds) {   // everyone close is thrown off their feet
     if (p.state === 'ko') continue;
@@ -3920,7 +3960,7 @@ function explodeCar(c) {
   }
   for (const pr of streetProps) if (pr.state === 'up') { const d = Math.hypot(pr.x - x, pr.z - z); if (d < R * 0.7) knockProp(pr, (pr.x - x) / (d || 1), (pr.z - z) / (d || 1), by); }
   for (const o of cars) {   // neighbours are shoved and damaged; badly hurt ones go up too
-    if (o === c || o.wreck) continue;
+    if (o === skip || o.wreck) continue;
     const d = Math.hypot(o.x - x, o.z - z); if (d > R) continue;
     const ux = (o.x - x) / (d || 1), uz = (o.z - z) / (d || 1), f = (R - d) * 1.6;
     applyDV(o, ux * f, uz * f, x, z);
@@ -3935,7 +3975,13 @@ const bulletGeo = new THREE.BoxGeometry(0.08, 0.08, 0.55), bulletMat = basic(0xf
 let shootHeld = false, shootCd = 0, shootPose = 0;
 function makeGun(key) {
   const g = new THREE.Group(), m = mat(0x2b2838);
+  const add = (w, h, d, mm, x, y, z) => { const b = box(w, h, d, mm); b.position.set(x, y, z); g.add(b); return b; };
   if (key === 'pistola') { const b = box(0.09, 0.34, 0.12, m); b.position.y = -0.17; g.add(b); const gr = box(0.08, 0.1, 0.18, m); gr.position.set(0, -0.02, 0.1); g.add(gr); }
+  else if (key === 'fusil') { add(0.09, 0.95, 0.13, m, 0, -0.4, 0); add(0.07, 0.18, 0.1, m, 0, -0.25, 0.14); add(0.1, 0.3, 0.16, m, 0, 0.12, 0.02); add(0.05, 0.12, 0.05, m, 0, -0.42, -0.1); }
+  else if (key === 'ruso') { add(0.09, 0.9, 0.12, mat(0x3a3a44), 0, -0.38, 0); add(0.1, 0.28, 0.15, mat(0xa0683a), 0, 0.12, 0.02); add(0.1, 0.22, 0.14, mat(0xa0683a), 0, -0.55, 0.02); const mg2 = add(0.07, 0.24, 0.1, m, 0, -0.25, 0.16); mg2.rotation.x = 0.35; }
+  else if (key === 'bazuca') { const t = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 1.3, 10), mat(0x5a6a3a)); t.position.y = -0.35; g.add(t); add(0.06, 0.2, 0.08, m, 0, -0.2, 0.13); add(0.16, 0.12, 0.16, mat(0x3a4428), 0, -1.0, 0); }
+  else if (key === 'granada') { const gr = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), mat(0x4a5a32)); gr.position.y = -0.08; g.add(gr); }
+  else if (key === 'humo') { const gr = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.24, 8), mat(0x9aa0a8)); gr.position.y = -0.1; g.add(gr); }
   else { const b = box(0.1, 0.7, 0.14, m); b.position.y = -0.3; g.add(b); const mg2 = box(0.07, 0.12, 0.26, mat(0x4a4458)); mg2.position.set(0, -0.28, 0.16); g.add(mg2); const st = box(0.08, 0.25, 0.12, m); st.position.set(0, 0.1, 0); g.add(st); }
   return g;
 }
@@ -3948,7 +3994,7 @@ function updateShootBtn() {
 }
 /* You can carry both a pistol and a machine gun, each with its own bullets; `player.gun` is the one in your hand. */
 function equipGun(key, fresh = true) {
-  if (fresh || !player.guns[key]) player.guns[key] = { key, ammo: GUNS[key].ammo, reserve: GUNS[key].ammo, reload: 0 };
+  if (fresh || !player.guns[key]) player.guns[key] = { key, ammo: GUNS[key].ammo, reserve: GUNS[key].throw ? 0 : GUNS[key].ammo, reload: 0 };
   if (player.gun && player.gun !== player.guns[key]) player.gun.reload = 0;
   player.gun = player.guns[key];
   const r = player.rig; if (r.gunMesh) r.armL.remove(r.gunMesh);
@@ -3956,7 +4002,12 @@ function equipGun(key, fresh = true) {
   updateShootBtn();
 }
 function dropGun() { const r = player.rig; if (r.gunMesh) { r.armL.remove(r.gunMesh); r.gunMesh = null; } player.gun = null; player.guns = {}; updateShootBtn(); }
-const otherGun = () => player.gun && Object.keys(player.guns).find(k => k !== player.gun.key);
+const otherGun = () => { if (!player.gun) return undefined; const ks = Object.keys(player.guns); return ks.length > 1 ? ks[(ks.indexOf(player.gun.key) + 1) % ks.length] : undefined; };   // la siguiente arma que llevás
+function quitarArma(key) {   // se terminaron las granadas: sale del inventario
+  delete player.guns[key];
+  const ks = Object.keys(player.guns);
+  if (ks.length) equipGun(ks[0], false); else dropGun();
+}
 function swapGun() {
   const k = otherGun(); if (!k || player.down || !active()) return;
   equipGun(k, false); shootCd = Math.max(shootCd, 0.25); sfx('clank');
@@ -3968,17 +4019,22 @@ function tryShoot() {
   if (state !== 'play' || player.down || !player.gun || shootCd > 0 || player.gun.reload > 0) return;
   const G = GUNS[player.gun.key];
   if (player.gun.ammo <= 0) {
+    if (GUNS[player.gun.key].throw) { quitarArma(player.gun.key); shootCd = 0.3; return; }
     if (player.gun.reserve > 0) startReload();
     else if (otherGun() && (player.guns[otherGun()].ammo + player.guns[otherGun()].reserve) > 0) swapGun();   // out of bullets: grab the other gun
     else { sfx('click'); pop('¡SIN BALAS! COMPRÁ EN LA ARMERÍA', player.x, 2.6, player.z, 'got'); shootCd = 0.8; }
     return;
   }
   player.gun.ammo--; shootCd = G.rate; shootPose = 0.3; addHeat(0.1); alarm(player.x, player.z, 28, true);
-  const [fx, fz] = shotDir(), [rx, rz] = [-fz, fx], c = player.car;   // from a car the gun comes out of the window, towards where the camera looks
+  let [fx, fz] = shotDir(); const c = player.car;   // from a car the gun comes out of the window, towards where the camera looks
+  if (G.spread) { const a = rand(-G.spread, G.spread), ca = Math.cos(a), sa = Math.sin(a); [fx, fz] = [fx * ca - fz * sa, fx * sa + fz * ca]; }
+  const [rx, rz] = [-fz, fx];
   if (c) lookIdle = 0;
   const x = c ? c.x + fx * (c.hw + 0.9) : player.x + fx * 0.9 - rx * 0.37, z = c ? c.z + fz * (c.hw + 0.9) : player.z + fz * 0.9 - rz * 0.37;
+  if (G.throw) { tirarGranada(x, z, fx, fz, G.throw); shootPose = 0.35; updateShootBtn(); if (player.gun.ammo <= 0) { const k = player.gun.key; setTimeout(() => { if (player.guns[k] && player.guns[k].ammo <= 0) quitarArma(k); }, 300); } return; }
+  if (G.rocket) { lanzarCohete(x, z, fx, fz, c); shake = Math.max(shake, 0.15); if (player.gun.ammo <= 0 && player.gun.reserve > 0) startReload(); updateShootBtn(); return; }
   const m = new THREE.Mesh(bulletGeo, bulletMat); m.position.set(x, 1.5 + hgt(x, z), z); m.rotation.y = faceTo(fx, fz); scene.add(m);
-  bullets.push({ m, x, z, fx, fz, life: 1.2, dmg: player.gun.key === 'metralleta' ? 7 : 12 });
+  bullets.push({ m, x, z, fx, fz, life: 1.2, dmg: G.dmg || 12 });
   const fl = new THREE.Mesh(debrisGeo, flashMat); fl.scale.setScalar(2.2); fl.position.copy(m.position); scene.add(fl); setTimeout(() => scene.remove(fl), 50);
   sfx('shot'); shake = Math.max(shake, 0.05);
   if (player.gun.ammo <= 0 && player.gun.reserve > 0) startReload();
@@ -3986,7 +4042,7 @@ function tryShoot() {
 }
 function startReload() {
   const g = player.gun; if (!g || g.reload > 0 || g.reserve <= 0 || g.ammo >= GUNS[g.key].ammo) return;
-  g.reload = player.gun.key === 'metralleta' ? 1.6 : 1.1;
+  g.reload = GUNS[g.key].reload || (player.gun.key === 'metralleta' ? 1.6 : 1.1);
   sfx('click'); pop('RECARGANDO...', room ? room.px : player.x, 2.6, room ? room.pz : player.z, 'got'); updateShootBtn();
 }
 function updateBullets(dt) {
@@ -4000,6 +4056,10 @@ function updateBullets(dt) {
   for (let i = bullets.length - 1; i >= 0; i--) {
     const b = bullets[i], step = 55 * dt, nx = b.x + b.fx * step, nz = b.z + b.fz * step;
     const kill = () => { scene.remove(b.m); bullets.splice(i, 1); };
+    if (b.npc) {   // tiros de una pelea entre NPCs: le pegan al primero que se cruce (menos al que tiró)
+      let hit = null; for (const p of peds) { if (p === b.npc || p.state === 'ko') continue; if (segDist(p.x, p.z, b.x, b.z, nx, nz) < 0.55) { hit = p; break; } }
+      if (hit) { pop('¡BANG!', hit.x, 2.2, hit.z); hit.hp -= 3; if (hit.hp <= 0 || !hit.foe) knockOut(hit, 3.2, b.fx, b.fz, false); else { hit.flashT = 0.15; flash(hit.rig, true); } kill(); continue; }
+    }
     if (b.enemy) {
       if (!player.car && !player.air && !player.down && segDist(player.x, player.z, b.x, b.z, nx, nz) < 0.55) { hurtPlayer(1); kill(); continue; }
       if (player.car && Math.hypot(nx - player.car.x, nz - player.car.z) < player.car.hl) { sfx('clank'); damageCar(player.car, 4, false); kill(); continue; }
@@ -4035,6 +4095,66 @@ window.addEventListener('keydown', e => { const k = e.key.toLowerCase(); if ((k 
 bW.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); initAudio(); bW.classList.add('down'); swapGun(); });
 ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => bW.addEventListener(ev, () => bW.classList.remove('down')));
 window.addEventListener('keyup', e => { const k = e.key.toLowerCase(); if (k === 'l' || k === 'c') shootHeld = false; });
+
+/* ---------- explosivos: cohetes de la bazuca, granadas y granadas de humo ---------- */
+const cohetes = [], granadas = [], humos = [];
+const coheteGeo = new THREE.CylinderGeometry(0.09, 0.12, 0.9, 8), coheteMat = mat(0x5a6a3a), fuegoMat = basic(0xffa23a);
+const granadaGeo = new THREE.SphereGeometry(0.14, 8, 6), humoGeo = new THREE.SphereGeometry(1, 10, 8);
+function lanzarCohete(x, z, fx, fz, car) {
+  const g = new THREE.Group(), body = new THREE.Mesh(coheteGeo, coheteMat); body.rotation.x = PI / 2; g.add(body);
+  const f = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.6, 6), fuegoMat); f.rotation.x = -PI / 2; f.position.z = 0.7; g.add(f);
+  g.position.set(x, 1.5 + hgt(x, z), z); g.rotation.y = faceTo(fx, fz); scene.add(g);
+  cohetes.push({ g, x, z, fx, fz, life: 1.6, car, humoT: 0 });
+  sfx('shot'); sfx('turn'); alarm(x, z, 30, true); addHeat(0.3);
+}
+function tirarGranada(x, z, fx, fz, kind) {
+  const m = new THREE.Mesh(kind === 'humo' ? new THREE.CylinderGeometry(0.1, 0.1, 0.28, 8) : granadaGeo, mat(kind === 'humo' ? 0x9aa0a8 : 0x4a5a32));
+  const y = (player.car ? 1.6 : 1.7) + hgt(x, z); m.position.set(x, y, z); scene.add(m);
+  granadas.push({ m, x, z, y, vx: fx * 14, vz: fz * 14, vy: 5.5, t: 0, kind });
+  sfx('turn');
+}
+function soltarHumo(x, z) {
+  const g = new THREE.Group(), puffs = [];
+  for (let k = 0; k < 16; k++) {
+    const m = new THREE.Mesh(humoGeo, new THREE.MeshLambertMaterial({ color: 0xdcdcd8, transparent: true, opacity: 0.85, depthWrite: false }));
+    const a = rand(0, PI * 2), r = rand(0, 1); m.userData = { a, r, y: rand(0.4, 3.2), s: rand(1.6, 2.8) }; g.add(m); puffs.push(m);
+  }
+  g.position.set(x, hgt(x, z), z); scene.add(g);
+  humos.push({ g, puffs, x, z, r: 0, t: 0, life: 15 });
+  sfx('turn'); pop('¡HUMO!', x, 2.6, z, 'got');
+}
+function updateExplosivos(dt) {
+  for (let i = cohetes.length - 1; i >= 0; i--) {
+    const k = cohetes[i], step = 38 * dt, nx = k.x + k.fx * step, nz = k.z + k.fz * step;
+    k.life -= dt; k.humoT -= dt;
+    if (k.humoT <= 0) { burst(k.x, 1.5, k.z, 0xbcbcbc, 1, 0.6); k.humoT = 0.04; }
+    let pega = k.life <= 0 || solidAt(nx, nz);
+    if (!pega) for (const p of peds) if (p.state !== 'ko' && segDist(p.x, p.z, k.x, k.z, nx, nz) < 0.8) { pega = true; break; }
+    if (!pega) for (const c of cars) { if (c === k.car || c.wreck) continue; const [fx, fz] = carF(c), ox = nx - c.x, oz = nz - c.z; if (Math.abs(ox * fx + oz * fz) < c.hl + 0.3 && Math.abs(ox * -fz + oz * fx) < c.hw + 0.3) { pega = true; damageCar(c, 400, true); break; } }
+    if (pega) { scene.remove(k.g); cohetes.splice(i, 1); explosion(nx, nz, 7, true, null); continue; }
+    k.x = nx; k.z = nz; k.g.position.set(nx, 1.5 + hgt(nx, nz), nz);
+  }
+  for (let i = granadas.length - 1; i >= 0; i--) {
+    const q = granadas[i]; q.t += dt;
+    const nx = q.x + q.vx * dt, nz = q.z + q.vz * dt;
+    if (solidAt(nx, nz)) { q.vx *= -0.4; q.vz *= -0.4; } else { q.x = nx; q.z = nz; }
+    q.vy -= 18 * dt; q.y += q.vy * dt;
+    const g0 = hgt(q.x, q.z) + 0.12; if (q.y < g0) { q.y = g0; q.vy = Math.abs(q.vy) > 2 ? -q.vy * 0.35 : 0; q.vx *= 0.55; q.vz *= 0.55; }
+    q.m.position.set(q.x, q.y, q.z); q.m.rotation.x += dt * 9;
+    if (q.t >= 2) { scene.remove(q.m); granadas.splice(i, 1); if (q.kind === 'humo') soltarHumo(q.x, q.z); else explosion(q.x, q.z, 6.5, true, null); }
+  }
+  for (let i = humos.length - 1; i >= 0; i--) {
+    const h = humos[i]; h.t += dt;
+    h.r = Math.min(9, h.t * 6) * (h.t > h.life - 3 ? Math.max(0, (h.life - h.t) / 3) : 1);
+    const op = h.t > h.life - 3 ? Math.max(0, (h.life - h.t) / 3) * 0.85 : 0.85;
+    for (const m of h.puffs) { const u = m.userData, rr = u.r * h.r * 0.75; m.position.set(Math.cos(u.a + h.t * 0.05) * rr, u.y + h.t * 0.04, Math.sin(u.a + h.t * 0.05) * rr); m.scale.setScalar(u.s * Math.min(1, h.t * 1.5 + 0.2)); m.material.opacity = op; }
+    if (h.t >= h.life) { scene.remove(h.g); humos.splice(i, 1); }
+  }
+}
+function limpiarExplosivos() {
+  for (const k of cohetes) scene.remove(k.g); for (const q of granadas) scene.remove(q.m); for (const h of humos) scene.remove(h.g);
+  cohetes.length = granadas.length = humos.length = 0;
+}
 
 /* ---------- street races ("picadas") ---------- */
 let race = null, challenge = null, chalT = 20;
@@ -4244,7 +4364,7 @@ function updateGangs(dt) {
 }
 const enemyMat = basic(0xff6a4a);
 function npcShoot(p, ux, uz) {
-  const a = Math.atan2(uz, ux) + rand(-1, 1) * (p.cop ? 0.11 : 0.17), fx = Math.cos(a), fz = Math.sin(a);
+  const a = Math.atan2(uz, ux) + rand(-1, 1) * (p.military ? 0.08 : p.cop ? 0.11 : 0.17), fx = Math.cos(a), fz = Math.sin(a);
   const x = p.x + fx * 0.8, z = p.z + fz * 0.8;
   const m = new THREE.Mesh(bulletGeo, enemyMat); m.position.set(x, 1.45 + hgt(x, z), z); m.rotation.y = faceTo(fx, fz); scene.add(m);
   bullets.push({ m, x, z, fx, fz, life: 1.4, enemy: true });
@@ -4262,21 +4382,168 @@ function shooterLogic(p, dt, dist, tx, tz) {
       else { walkPose(r, 0, 0); r.armR.rotation.x = 0.3; p.idleT = (p.idleT || 0) + dt; r.body.rotation.y = Math.sin(p.idleT * 0.8 + p.phase) * 0.35; r.g.rotation.y = p.face; }
       return true;
     }
-  } else if (wanted.level < 2) { p.angry = true; if (p.speed < 3) p.speed = 3.4; return false; }
+  } else if (p.cop && !p.military && wanted.level < 2) { p.angry = true; if (p.speed < 3) p.speed = 3.4; return false; }
   if (dist < 0.01) return true;
   r.body.rotation.y = 0;
   const ux = tx / dist, uz = tz / dist, mv = dist > 12 ? 1 : dist < 6 ? -0.7 : 0, sp = p.cop ? 3.4 : 2.7;
   p.x += ux * mv * sp * dt; p.z += uz * mv * sp * dt;
   if (mv) { p.phase += dt * 6; walkPose(r, p.phase, 0.5); } else walkPose(r, 0, 0);
   r.g.rotation.y = faceTo(ux, uz);
-  if (p.cd <= 0 && dist < 24 && !player.down) { npcShoot(p, ux, uz); p.cd = rand(1.3, 2.4) * (p.cop ? 0.85 : 1); p.shootT = 0.3; }
+  if (p.cd <= 0 && dist < 24 && !player.down && losClear(p.x, p.z, player.x, player.z)) { npcShoot(p, ux, uz); p.cd = p.military ? rand(0.22, 0.45) : rand(1.3, 2.4) * (p.cop ? 0.85 : 1); p.shootT = 0.3; }
   if (p.shootT > 0) { p.shootT -= dt; r.armR.rotation.x = PI / 2; } else r.armR.rotation.x = 0.7;
   clampWalk(p);
   return true;
 }
 
+/* ---------- incidentes entre NPCs: un chofer atropella a alguien y la ciudad reacciona ---------- */
+const incidentes = [];
+const FRASES_TESTIGO = ['¡LO ATROPELLARON!', '¡LLAMEN A UNA AMBULANCIA!', '¡ASESINO!', '¡UY, ESTÁ MUERTO!', '¡NO, NO, NO!', '¡ALGUIEN QUE HAGA ALGO!', '¡LO VI TODO!', '¡QUÉ BESTIA!'];
+function darPistola(rig) { const g = makeGun('pistola'); g.position.y = -0.66; rig.armR.add(g); rig.pistolMesh = g; }
+const vivoNPC = p => p && p.state !== 'ko' && peds.indexOf(p) >= 0;
+function incidenteNPC(c, vic) {
+  if (incidentes.length >= 2 || state !== 'play' || Math.hypot(c.x - player.x, c.z - player.z) > 70 || incidentes.some(I => I.car === c)) return;
+  vic.incidente = true; c.state = 'halt'; c.t = 99; c.angryExit = false;
+  incidentes.push({ car: c, vic, t: 0, t2: 0, stage: 'frena', cul: null, cops: [], pc: null, polT: 0, charlaT: 2 });
+}
+function patrulleroHacia(p) {
+  const L = laneTowards(p.x, p.z, 45);
+  if (fuera(L.sx, L.sz, 4) || onHwy(L.sx, L.sz) || solidAt(L.sx, L.sz) || cars.some(o => Math.hypot(o.x - L.sx, o.z - L.sz) < 7)) return null;
+  const c = makeCar(L.sx, L.sz, faceTo(L.dx, L.dz), 'respond', 'policia');
+  c.police = true; c.objetivo = p; c.speed = 8; c.stuckT = 0; c.rev = 0; c.deployT = 0; seat(c, copRig()); return c;
+}
+function respondDrive(c, dt) {   // el patrullero va hasta el sospechoso y frena al lado
+  const T = c.objetivo; if (!T || !c.driver) { c.state = c.driver ? 'drive' : 'parked'; return; }
+  if (c.g.userData.bar) { const on = Math.floor(elapsed * 6) % 2; c.g.userData.bar[0].visible = !!on; c.g.userData.bar[1].visible = !on; }
+  const dist = Math.hypot(T.x - c.x, T.z - c.z); let target;
+  if (dist < 11) target = 0;
+  else if (c.rev > 0) { c.rev -= dt; target = -5; }
+  else {
+    const t = policeTarget(c, T), ex = t.x - c.x, ez = t.z - c.z, d = Math.hypot(ex, ez) || 1, want = faceTo(ex / d, ez / d);
+    c.th = angLerp(c.th, want, Math.min(1, dt * 3.2));
+    let diff = want - c.th; while (diff > PI) diff -= 2 * PI; while (diff < -PI) diff += 2 * PI;
+    target = Math.abs(diff) > 0.8 ? 5 : dist < 30 ? 7 : 11;
+  }
+  c.speed = c.speed < target ? Math.min(target, c.speed + 8 * dt) : Math.max(target, c.speed - 16 * dt);
+  if (target > 3 && Math.abs(c.speed) < 1.2 && c.rev <= 0) { c.stuckT += dt; if (c.stuckT > 1.4) { c.stuckT = 0; c.rev = 0.9; } } else c.stuckT = 0;
+}
+function npcShootAt(p, f) {
+  const ux = f.x - p.x, uz = f.z - p.z, a = Math.atan2(uz, ux) + rand(-1, 1) * 0.12, fx = Math.cos(a), fz = Math.sin(a), x = p.x + fx * 0.8, z = p.z + fz * 0.8;
+  const m = new THREE.Mesh(bulletGeo, enemyMat); m.position.set(x, 1.45 + hgt(x, z), z); m.rotation.y = faceTo(fx, fz); scene.add(m);
+  bullets.push({ m, x, z, fx, fz, life: 1.2, npc: p });
+  if (Math.hypot(p.x - player.x, p.z - player.z) < 40) sfx('shot');
+}
+function foeLogic(p, dt) {   // pelea con otro NPC: los armados tiran a distancia, los demás se acercan y pegan
+  const f = p.foe; if (!vivoNPC(f)) { p.foe = null; return false; }
+  const r = p.rig, tx = f.x - p.x, tz = f.z - p.z, d = Math.hypot(tx, tz) || 1, ux = tx / d, uz = tz / d, armed = p.cop || p.pistol;
+  const mv = armed ? (d > 11 ? 1 : d < 5 ? -0.5 : 0) : d > 1.2 ? 1 : 0, sp = p.cop ? 3.2 : 3;
+  p.x += ux * mv * sp * dt; p.z += uz * mv * sp * dt;
+  if (mv) { p.phase += dt * 6; walkPose(r, p.phase, 0.6); } else walkPose(r, 0, 0);
+  r.g.rotation.y = faceTo(ux, uz); r.body.rotation.set(0, 0, 0);
+  if (armed) {
+    if (p.cd <= 0 && d < 22 && losClear(p.x, p.z, f.x, f.z)) { npcShootAt(p, f); p.cd = rand(0.7, 1.4); p.shootT = 0.25; }
+    if (p.shootT > 0) { p.shootT -= dt; r.armR.rotation.x = PI / 2; } else r.armR.rotation.x = 0.7;
+  } else if (p.cd <= 0 && d < 1.5) {
+    p.cd = rand(0.7, 1.1); r.armR.rotation.x = -2.2; sfx('punch');
+    f.hp -= p.weapon ? 2 : 1; pop(p.weapon ? '¡PAF!' : '¡PUM!', f.x, 2.4, f.z);
+    if (f.hp <= 0) knockOut(f, 3, ux, uz, false); else { f.flashT = 0.15; flash(f.rig, true); f.x += ux * 0.4; f.z += uz * 0.4; }
+  } else if (p.cd > 0.4) r.armR.rotation.x = 0.9;
+  clampWalk(p);
+  return true;
+}
+function sacarDeEscena(p) { const k = peds.indexOf(p); if (k >= 0) removePed(k); }
+function patrulleroSeVa(pc, preso) {
+  if (!pc || cars.indexOf(pc) < 0 || pc.wreck) return;
+  if (!pc.driver) seat(pc, copRig());
+  pc.state = 'drive'; pc.th = -cardinal(pc.th) * PI / 2; pc.speed = 3; pc.objetivo = null;
+  if (preso) pop('VAMOS, A LA COMISARÍA', pc.x, 2.8, pc.z, 'talk');
+}
+function updateIncidentes(dt) {
+  for (let i = incidentes.length - 1; i >= 0; i--) {
+    const I = incidentes[i], cul = I.cul; I.t += dt; I.t2 += dt;
+    const fin = () => { incidentes.splice(i, 1); if (I.car && I.car.state === 'halt') I.car.state = I.car.driver ? 'drive' : 'parked'; };
+    if (Math.hypot(I.car.x - player.x, I.car.z - player.z) > 110 || I.t > 120) { for (const k of I.cops) if (vivoNPC(k)) k.foe = null; fin(); continue; }
+    if (I.stage === 'frena') {
+      if (I.t < 1.2) continue;
+      if (!I.car.driver || cars.indexOf(I.car) < 0) { fin(); continue; }
+      const p = driverOut(I.car, false); I.cul = p; p.culpable = true; p.tried = true; p.hp = 4;
+      const v = I.vic; p.post = { x: p.x, z: p.z, face: faceTo((v.x - p.x) || 0.01, v.z - p.z) };
+      const a = Math.random(); if (a < 0.35) { darPistola(p.rig); p.pistol = true; } else if (a < 0.7) { const w = pick(['bate', 'cano', 'palo']); hold(p.rig, w); p.weapon = w; }
+      pop(pick(['¡SE ME CRUZÓ!', '¡NO LO VI, LO JURO!', '¡FUE SIN QUERER!', '¿Y YO QUÉ CULPA TENGO?']), p.x, 2.7, p.z, 'talk');
+      let dijo = 0, llamo = false;
+      for (const w of peds) {
+        if (w === p || w === v || w.state !== 'walk' || w.cop || w.gang || w.phone || w.medic || w.culpable) continue;
+        if (Math.hypot(w.x - v.x, w.z - v.z) > 30) continue;
+        if (!llamo && !w.angry && !w.tough) { startPhone(w, 'polnpc', p.x, p.z); llamo = true; I.polT = 3.6 + rand(5, 8); continue; }
+        if (dijo < 3) { const ww = w; setTimeout(() => { if (vivoNPC(ww)) pop(pick(FRASES_TESTIGO), ww.x, 2.7 * ww.rig.s, ww.z, 'talk'); }, 300 + dijo * 600); dijo++; }
+        if (Math.random() < 0.45) w.scared = rand(4, 7);
+      }
+      if (!llamo) I.polT = rand(9, 13);   // alguien llamó desde un balcón
+      I.stage = 'espera'; continue;
+    }
+    if (!vivoNPC(cul) && I.stage !== 'pelea' && I.stage !== 'vuelve') {   // el jugador lo desmayó o se fue: la policía (si vino) se va
+      if (I.cops.length) { for (const k of I.cops) if (vivoNPC(k)) sacarDeEscena(k); patrulleroSeVa(I.pc, false); } else if (I.pc) { I.pc.objetivo = null; I.pc.state = 'drive'; }
+      fin(); continue;
+    }
+    if (I.stage === 'espera') {
+      I.charlaT -= dt; if (I.charlaT <= 0) { pop(pick(['¡YO NO FUI!', '¡ESTABA EN VERDE!', '¡QUIERO A MI ABOGADO!', '¡SE TIRÓ SOLO!', '¡TENGO UN AMIGO EN LA POLICÍA!']), cul.x, 2.7, cul.z, 'talk'); I.charlaT = rand(4, 6); }
+      I.polT -= dt;
+      if (I.polT <= 0) {
+        if (!settings.police) { cul.post = null; cul.state = 'toCar'; cul.car = I.car; fin(); continue; }
+        const pc = patrulleroHacia(cul); if (pc) { I.pc = pc; I.stage = 'llega'; } else I.polT = 2;
+      }
+      continue;
+    }
+    if (I.stage === 'llega') {
+      const pc = I.pc;
+      if (!pc || cars.indexOf(pc) < 0 || pc.wreck) { I.stage = 'espera'; I.polT = 6; continue; }
+      if (pc.driver && pc.state === 'respond' && Math.hypot(pc.x - cul.x, pc.z - cul.z) < 13 && Math.abs(pc.speed) < 1.5) {
+        const c1 = driverOut(pc, false), c2 = makeCop(c1.x + 1.3, c1.z + 1.3, 0, 1); c1.angry = false; c1.tried = c2.tried = true; pc.state = 'parked';
+        I.cops = [c1, c2];
+        for (const [k, s] of [[c1, 1], [c2, -1]]) { const a = Math.atan2(k.z - cul.z, k.x - cul.x) + s * 0.4, x = cul.x + Math.cos(a) * 2.4, z = cul.z + Math.sin(a) * 2.4; k.post = { x, z, face: faceTo(cul.x - x, cul.z - z) }; }
+        pop('¡POLICÍA! ¡QUIETO AHÍ!', c1.x, 2.8, c1.z, 'talk'); sfx('siren');
+        I.stage = 'arresto'; I.t2 = 0;
+      }
+      continue;
+    }
+    if (I.stage === 'arresto') {
+      if (I.t2 > 3) {
+        if (Math.random() < 0.45) {
+          cul.manos = true; cul.post = null; pop(pick(['¡ESTÁ BIEN, ME ENTREGO!', '¡NO TIREN! ¡ME ENTREGO!']), cul.x, 2.7, cul.z, 'talk'); I.stage = 'entrega'; I.t2 = 0;
+        } else {
+          pop(pick(['¡NO ME VAN A AGARRAR!', '¡VENGAN DE A UNO!', '¡A MÍ NO ME LLEVA NADIE!']), cul.x, 2.7, cul.z, 'talk');
+          cul.post = null; cul.foe = I.cops[0]; for (const k of I.cops) { k.post = null; k.foe = cul; } I.stage = 'pelea'; I.t2 = 0;
+          asustar(cul.x, cul.z, 25);
+        }
+      }
+      continue;
+    }
+    if (I.stage === 'entrega') {
+      if (I.t2 > 1 && !I.dijo) { I.dijo = true; const k = I.cops.find(vivoNPC); if (k) pop('¡LAS MANOS DONDE LAS VEA!', k.x, 2.8, k.z, 'talk'); }
+      if (I.t2 > 3.5) { sacarDeEscena(cul); for (const k of I.cops) sacarDeEscena(k); patrulleroSeVa(I.pc, true); fin(); }
+      continue;
+    }
+    if (I.stage === 'pelea') {
+      const vivos = I.cops.filter(vivoNPC);
+      if (!vivoNPC(cul)) {
+        for (const k of vivos) k.foe = null;
+        if (vivos[0]) pop(pick(['¡SOSPECHOSO REDUCIDO!', '¡LO BAJAMOS!', 'CENTRAL, YA ESTÁ']), vivos[0].x, 2.8, vivos[0].z, 'talk');
+        I.stage = 'vuelve'; I.t2 = 0; continue;
+      }
+      if (!vivos.length) {
+        cul.foe = null; pop(pick(['¡JA! ¿QUIÉN SIGUE?', '¡NADIE ME PARA!', '¡ME LLEVO EL PATRULLERO!']), cul.x, 2.7, cul.z, 'talk');
+        const car = cars.indexOf(I.car) >= 0 && !I.car.driver && !I.car.wreck ? I.car : null;
+        if (car) { car.state = 'parked'; cul.state = 'toCar'; cul.car = car; } else cul.scared = 8;
+        fin(); continue;
+      }
+      if (!vivoNPC(cul.foe)) cul.foe = vivos[0];
+      continue;
+    }
+    if (I.stage === 'vuelve' && I.t2 > 3) { for (const k of I.cops) if (vivoNPC(k)) sacarDeEscena(k); patrulleroSeVa(I.pc, false); fin(); }
+  }
+}
+
 /* ---------- police ---------- */
-const wanted = { heat: 0, pending: 0, level: 0, unseen: 0, seen: false };
+const wanted = { heat: 0, pending: 0, level: 0, unseen: 0, seen: false, lx: null, lz: null };   // lx/lz: dónde te vieron por última vez
 let policeT = 0, sirenT = 0, blinkT = 0, patrolT = 5;
 const wantedEl = document.getElementById('wanted'), wantedTxt = document.getElementById('wantedTxt');
 /* Crimes only raise the alarm when an officer sees them (or you are already being chased).
@@ -4288,7 +4555,7 @@ function copWitness() {
 }
 function addHeat(n, seen) {
   if (state !== 'play' || !settings.police) return;
-  if (wanted.level > 0 || seen || copWitness()) { wanted.heat = Math.min(16, wanted.heat + n + wanted.pending); wanted.pending = 0; wanted.unseen = 0; setWantedLevel(); }
+  if (wanted.level > 0 || seen || copWitness()) { wanted.heat = Math.min(30, wanted.heat + n + wanted.pending); wanted.pending = 0; wanted.unseen = 0; setWantedLevel(); }
   else wanted.pending = Math.min(6, wanted.pending + n);
 }
 function copRig() {
@@ -4316,8 +4583,8 @@ function manStations() {   // guards at the door and a patrol car at the kerb wh
   }
 }
 function setWantedLevel() {
-  const lv = wanted.heat >= 12 ? 3 : wanted.heat >= 6 ? 2 : wanted.heat >= 2 ? 1 : 0;
-  if (lv > wanted.level) { showZone(lv === 1 ? '¡TE BUSCA LA POLICÍA!' : 'BÚSQUEDA NIVEL ' + lv); sfx('siren'); policeT = Math.min(policeT, 1); }
+  const lv = wanted.heat >= 24 ? 5 : wanted.heat >= 17 ? 4 : wanted.heat >= 11 ? 3 : wanted.heat >= 6 ? 2 : wanted.heat >= 2 ? 1 : 0;
+  if (lv > wanted.level) { showZone(lv === 1 ? '¡TE BUSCA LA POLICÍA!' : lv === 4 ? '¡LLEGA LA POLICÍA MILITAR!' : lv === 5 ? '¡BÚSQUEDA MÁXIMA!' : 'BÚSQUEDA NIVEL ' + lv); sfx('siren'); policeT = Math.min(policeT, 1); }
   if (lv === 0 && wanted.level > 0) showZone('¡LOS PERDISTE!');
   wanted.level = lv;
   drawWanted();
@@ -4329,7 +4596,12 @@ function drawWanted() {
   wantedEl.classList.toggle('seen', wanted.seen);
   wantedTxt.textContent = sus ? 'SOSPECHOSO: QUE NO TE VEAN' : wanted.seen ? 'TE PERSIGUEN' : 'ESCONDIDO ' + Math.max(0, Math.ceil(8 - wanted.unseen)) + 's';
 }
-function spawnPoliceCar() {
+function soldierRig() {   // policía militar: verde oliva, casco y fusil
+  const rig = makePerson({ shirt: 0x4a5a32, skin: pick(SKINS), pants: 0x3a4628, hair: 0x1e1a22, hat: 0x3a4a2a, shoe: 0x2b2b2b });
+  rig.tough = false; const gun = makeGun('fusil'); gun.position.y = -0.66; rig.armR.add(gun); return rig;
+}
+function makeSoldier(x, z) { const p = makePed(soldierRig(), x, z, 0, 1); p.cop = true; p.military = true; p.hp = 9; p.tried = true; p.angry = true; p.speed = 3.4; p.cash = Math.round(rand(40, 80)); return p; }
+function spawnPoliceCar(military) {
   const [fx, fz] = DIRS[player.h];
   let alongZ = fx === 0;
   if (Math.random() < 0.4) alongZ = !alongZ;
@@ -4339,11 +4611,17 @@ function spawnPoliceCar() {
   const dx = alongZ ? 0 : -side, dz = alongZ ? -side : 0;
   const x = alongZ ? center - dz * LANE : along, z = alongZ ? along : center + dx * LANE;
   if (fuera(x, z, 4) || solidAt(x, z)) return;
-  const c = makeCar(x, z, faceTo(dx, dz), 'police', 'policia');
+  const c = makeCar(x, z, faceTo(dx, dz), 'police', military ? 'jeep' : 'policia', military ? 0x4a5a32 : undefined);
   c.police = true; c.speed = 8; c.deployT = 0; c.stuckT = 0;
-  seat(c, copRig());
+  if (military) {
+    c.military = true; c.maxHp = c.hp = 240;
+    const bar = new THREE.Group(), r = box(0.55, 0.2, 0.3, basic(0xff3030)), b = box(0.55, 0.2, 0.3, basic(0x3060ff)); r.position.x = -0.3; b.position.x = 0.3; bar.add(r, b); bar.position.y = 2.05; c.g.add(bar); c.g.userData.bar = [r, b];
+    seat(c, soldierRig());
+  } else seat(c, copRig());
 }
-function policeTarget(c) {
+const policeGoal = () => wanted.seen || wanted.lx === null ? player : { x: wanted.lx, z: wanted.lz };   // si no te ven, van a donde te vieron por última vez
+function policeTarget(c, T) {
+  const player = T || policeGoal();   // (sombra local: el objetivo puede ser otro punto)
   const onNS = Math.abs(c.x - nearest(c.x)) < 9, onEW = Math.abs(c.z - nearest(c.z)) < 9;
   if (onNS && Math.abs(player.x - nearest(c.x)) < 9) return player;
   if (onEW && Math.abs(player.z - nearest(c.z)) < 9) return player;
@@ -4358,7 +4636,11 @@ function policeDrive(c, dt) {
   let target;
   if (onFoot && dist < 20) {   // close to a runner on foot: stop and get out after them
     target = 0;
-    if (c.speed < 1.5) { driverOut(c, false).angry = true; return; }
+    if (c.speed < 1.5) {
+      const p = driverOut(c, false); p.angry = true;
+      if (c.military) { for (const s of [-1, 1]) makeSoldier(p.x + s * 1.6, p.z + 1.2); pop('¡FUEGO A DISCRECIÓN!', p.x, 2.8, p.z, 'talk'); }   // bajan de a tres
+      return;
+    }
   } else if (c.rev > 0) { c.rev -= dt; target = -5; }
   else {
     const t = policeTarget(c), ex = t.x - c.x, ez = t.z - c.z, d = Math.hypot(ex, ez) || 1, want = faceTo(ex / d, ez / d);
@@ -4383,10 +4665,15 @@ function updatePolice(dt) {
   setWantedLevel();
   policeT -= dt; sirenT -= dt; blinkT += dt; patrolT -= dt;
   manStations();
-  if (patrolT <= 0) { patrolT = rand(24, 40); if (peds.filter(p => p.cop && !p.station && p.state !== 'ko').length < 2) spawnPatrol(); }   // fewer officers walking the beat
   const lv = wanted.level;
-  const units = cars.filter(c => c.state === 'police').length;
-  if (lv > 0 && units < lv && policeT <= 0) { spawnPoliceCar(); policeT = 9; }
+  if (patrolT <= 0) {   // policías a pie: pocos sin búsqueda, más cuanto más alto el nivel
+    patrolT = lv >= 3 ? rand(8, 12) : rand(24, 40);
+    if (peds.filter(p => p.cop && !p.station && !p.military && p.state !== 'ko').length < (lv >= 5 ? 5 : lv >= 3 ? 3 : 2)) spawnPatrol();
+  }
+  /* autos: nivel 1 uno solo, 2 y 3 más; desde el 4 la policía militar (y en el 5, más de todo) */
+  const units = cars.filter(c => c.state === 'police' && !c.military).length, mil = cars.filter(c => c.state === 'police' && c.military).length;
+  const wantU = [0, 1, 2, 3, 3, 4][lv], wantM = [0, 0, 0, 0, 2, 3][lv];
+  if (lv > 0 && policeT <= 0) { if (mil < wantM) { spawnPoliceCar(true); policeT = 5; } else if (units < wantU) { spawnPoliceCar(false); policeT = lv >= 3 ? 6 : 9; } }
   const blink = Math.floor(blinkT * 6) % 2;
   let near = false;
   for (const c of cars) if (c.police && c.g.userData.bar) {
@@ -4403,14 +4690,15 @@ function updatePolice(dt) {
     if (!seen) for (const p of peds) if (p.cop && p.state !== 'ko' && Math.hypot(p.x - player.x, p.z - player.z) < 30 && losClear(p.x, p.z, player.x, player.z)) { seen = true; break; }
     if (seen) wanted.unseen = 0; else wanted.unseen += dt;
     if (wanted.unseen > 8) { wanted.heat = Math.max(0, wanted.heat - 1.2 * dt); setWantedLevel(); }
+    if (seen) { wanted.lx = player.x; wanted.lz = player.z; }
   }
-  if (lv === 0) for (const p of peds) if (p.cop) { p.angry = false; if (p.speed > 2) p.speed = 1.15; }
+  if (lv === 0) { wanted.lx = wanted.lz = null; for (const p of peds) if (p.cop) { p.angry = false; if (p.speed > 2) p.speed = 1.15; } }
   wanted.seen = seen; drawWanted();
 }
 function resetWorldThreats() {
   wanted.heat = 0; wanted.pending = 0; wanted.level = 0; wanted.unseen = 0; wanted.seen = false; patrolT = 5; dispatches.length = 0; robbedAt.clear(); drawWanted();
   for (const k in GANGS) { GANGS[k].aggro = 0; GANGS[k].cd = 0; }
-  removeHeli();
+  removeHeli(); limpiarExplosivos();
 }
 
 /* ---------- police helicopter (wanted level 3) ---------- */
@@ -4458,7 +4746,7 @@ function heliShot() {
 }
 const upV = new THREE.Vector3(0, 1, 0), tmpA = new THREE.Vector3();
 function updateHeli(dt) {
-  const want = settings.heli && settings.police && wanted.level >= 3 && state === 'play';
+  const want = settings.heli && settings.police && wanted.level >= 5 && state === 'play';
   if (want && !heli) spawnHeli();
   if (!heli) return;
   const H = heli, ph = hgt(player.x, player.z);
@@ -5061,7 +5349,7 @@ function leaveBiz() {
 }
 function forceWanted(n) {
   if (!settings.police) return;
-  wanted.heat = Math.min(16, Math.max(wanted.heat, n)); wanted.pending = 0; wanted.unseen = 0; wanted.seen = true; setWantedLevel();
+  wanted.heat = Math.min(30, Math.max(wanted.heat, n)); wanted.pending = 0; wanted.unseen = 0; wanted.seen = true; setWantedLevel();
 }
 function policeAtDoor(s, hunt) {   // a patrol car at the kerb and two officers at the shop door
   const c = s.car;
@@ -5469,6 +5757,7 @@ function updateJob(dt) {
       endCall(job.kind === 'taxi' ? 'EL PASAJERO SE BAJÓ ENOJADO' : 'LLEGASTE TARDE: LO ATENDIÓ OTRO MÓVIL', true); return;
     }
   }
+  if (job.stage === 'ride') casiCasi(dt);
   if (job.stage === 'pickup') {
     const near = Math.hypot(job.spot.x - player.x, job.spot.z - player.z) < 65;
     if (near && (!job.pax || peds.indexOf(job.pax) < 0)) spawnPax();
@@ -5481,18 +5770,53 @@ function updateJob(dt) {
       if (!dest) { endJob('NO HAY HOSPITALES CERCA'); return; }
       const dd = Math.hypot(dest.sx - c.x, dest.sz - c.z);
       job.dest = dest; job.stage = 'ride'; job.dist = dd; job.bumps = 0;
+      job.combo = 0; job.comboT = 0; job.charlaT = 3; job.poliT = 2; job.bono = 0; job.vistos = new WeakSet();
       job.limit = job.time = job.kind === 'taxi' ? dd / 8.5 + 22 : dd / 9 + 18;
       job.fare = Math.round(job.kind === 'taxi' ? 25 + dd * 0.22 : 70 + dd * 0.35);
       pop(job.kind === 'taxi' ? pick(['¡HOLA! LLEVAME A ' + dest.name, '¡A ' + dest.name + ', POR FAVOR!']) : '¡PACIENTE A BORDO!', c.x, 2.8, c.z, 'talk');
     }
   } else if (d < 8 && slow) {   // arrived
-    const tip = job.kind === 'taxi' && job.time > job.limit * 0.35 && job.bumps === 0 ? Math.round(job.fare * 0.3) : 0, pay = job.fare + tip;
+    const tip = job.kind === 'taxi' && job.time > job.limit * 0.35 && job.bumps === 0 ? Math.round(job.fare * 0.3) : 0, mult = bonoPoli(), pay = Math.round((job.fare + tip) * mult);
     addMoney(pay); job.earned += pay; job.trips++; sfx('cash'); sfx('door');
-    pop('+$' + pay + (tip ? ' (PROPINA $' + tip + ')' : ''), c.x, 2.6, c.z, 'cash');
+    pop('+$' + pay + (tip ? ' (PROPINA $' + tip + ')' : '') + (mult > 1 ? ' · PERSECUCIÓN x' + mult.toFixed(1) : ''), c.x, 2.6, c.z, 'cash');
     const s = job.dest, out = makePed(randomRig(false), s.x, s.z, -s.nz || 0.0001, s.nx); out.tried = true;
-    pop(job.kind === 'taxi' ? pick(['¡GRACIAS, MAESTRO!', '¡JOYA, GRACIAS!', '¡QUÉ VIAJE!']) : '¡LLEGÓ A TIEMPO!', s.x, 2.7, s.z, 'talk');
+    pop(mult > 1 ? pick(['¡QUÉ VIAJE! ¡TOMÁ, TE DEJO DE MÁS!', '¡ZAFAMOS DE LA POLICÍA! ¡TOMÁ TODO!', '¡LO MEJOR QUE ME PASÓ EN LA VIDA!']) : job.bono > 60 ? pick(['¡ESTÁS RE LOCO! ¡VOLVÉ A BUSCARME!', '¡QUÉ VIAJE, MAESTRO!']) : job.kind === 'taxi' ? pick(['¡GRACIAS, MAESTRO!', '¡JOYA, GRACIAS!', '¡QUÉ VIAJE!']) : '¡LLEGÓ A TIEMPO!', s.x, 2.7, s.z, 'talk');
     job.stage = 'call'; job.t = 3; job.dest = job.spot = null;
   }
+}
+/* ---------- el minijuego del pasajero: pasar raspando cosas paga, y el pasajero opina de todo ---------- */
+const FRASES_CASI = {
+  taxi: [['¡UY, CASI!', '¡QUÉ CERCA!', '¡EPA!', '¡JA, LO PASASTE RASPANDO!'],
+         ['¡ESTÁS RE LOCO!', '¡ESTO ESTÁ BUENÍSIMO!', '¡CASI LO MATAMOS, JAJA!', '¡CASI CHOCAMOS! ¡OTRA!', '¡QUÉ GENIAL!'],
+         ['¡SOS UN GENIO!', '¡TOMÁ, TE DOY TODO!', '¡NUNCA ME DIVERTÍ TANTO!', '¡ESTO NO LO HACE NI UN PILOTO!', '¡QUÉ CERCA LE PASAMOS! ¡TE AMO!']],
+  ambulancia: [['¡AY! ¡CASI!', '¡UF, QUÉ CERCA!', '¡ME VOLVIÓ EL PULSO!'],
+         ['¡ESTO ME CURA MÁS QUE EL SUERO!', '¡DALE MÁS, DOCTOR!', '¡CASI NOS MATAMOS, JAJA!', '¡QUÉ ADRENALINA!'],
+         ['¡ESTOY RESUCITANDO!', '¡TE DEJO TODO LO QUE TENGO!', '¡NUNCA ME SENTÍ TAN VIVO!', '¡ESTÁS RE LOCO Y ME ENCANTA!']]
+};
+const FRASES_CHOQUE = ['¿SABÉS MANEJAR?', '¡¿QUIÉN TE DIO EL REGISTRO?!', '¡MI CUELLO!', '¡FRENÁ, ANIMAL!', '¡ESO DOLIÓ!'];
+const FRASES_POLI = ['¡NOS PERSIGUE LA POLICÍA! ¡QUÉ ADRENALINA!', '¡RAJEMOS! ¡TE DEJO UN MONTÓN DE PLATA!', '¡NO PARES! ¡YO TE BANCO!', '¡SIRENAS! ¡ESTO ES UNA PELÍCULA!', '¡QUE NO NOS AGARREN!'];
+const bonoPoli = () => 1 + 0.6 * wanted.level;   // con la policía atrás, el pasajero paga mucho más
+function pasajeroDice(t, cls) { const c = job && job.car; if (c) pop(t, c.x, 2.9, c.z, cls || 'talk'); }
+function casiCasi(dt) {   // pasar cerca de árboles, postes, gente o autos sin tocarlos
+  const c = job.car; job.comboT -= dt; job.charlaT -= dt; job.poliT -= dt;
+  if (job.comboT <= 0 && job.combo) job.combo = 0;
+  if (wanted.level > 0 && job.poliT <= 0) { pasajeroDice(pick(FRASES_POLI)); job.poliT = rand(6, 9); }
+  if (Math.abs(c.speed) < 7) return;
+  const [fx, fz] = carF(c), rx = -fz, rz = fx;
+  const prueba = (o, x, z, r) => {
+    if (job.vistos.has(o)) return;
+    const ox = x - c.x, oz = z - c.z, ah = ox * fx + oz * fz, sd = Math.abs(ox * rx + oz * rz);
+    if (Math.abs(ah) > c.hl || sd < c.hw + r || sd > c.hw + r + 1.7) return;
+    job.vistos.add(o); job.combo++; job.comboT = 5;
+    const bono = Math.round((4 + 3 * Math.min(job.combo, 12)) * bonoPoli());
+    addMoney(bono); job.earned += bono; job.bono += bono; sfx('cash');
+    pop('+$' + bono + (job.combo > 1 ? ' · COMBO x' + job.combo : ' ¡CASI!'), x, 2.2, z, 'cash');
+    if (job.charlaT <= 0) { const F = FRASES_CASI[job.kind]; pasajeroDice(pick(F[job.combo < 3 ? 0 : job.combo < 7 ? 1 : 2])); job.charlaT = 1.4; }
+  };
+  for (const p of peds) if (p.state !== 'ko' && Math.abs(p.x - c.x) < 8 && Math.abs(p.z - c.z) < 8) prueba(p, p.x, p.z, 0.3);
+  for (const o of cars) if (o !== c && !o.wreck && Math.abs(o.x - c.x) < 9 && Math.abs(o.z - c.z) < 9) prueba(o, o.x, o.z, o.hw);
+  for (const pr of streetProps) if (pr.state === 'up' && Math.abs(pr.x - c.x) < 7 && Math.abs(pr.z - c.z) < 7) prueba(pr, pr.x, pr.z, 0.3);
+  if (enSierra(c.x, c.z)) { const l = OBS_S.get(Math.floor(c.x / 16) * 4096 + Math.floor(c.z / 16)); if (l) for (const q of l) if (q.c) prueba(q, q.x, q.z, q.r); }
 }
 function endCall(why, riding) {   // this call is lost, the shift goes on
   if (riding && job.kind === 'taxi') { const out = makePed(randomRig(false), player.x + 2, player.z, 1, 0); out.tried = true; }
@@ -5501,8 +5825,8 @@ function endCall(why, riding) {   // this call is lost, the shift goes on
 }
 function jobBump(hard) {   // crashes while carrying someone cost you the tip
   if (!job || job.stage !== 'ride' || hard < 5) return;
-  job.bumps++;
-  if (job.kind === 'taxi') pop(pick(['¡CUIDADO!', '¡ME QUERÉS MATAR!', '¡MÁS DESPACIO!']), player.x, 2.8, player.z, 'talk');
+  job.bumps++; job.combo = 0;
+  if (job.charlaT <= 0 || hard > 9) { pasajeroDice(pick(job.kind === 'taxi' ? FRASES_CHOQUE.concat(['¡ME QUERÉS MATAR!', '¡MÁS DESPACIO!']) : FRASES_CHOQUE.concat(['¡AY, MIS PUNTOS!', '¡ME VAS A REMATAR!']))); job.charlaT = 1.6; }
 }
 function drawJob() {   // the beam over the target and the arrow panel
   if (!job || job.stage === 'call' || race) { if (job && !race) { raceNav.hidden = false; document.getElementById('navText').textContent = job.kind === 'taxi' ? 'ESPERANDO LLAMADA…' : 'ESPERANDO EMERGENCIA…'; document.getElementById('navSub').textContent = 'Viajes: ' + job.trips + ' · Ganado: $' + job.earned; document.getElementById('navArrow').style.transform = 'rotate(0deg)'; beam.visible = false; } return; }
@@ -5513,7 +5837,7 @@ function drawJob() {   // the beam over the target and the arrow panel
   const label = job.stage === 'pickup' ? (job.kind === 'taxi' ? 'BUSCÁ AL PASAJERO' : 'HERIDO EN ' + t.name) : (job.kind === 'taxi' ? 'DESTINO: ' + t.name : 'LLEVALO A ' + t.name);
   const hint = d < 14 && Math.abs(c.speed) >= 3 ? ' · ¡FRENÁ!' : '';
   document.getElementById('navText').textContent = label;
-  document.getElementById('navSub').textContent = Math.round(d) + ' m' + (job.stage === 'ride' ? ' · $' + job.fare : '') + (job.time > 0 ? ' · ' + Math.ceil(job.time) + ' s' : '') + hint;
+  document.getElementById('navSub').textContent = Math.round(d) + ' m' + (job.stage === 'ride' ? ' · $' + Math.round(job.fare * bonoPoli()) : '') + (job.time > 0 ? ' · ' + Math.ceil(job.time) + ' s' : '') + (job.stage === 'ride' && job.combo > 1 ? ' · COMBO x' + job.combo : '') + hint;
   raceNav.hidden = false;
 }
 /* ambulances wait under the canopy of every hospital you pass */
@@ -5553,7 +5877,8 @@ document.getElementById('jobNo').addEventListener('click', () => answerJob(false
 const phoneMat = mat(0x1d1b2e);
 const CALL_LINES = {
   amb: ['¡HOLA, EMERGENCIAS? HAY UN HERIDO!', '¡MANDEN UNA AMBULANCIA, RÁPIDO!', '¡HAY UNO DESMAYADO EN LA VEREDA!', '¡SÍ, NO SE MUEVE! ¡VENGAN!'],
-  pol: ['¡POLICÍA! ¡HAY UN LOCO PEGANDO!', '¡HOLA, 911? ¡VENGAN YA!', '¡ESTÁN ROBANDO, VENGAN!', '¡HAY UNO ARMADO ACÁ!']
+  pol: ['¡POLICÍA! ¡HAY UN LOCO PEGANDO!', '¡HOLA, 911? ¡VENGAN YA!', '¡ESTÁN ROBANDO, VENGAN!', '¡HAY UNO ARMADO ACÁ!'],
+  polnpc: ['¡POLICÍA! ¡ATROPELLARON A UNO!', '¡VENGAN, EL CHOFER SIGUE ACÁ!', '¡SÍ, LE VI LA CARA AL ASESINO!', '¡911? ¡UN LOCO PISÓ A UN SEÑOR!']
 };
 let medicEv = null, medicCd = 12, policeCallCd = 0;
 function startPhone(p, kind, x, z) {
@@ -5609,7 +5934,7 @@ function updateMedics(dt) {
     const vic = peds.find(p => p.state === 'ko' && !p.attended && !p.jobPatient && p.koT > 4 && !fuera(p.x, p.z, 0) && Math.hypot(p.x - player.x, p.z - player.z) < 50 && !onHwy(p.x, p.z));
     if (!vic) return;
     vic.attended = true;
-    if (Math.random() < 0.4) return;   // nobody bothered to call this time
+    if (Math.random() < 0.4 && !vic.incidente) return;   // nobody bothered to call this time (si lo atropelló un NPC, siempre llaman)
     let caller = null, cd = 26;
     for (const p of peds) if (p !== vic && p.state === 'walk' && !p.cop && !p.gang && !p.angry && !(p.scared > 0) && !p.phone && !p.medic && !p.tough && !p.chat) { const d = Math.hypot(p.x - vic.x, p.z - vic.z); if (d < cd) { cd = d; caller = p; } }
     if (!caller) { vic.attended = false; medicCd = 4; return; }
@@ -5691,7 +6016,7 @@ function medicDrive(c, dt) {   // drive straight down the lane, braking to stop 
 /* ---------- pause & options ---------- */
 const SETTINGS_UI = [
   ['police', 'Policía', 'Te persiguen si cometés delitos'],
-  ['heli', 'Helicóptero policial', 'Aparece en búsqueda nivel 3'],
+  ['heli', 'Helicóptero policial', 'Aparece en búsqueda nivel 5 (viene apagado)'],
   ['gangs', 'Bandas', 'Los Rojos y Los Azules en sus esquinas'],
   ['races', 'Picadas', 'Desafíos de carreras mientras manejás'],
   ['traffic', 'Autos en la calle', 'Tráfico de autos y motos'],
@@ -5978,7 +6303,11 @@ function updatePeds(dt) {
         phonePed(p, dt);
       } else if (p.medic) {
         medicPed(p, dt);
-      } else if ((p.gang || (p.cop && wanted.level > 0)) && shooterLogic(p, dt, dist, tx, tz)) {
+      } else if (p.manos) {   // se entregó: manos arriba
+        walkPose(r, 0, 0); r.armL.rotation.set(-2.9, 0, 0.2); r.armR.rotation.set(-2.9, 0, -0.2);
+      } else if (p.foe && foeLogic(p, dt)) {
+        // peleando con otro NPC
+      } else if ((p.gang || (p.cop && (wanted.level > 0 || p.military)) || (p.pistol && p.angry)) && shooterLogic(p, dt, dist, tx, tz)) {
         // handled
       } else if (p.post && !p.angry && !(p.scared > 0)) {
         const hx = p.post.x - p.x, hz = p.post.z - p.z, hd = Math.hypot(hx, hz);
@@ -6094,10 +6423,10 @@ function frame(now) {
   }
   carHintT -= dt;
   if (state === 'play' || state === 'menu' || state === 'over') {
-    updatePlayer(dt); updatePeds(dt); updateCars(dt); updateProps(dt); updateDebris(dt); updateBullets(dt); updateAir(dt);
+    updatePlayer(dt); updatePeds(dt); updateCars(dt); updateProps(dt); updateDebris(dt); updateBullets(dt); updateExplosivos(dt); updateAir(dt);
     if (state === 'play') { updateGangs(dt); updatePolice(dt); updateHeli(dt); }
     maybeChallenge(dt); updateChallenge(dt); updateRace(dt);
-    if (state === 'play') { updateJob(dt); drawJob(); updateMedics(dt); }
+    if (state === 'play') { updateJob(dt); drawJob(); updateMedics(dt); updateIncidentes(dt); }
   }
   updateWorld(dt);
   drawMap();
