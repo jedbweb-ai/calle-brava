@@ -122,6 +122,7 @@ body.menu-open #hud,body.menu-open #controls,body.menu-open #hint,body.menu-open
 #pauseBtn:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
 .pause{transform:none}
 .toggles{display:flex;flex-direction:column;gap:8px}
+.repbox{display:flex;flex-direction:column;gap:4px;margin:0 0 10px;font-size:13px}.repbox .rep{display:grid;grid-template-columns:110px 1fr 120px;align-items:center;gap:8px}.repbox .rep span{font-weight:900}.repbox i{position:relative;height:10px;border:2px solid var(--ink);border-radius:6px;background:#fff}.repbox u{position:absolute;top:0;bottom:0}.repbox small{font-size:11px;color:var(--plum);text-align:right}
 .tog{display:grid;grid-template-columns:1fr auto;align-items:center;gap:12px;border:3px solid var(--ink);border-radius:12px;padding:8px 12px;background:#fff;cursor:pointer;position:relative}
 .tog input{position:absolute;opacity:0;width:1px;height:1px}
 .tog i{width:48px;height:28px;border-radius:16px;background:#d9d2c6;border:3px solid var(--ink);position:relative;box-sizing:border-box;transition:background .15s}
@@ -262,10 +263,11 @@ body.menu-open #hud,body.menu-open #controls,body.menu-open #hint,body.menu-open
       <span class="chip m">AUTO</span><span>Acercate y subite. Si tiene chofer, lo bajás. Hay autos de todo tipo y motos</span>
       <span class="chip m">AVIÓN</span><span>En el aeropuerto, al oeste, hay avionetas, un jet y helicópteros. PIÑA sube, PATADA baja</span>
       <span class="chip c">GENTE</span><span>Si pegás, atropellás o disparás, algunos salen corriendo y otros se te vienen encima. Hay grupos de amigos charlando y caminando juntos</span>
-      <span class="chip p">BANDAS</span><span>Los Rojos y Los Azules cuidan sus esquinas armados. Si tocás a uno, te tira toda la banda</span>
+      <span class="chip p">BANDAS</span><span>Los Rojos, los Azules y los Amarillos tienen una zona grande y otra chica (círculos del mapa) y grupos que dan vueltas por la ciudad; si se cruzan bandas distintas, se insultan y a veces se agarran a tiros. Si bajás a uno de una banda, te odian un poco más y las otras te quieren un poco más. El jefe del rombo amarillo te da misiones que pagan bien y suben tu reputación; si son amigos te cuidan, si son enemigos te tiran apenas te ven. Tu reputación se ve en la Pausa</span>
       <span class="chip k">POLICÍA</span><span>Hay patrullas caminando y tres comisarías (cuadrado azul en el mapa). Solo te persiguen si te ven delinquir o te reconocen poco después. Escondete en los callejones o tirá una granada de humo: no ven a través y van a donde te vieron por última vez. Hay 5 niveles: en el 1 te persigue un patrullero, en el 2 y el 3 más; en el 4 llega la policía militar con fusiles y en el 5 más de todo. El helicóptero (nivel 5) viene apagado: se activa en Opciones</span>
       <span class="chip c">ROBO</span><span>Kioscos, almacenes, farmacias, joyerías, casas de cambio, minimercados, supers y tres bancos (el $ verde del mapa). Entrá, pegale a alguien o apuntá con el arma y te dan la plata: quedate cerca del mostrador hasta que te den todo. Unos se tiran al piso, otros huyen y otros pelean. Si suena la alarma llega la policía; en los bancos suena siempre y hay guardias armados</span>
-      <span class="chip m">PICADA</span><span>Manejando, a veces te desafían a una carrera. Seguí las flechas hasta la meta</span>
+      <span class="chip m">PICADA</span><span>Quedate parado con el auto: si viene un buen auto o una moto, se te pone al lado y te desafía. Seguí las flechas hasta la meta; pasar raspando cosas también paga</span>
+      <span class="chip k">POLICÍA</span><span>Si no te buscan, en la mesa de entradas de una comisaría (o subiéndote a un patrullero estacionado) te ofrecen trabajos turbios: bajar pandilleros, plantar paquetes, ponerle una bomba a un auto, perseguir o "arrestar" a alguien</span>
       <span class="chip c">TRABAJOS</span><span>Subite a un taxi o a una ambulancia (hay una en cada hospital) y te ofrecen un turno. Seguí la flecha y la luz amarilla, frená al lado de la persona para que suba y llevala a destino antes de que se acabe el tiempo. En el taxi, si llegás rápido y sin chocar, hay propina. Con el pasajero arriba, pasar raspando gente, autos, árboles o postes sin tocarlos te da plata extra (y combo). Si te persigue la policía, el viaje paga mucho más</span>
     </div>
     <p>La ciudad: microcentro al este, paseo turístico y el puerto al sudeste, zona industrial más allá, barrios y aeropuerto al oeste, mansiones en la loma al norte, la playa al sur. Pasando la loma está la sierra: el Pueblo del Valle (con un almacén para robar), el lago, un bosque cerrado con senderos y un camping, y el Cerro Alto con el mirador. Su ruta es un circuito que sale y vuelve a la ciudad: ideal para picadas y para escaparte de la policía. Dos autopistas la cruzan. Tocá el minimapa (o la tecla M) para ver el mapa completo.</p>
@@ -277,6 +279,7 @@ body.menu-open #hud,body.menu-open #controls,body.menu-open #hint,body.menu-open
   <div class="card pause">
     <h2>Pausa</h2>
     <span class="sub">Activá o desactivá partes del juego. Se guarda para la próxima.</span>
+    <div id="repBox" class="repbox"></div>
     <div id="toggles" class="toggles"></div>
     <button id="resumeBtn" class="big">SEGUIR JUGANDO</button>
     <div class="row2">
@@ -311,6 +314,14 @@ body.menu-open #hud,body.menu-open #controls,body.menu-open #hint,body.menu-open
     <p id="jobText"></p>
     <button id="jobYes" class="big">EMPEZAR A TRABAJAR</button>
     <button id="jobNo" class="big ghost">AHORA NO</button>
+  </div>
+</div>
+<div id="misDlg" class="overlay" hidden>
+  <div class="card">
+    <h2 id="misTitle">Trabajo</h2>
+    <p id="misText"></p>
+    <button id="misYes" class="big">ACEPTAR</button>
+    <button id="misNo" class="big ghost">AHORA NO</button>
   </div>
 </div>
 <div id="dialog" class="overlay" hidden>
@@ -1931,9 +1942,11 @@ function tagMaterial(text, col) {
   return lam(c);
 }
 const GANGS = {
-  rojo: { name: 'LOS ROJOS', color: 0xd62828, css: '#e23b3b', x: -2 * P, z: 2 * P, aggro: 0, cd: 0, tagMat: tagMaterial('ROJOS', '#e23b3b') },
-  azul: { name: 'LOS AZULES', color: 0x1e5bd6, css: '#3b78ff', x: 2 * P, z: -3 * P, aggro: 0, cd: 0, tagMat: tagMaterial('AZULES', '#3b78ff') }
+  rojo: { name: 'LOS ROJOS', color: 0xd62828, css: '#e23b3b', x: -2 * P, z: 2 * P, aggro: 0, cd: 0, rep: 0, tagMat: tagMaterial('ROJOS', '#e23b3b'), zonas: [{ x: -2 * P, z: 2 * P, r: 75 }, { x: -11 * P, z: -2 * P, r: 40 }] },
+  azul: { name: 'LOS AZULES', color: 0x1e5bd6, css: '#3b78ff', x: 2 * P, z: -3 * P, aggro: 0, cd: 0, rep: 0, tagMat: tagMaterial('AZULES', '#3b78ff'), zonas: [{ x: 2 * P, z: -3 * P, r: 75 }, { x: -6 * P, z: 4 * P, r: 40 }] },
+  amarillo: { name: 'LOS AMARILLOS', color: 0xe0b020, css: '#f2c230', x: 9 * P, z: -2 * P, aggro: 0, cd: 0, rep: 0, tagMat: tagMaterial('AMARILLOS', '#f2c230'), zonas: [{ x: 9 * P, z: -2 * P, r: 75 }, { x: 3 * P, z: -9 * P, r: 40 }] }
 };
+for (const k in GANGS) for (const Z of GANGS[k].zonas) { Z.k = k; Z.cd = 0; }
 const kioskMat = lam(plasterCv, 0xe07aa6);
 const stationMats = (() => {
   const [c, g] = cv(512, 266), navy = mat(0x24345c);
@@ -2538,8 +2551,8 @@ function makeBlock(i, j) {
   else if (zone === 'casitas') buildCasitas(g, x0, z0, rng);
   else buildCentro(g, x0, z0, rng, alley);
   if (alley) buildAlley(g, x0, z0, alley);
-  for (const k in GANGS) {   // gang turf: graffiti walls and burning barrels on the corners around their crossing
-    const G = GANGS[k], gi = G.x / P, gj = G.z / P;
+  for (const k in GANGS) for (const Z of GANGS[k].zonas) {   // gang turf: graffiti walls and burning barrels on the corners around their crossing
+    const G = GANGS[k], gi = Z.x / P, gj = Z.z / P;
     if ((i === gi || i === gi - 1) && (j === gj || j === gj - 1)) {
       const sx = i === gi ? -1 : 1, sz = j === gj ? -1 : 1, kx = i === gi ? x0 : x0 + S, kz = j === gj ? z0 : z0 + S;
       const w1 = box(0.2, 2.8, 7, G.tagMat); w1.position.set(kx + sx * 0.1, 1.5, kz - sz * 5); g.add(w1);
@@ -3177,13 +3190,15 @@ function setupCars() {
 }
 function enterCar(c) {
   if (state !== 'play' || player.car || player.down || c.wreck || cars.indexOf(c) < 0) return;
-  if (c.driver) { driverOut(c, true); addHeat(c.police ? 3 : 1, c.police); } else if (c.police) addHeat(2);
+  const prestado = c.police && !c.driver && wanted.level === 0;
+  if (c.driver) { driverOut(c, true); addHeat(c.police ? 3 : 1, c.police); } else if (c.police && !prestado && !c.prestado) addHeat(2);
   player.attack = null; player.walking = false; input.l = input.r = input.fwd = false;
   player.car = c; c.state = 'player'; c.turn = null; c.dodge = 0; c.speed = Math.min(c.speed, 2); seat(c, player.rig);
   player.gas = false; bF.classList.remove('on');
   pLab.textContent = 'FRENO'; bP.classList.remove('armed'); pBar.hidden = true; kLab.textContent = 'BAJAR';
   carHintT = 4; pop('¡' + c.spec.name.toUpperCase() + '!', c.x, 2.6, c.z, 'got');
   if ((c.type === 'taxi' || c.type === 'ambulancia') && !job) setTimeout(() => offerJob(c), 900);
+  if (prestado && !c.prestado && !mision && !job) setTimeout(() => { if (player.car === c) ofrecerMision({ tipo: 'policia', car: c }); }, 900);
   setCtx(null); updateShootBtn(); sfx('door');
 }
 function exitCar() {
@@ -3360,7 +3375,7 @@ function updateCars(dt) {
     } else rollT = clamp(-c.w * 0.05, -0.08, 0.08);
     c.roll += (rollT - c.roll) * Math.min(1, dt * 6);
     c.g.position.set(c.x, (hf + hb) / 2, c.z); c.g.rotation.set(Math.atan2(hf - hb, 2 * c.hl), c.th + c.vis, c.roll);
-    if (c.state !== 'player' && c.state !== 'race' && c.state !== 'escort' && c.state !== 'police' && (Math.hypot(c.x - player.x, c.z - player.z) > 100 || c.borrar || (c.driver && fuera(c.x, c.z, 9)))) { scene.remove(c.g); cars.splice(i, 1); }
+    if (c.state !== 'player' && c.state !== 'race' && c.state !== 'escort' && c.state !== 'police' && !c.bombaM && !c.prestado && (Math.hypot(c.x - player.x, c.z - player.z) > 100 || c.borrar || (c.driver && fuera(c.x, c.z, 9)))) { scene.remove(c.g); cars.splice(i, 1); }
   }
   for (let a = 0; a < cars.length; a++) for (let b = a + 1; b < cars.length; b++) collideCars(cars[a], cars[b]);
 }
@@ -3574,7 +3589,7 @@ function knockOut(p, kb, fx, fz, award = true) {
   p.state = 'ko'; p.koT = 0; p.kbx = fx * kb; p.kbz = fz * kb;
   p.rig.g.rotation.y = faceTo(-fx, -fz);
   if (award) { kos++; koEl.textContent = kos; addHeat(p.cop ? 2.5 : 1, p.cop); }
-  if (p.gang) aggroGang(p.gang, p);
+  if (p.gang && award) { aggroGang(p.gang, p); repBanda(p.gang, -12); for (const o of otrasBandas(p.gang)) repBanda(o, 3, true); contarBaja(p); }
   setTimeout(() => sfx('ko'), 90);
   pop('¡DESMAYADO!', p.x, 2.9, p.z, 'ko');
   if (award) setTimeout(() => { addMoney(p.cash); sfx('cash'); pop('+$' + p.cash, p.x, 1.6, p.z, 'cash'); }, 380);
@@ -3713,7 +3728,8 @@ function drawMap() {
     mg.fillStyle = '#ffffff'; mg.strokeStyle = '#1d1b2e'; mg.lineWidth = 2;
     mg.beginPath(); mg.moveTo(0, -9); mg.lineTo(8, 4); mg.lineTo(0, 1); mg.lineTo(-8, 4); mg.closePath(); mg.fill(); mg.stroke(); mg.restore();
   }
-  for (const k in GANGS) { const G = GANGS[k]; mg.fillStyle = G.css + '55'; mg.beginPath(); mg.arc((G.x - player.x) * sc + cx, (G.z - player.z) * sc + cy, 30 * sc, 0, PI * 2); mg.fill(); }
+  for (const k in GANGS) for (const Z of GANGS[k].zonas) { mg.fillStyle = GANGS[k].css + '40'; mg.beginPath(); mg.arc((Z.x - player.x) * sc + cx, (Z.z - player.z) * sc + cy, Z.r * sc, 0, PI * 2); mg.fill(); }
+  for (const k in GANGS) { const j = GANGS[k].jefe; if (j && vivoNPC(j) && actitud(k) !== 'enemigo' && !mision) { const x = (j.x - player.x) * sc + cx, y = (j.z - player.z) * sc + cy; mg.fillStyle = '#ffd23c'; mg.strokeStyle = '#1d1b2e'; mg.lineWidth = 2; mg.beginPath(); mg.moveTo(x, y - 9); mg.lineTo(x + 6, y); mg.lineTo(x, y + 9); mg.lineTo(x - 6, y); mg.closePath(); mg.fill(); mg.stroke(); } }
   for (const p of peds) dot(p.x, p.z, 4, p.state === 'ko' ? '#777' : p.gang ? GANGS[p.gang].css : p.cop ? '#9fb4ff' : p.angry ? '#ef5a3c' : '#2bb3a3');
   if (job && (job.spot || job.dest)) {   // where the current fare or patient is (clamped to the edge of the minimap)
     const t = job.stage === 'pickup' ? job.spot : job.dest; let x = (t.sx - player.x) * sc + cx, y = (t.sz - player.z) * sc + cy;
@@ -3762,10 +3778,10 @@ function drawBigMap() {
   g.fillStyle = '#8f8b96'; g.fillRect(X(AP.x0), Y(AP.z0), X(AP.x1) - X(AP.x0), Y(AP.z1) - Y(AP.z0)); g.fillStyle = '#3a3842'; g.fillRect(X(RWX - 11), Y(AP.z0 + 8), 22 / P * c, Y(AP.z1 - 8) - Y(AP.z0 + 8));
   g.fillStyle = '#e8a23c'; g.fillRect(X(XW - HALF), Y(HWZ - 7), X(XE + HALF) - X(XW - HALF), 14 / P * c);
   g.fillStyle = '#d98a2c'; g.fillRect(X(-AU.x1), Y(AU.z - 7), X(AU.x1) - X(-AU.x1), 14 / P * c); g.fillRect(X(HWX - 7), Y(HWZ), 14 / P * c, Y(COAST + HALF) - Y(HWZ));
-  for (const k in GANGS) { const G = GANGS[k]; g.fillStyle = G.css + '77'; g.beginPath(); g.arc(X(G.x), Y(G.z), 30 / P * c, 0, PI * 2); g.fill(); }
+  for (const k in GANGS) for (const Z of GANGS[k].zonas) { g.fillStyle = GANGS[k].css + '66'; g.beginPath(); g.arc(X(Z.x), Y(Z.z), Z.r / P * c, 0, PI * 2); g.fill(); }
   for (const s of STATIONS) { g.fillStyle = '#3b6aff'; g.strokeStyle = '#fff4e2'; g.lineWidth = 2; g.fillRect(X(s.x) - 7, Y(s.z) - 9, 14, 12); g.strokeRect(X(s.x) - 7, Y(s.z) - 9, 14, 12); }
   g.font = '900 15px "Arial Black", Impact, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
-  for (const [t, bi, bj] of [['LA LOMA', 0.5, -9.5], ['EL CENTRO', 0.5, -1.5], ['PARQUE', 0, 4], ['MICROCENTRO', 6, -4.5], ['PASEO', 5, 3], ['EL PUERTO', 8, 6.45], ['ZONA INDUSTRIAL', 11, -1], ['BARRIO RESIDENCIAL', -8.4, -5.5], ['CASITAS', -8, 4], ['AEROPUERTO', -7, -2.2], ['LA COSTA', -4, 6.5], ['PLAYA OESTE', -12.3, 0.5], ['AUTOPISTA DEL SUR', -8, 3.15], ['EL LAGO', -2.5, -16.2], ['PUEBLO DEL VALLE', 2.9, -14.6], ['MIRADOR', 8.1, -17.9], ['EL BOSQUE', -9.5, -15.6], ['CAMPING', -10.7, -19], ['CERRO ALTO', 9.6, -16.6], ['VILLA OBRERA', -11.5, -2.6], ['RAMBLA', 12.6, 0.5], ['AUTOPISTA NORTE', -7, -7], ['ROJOS', -2, 2], ['AZULES', 2, -3]]) {
+  for (const [t, bi, bj] of [['LA LOMA', 0.5, -9.5], ['EL CENTRO', 0.5, -1.5], ['PARQUE', 0, 4], ['MICROCENTRO', 6, -4.5], ['PASEO', 5, 3], ['EL PUERTO', 8, 6.45], ['ZONA INDUSTRIAL', 11, -1], ['BARRIO RESIDENCIAL', -8.4, -5.5], ['CASITAS', -8, 4], ['AEROPUERTO', -7, -2.2], ['LA COSTA', -4, 6.5], ['PLAYA OESTE', -12.3, 0.5], ['AUTOPISTA DEL SUR', -8, 3.15], ['EL LAGO', -2.5, -16.2], ['PUEBLO DEL VALLE', 2.9, -14.6], ['MIRADOR', 8.1, -17.9], ['EL BOSQUE', -9.5, -15.6], ['CAMPING', -10.7, -19], ['CERRO ALTO', 9.6, -16.6], ['VILLA OBRERA', -11.5, -2.6], ['RAMBLA', 12.6, 0.5], ['AUTOPISTA NORTE', -7, -7], ['ROJOS', -2, 2], ['AZULES', 2, -3], ['AMARILLOS', 9, -2], ['ROJOS', -11, -2], ['AZULES', -6, 4], ['AMARILLOS', 3, -9]]) {
     g.lineWidth = 4; g.strokeStyle = '#1d1b2e'; g.strokeText(t, X(bi * P), Y(bj * P)); g.fillStyle = '#fff4e2'; g.fillText(t, X(bi * P), Y(bj * P));
   }
   g.save(); g.translate(clamp(X(player.x), 8, 792), clamp(Y(player.z), 8, 632)); g.rotate(-player.yaw);
@@ -4479,31 +4495,332 @@ function aggroGang(k, who) {
   if (G.aggro <= 0 && who) pop(pick(['¡LE PEGARON A UNO DE LOS NUESTROS!', '¡A ESE, MUCHACHOS!', '¡NADIE TOCA A ' + G.name + '!']), who.x, 2.9, who.z, 'talk');
   G.aggro = 30;
 }
-function spawnGangster(k) {
-  const G = GANGS[k], sx = Math.random() < 0.5 ? 1 : -1, sz = Math.random() < 0.5 ? 1 : -1;
-  const alongZ = Math.random() < 0.5;
-  const hx = G.x + sx * (alongZ ? rand(6, 9) : rand(11, 18)), hz = G.z + sz * (alongZ ? rand(11, 18) : rand(6, 9));
-  if (Math.hypot(hx - player.x, hz - player.z) < 10) return;
-  const rig = makePerson({ shirt: G.color, skin: pick(SKINS), pants: 0x1d1b2e, hair: 0x1e1a22, bandana: G.color, hood: Math.random() < 0.5, sleeveless: Math.random() < 0.3, scale: 1.05 });
-  rig.tough = false;
-  const gun = makeGun('pistola'); gun.position.y = -0.66; rig.armR.add(gun);
-  const p = makePed(rig, hx, hz, 0, 1);
-  p.gang = k; p.home = { x: hx, z: hz }; p.face = faceTo(G.x - hx, G.z - hz); p.hp = 5; p.cash = Math.round(rand(30, 60));
+/* ---------- bandas: tres bandas con zona grande y zona chica, reputación, jefes con misiones y grupos que recorren la ciudad ---------- */
+const actitud = k => GANGS[k].rep <= -25 ? 'enemigo' : GANGS[k].rep >= 25 ? 'amigo' : 'neutral';
+const ACTITUD_TXT = { enemigo: 'TE QUIEREN MATAR', neutral: 'NEUTRALES', amigo: 'AMIGOS' };
+function repBanda(k, d, silencio) {
+  const G = GANGS[k], antes = actitud(k);
+  G.rep = clamp(G.rep + d, -100, 100);
+  if (!silencio) pop(G.name + (d > 0 ? ' +' : ' ') + d, player.x, 3.1, player.z, d > 0 ? 'cash' : 'hurt');
+  const ahora = actitud(k);
+  if (ahora !== antes) showZone(G.name + ': ' + ACTITUD_TXT[ahora]);
+}
+function zonaDe(x, z) { for (const k in GANGS) for (const Z of GANGS[k].zonas) if (Math.hypot(x - Z.x, z - Z.z) < Z.r) return [k, Z]; return null; }
+function gangRig(k) {
+  const G = GANGS[k], rig = makePerson({ shirt: G.color, skin: pick(SKINS), pants: 0x1d1b2e, hair: 0x1e1a22, bandana: G.color, hood: Math.random() < 0.5, sleeveless: Math.random() < 0.3, scale: 1.05 });
+  rig.tough = false; darPistola(rig); return rig;
+}
+function spawnGangster(k, Z) {
+  const n = Z.r > 50 ? 1 : 0, cx = Z.x + P * ((Math.random() * (2 * n + 1)) | 0) - P * n, cz = Z.z + P * ((Math.random() * (2 * n + 1)) | 0) - P * n;   // una esquina de la zona
+  const sx = Math.random() < 0.5 ? 1 : -1, sz = Math.random() < 0.5 ? 1 : -1, alongZ = Math.random() < 0.5;
+  const hx = cx + sx * (alongZ ? rand(6, 9) : rand(11, 18)), hz = cz + sz * (alongZ ? rand(11, 18) : rand(6, 9));
+  if (Math.hypot(hx - player.x, hz - player.z) < 12 || fuera(hx, hz, 4)) return null;
+  const p = makePed(gangRig(k), hx, hz, 0, 1);
+  p.gang = k; p.zona = Z; p.pistol = true; p.tried = true; p.home = { x: hx, z: hz }; p.face = faceTo(cx - hx, cz - hz); p.hp = 5; p.cash = Math.round(rand(30, 60));
+  return p;
+}
+function spawnJefe(k) {   // el que da las misiones: en una esquina de la zona grande, con un rombo amarillo arriba
+  const G = GANGS[k], Z = G.zonas[0], x = Z.x + 7.5, z = Z.z + 7.5;
+  if (Math.hypot(x - player.x, z - player.z) < 6) return false;
+  const rig = gangRig(k); rig.body.scale.multiplyScalar(1.08);
+  const ic = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 0), basic(0xffd23c)); ic.position.y = 2.75; rig.g.add(ic); rig.icono = ic;
+  const p = makePed(rig, x, z, 0, 1); p.gang = k; p.jefe = k; p.pistol = true; p.tried = true; p.hp = 8; p.cash = 120; p.mood = 'calm';
+  p.post = { x, z, face: faceTo(-1, -1) }; p.rig.g.rotation.y = p.post.face; G.jefe = p; return true;
+}
+let rondaT = 12, encT = 2, peleaB = null;
+const INSULTOS = ['¿QUÉ HACÉS ACÁ?', '¡ESTE ES NUESTRO BARRIO! ¬¬', '¡RAJÁ DE ACÁ!', '¿Y VOS QUIÉN SOS?', '¡TE CONOZCO, GIL!', '¿QUÉ MIRÁS, PAYASO?', '¡VOLVÉ A TU CUEVA!', '¡ACÁ MANDAMOS NOSOTROS!'];
+function spawnRonda() {   // un grupito de una banda dando vueltas por la ciudad
+  const ks = Object.keys(GANGS), k = pick(ks), [fx, fz] = DIRS[player.h], lat = (Math.random() < 0.5 ? -1 : 1) * rand(6.8, 8.6), pos = streetSpot(rand(42, 56), lat);
+  if (fuera(pos.x, pos.z, 6) || onHwy(pos.x, pos.z) || enSierra(pos.x, pos.z)) return;
+  const n = Math.random() < 0.5 ? 2 : 3, same = Math.random() < 0.5;
+  for (let i = 0; i < n; i++) {
+    const d = (i - (n - 1) / 2) * 0.9, x = pos.x + (fx === 0 ? d : 0), z = pos.z + (fx === 0 ? 0 : d);
+    const p = makePed(gangRig(k), x, z, same ? fx : -fx, same ? fz : -fz, { speed: 1.2, lane: lat + (fx === 0 ? 0 : 0) });
+    p.gang = k; p.ronda = true; p.pistol = true; p.tried = true; p.hp = 5; p.cash = Math.round(rand(30, 60)); p.mood = 'fight';
+  }
 }
 function updateGangs(dt) {
   if (!settings.gangs) return;
   for (const k in GANGS) {
-    const G = GANGS[k], d = Math.hypot(player.x - G.x, player.z - G.z);
-    if (G.aggro > 0 && (d > 60 || player.down)) G.aggro -= dt;
-    G.cd -= dt;
-    if (d < 85 && G.cd <= 0) {
-      const alive = peds.filter(p => p.gang === k && p.state !== 'ko').length;
-      if (alive < 6) spawnGangster(k);
-      G.cd = G.aggro > 0 ? 5 : 1.2;
+    const G = GANGS[k], d0 = Math.min(...G.zonas.map(Z => Math.hypot(player.x - Z.x, player.z - Z.z) - Z.r));
+    if (G.aggro > 0 && (d0 > 60 || player.down)) G.aggro -= dt;
+    for (const Z of G.zonas) {
+      Z.cd -= dt;
+      if (Math.hypot(player.x - Z.x, player.z - Z.z) < Z.r + 60 && Z.cd <= 0) {
+        if (peds.filter(p => p.zona === Z && p.state !== 'ko').length < (Z.r > 50 ? 7 : 4)) spawnGangster(k, Z);
+        Z.cd = G.aggro > 0 ? 5 : 1.2;
+      }
+    }
+    if ((!G.jefe || peds.indexOf(G.jefe) < 0 || G.jefe.state === 'ko') && Math.hypot(player.x - G.zonas[0].x, player.z - G.zonas[0].z) < 70) { G.jefeT = (G.jefeT || 0) - dt; if (G.jefeT <= 0) G.jefeT = spawnJefe(k) ? 25 : 2; }
+    if (G.jefe && G.jefe.rig.icono) { const ic = G.jefe.rig.icono; ic.rotation.y += dt * 3; ic.position.y = 2.75 + Math.sin(elapsed * 4) * 0.12; ic.visible = actitud(k) !== 'enemigo' && !mision; }
+    const act = actitud(k);
+    if (act === 'enemigo' && G.aggro <= 0 && !player.down) {   // si te tienen bronca, te tiran apenas te ven en su zona
+      for (const p of peds) if (p.gang === k && p.state !== 'ko' && !p.foe && Math.hypot(p.x - player.x, p.z - player.z) < 28 && losClear(p.x, p.z, player.x, player.z)) { G.aggro = 25; pop(pick(['¡ES ESE! ¡DENLE! >:(', '¡AHÍ ESTÁ EL BUCHÓN!', '¡A ESE LO QUEREMOS!']), p.x, 2.9, p.z, 'talk'); break; }
+    }
+    if (act === 'amigo') {   // si son amigos, te cuidan de las otras bandas
+      for (const p of peds) {
+        if (p.gang !== k || p.state === 'ko' || p.foe || p.jefe || Math.hypot(p.x - player.x, p.z - player.z) > 32) continue;
+        let e = null, ed = 26; for (const q of peds) if (q.gang && q.gang !== k && q.state !== 'ko' && GANGS[q.gang].aggro > 0) { const dd = Math.hypot(q.x - p.x, q.z - p.z); if (dd < ed) { ed = dd; e = q; } }
+        if (e) { p.foe = e; p.post = null; if (Math.random() < 0.5) pop(pick(['¡A ÉL NO LO TOCA NADIE!', '¡TRANQUI, TE CUBRIMOS! ;)', '¡VAMOS, MUCHACHOS!']), p.x, 2.9, p.z, 'talk'); }
+      }
     }
   }
+  rondaT -= dt;
+  if (rondaT <= 0) { rondaT = rand(16, 28); if (peds.filter(p => p.ronda && p.state !== 'ko').length < 5) spawnRonda(); }
+  encT -= dt; if (encT <= 0) { encT = 0.6; if (!peleaB) buscarEncuentro(); }
+  updatePeleaB(dt);
   for (const f of flames) { f.scale.set(1 + Math.random() * 0.2, 0.8 + Math.random() * 0.5, 1 + Math.random() * 0.2); }
 }
+function buscarEncuentro() {   // dos de bandas distintas se cruzan: insultos y, a veces, tiros
+  const gs = peds.filter(p => p.gang && p.state !== 'ko' && !p.foe && !p.jefe && Math.hypot(p.x - player.x, p.z - player.z) < 70);
+  for (const a of gs) for (const b of gs) {
+    if (a.gang >= b.gang || Math.hypot(a.x - b.x, a.z - b.z) > 14 || !losClear(a.x, a.z, b.x, b.z)) continue;
+    const A = gs.filter(p => p.gang === a.gang && Math.hypot(p.x - a.x, p.z - a.z) < 10), B = gs.filter(p => p.gang === b.gang && Math.hypot(p.x - b.x, p.z - b.z) < 10);
+    for (const [L, O] of [[A, b], [B, a]]) for (const p of L) { p.post = { x: p.x, z: p.z, face: faceTo(O.x - p.x || 0.01, O.z - p.z) }; p.rig.g.rotation.y = p.post.face; }
+    peleaB = { A, B, t: 0, stage: 'insultos', dijo: 0, cops: [], pc: null, polT: 0, llamo: false };
+    return;
+  }
+}
+function updatePeleaB(dt) {
+  const E = peleaB; if (!E) return; E.t += dt;
+  const vivosA = E.A.filter(vivoNPC), vivosB = E.B.filter(vivoNPC);
+  const fin = () => { for (const p of [...vivosA, ...vivosB]) { p.foe = null; if (p.home) p.post = null; else p.post = null; } for (const k of E.cops) if (vivoNPC(k)) k.foe = null; if (E.cops.length) setTimeout(() => { for (const k of E.cops) if (vivoNPC(k)) sacarDeEscena(k); patrulleroSeVa(E.pc, false); }, 3500); else if (E.pc && cars.indexOf(E.pc) >= 0) { E.pc.objetivo = null; E.pc.state = 'drive'; } peleaB = null; };
+  if (E.t > 70 || !vivosA.length || !vivosB.length && E.stage === 'insultos') { fin(); return; }
+  if (E.stage === 'insultos') {
+    if (E.t > E.dijo * 0.7 && E.dijo < 4) { const L = E.dijo % 2 ? vivosB : vivosA, p = pick(L); if (p) pop(pick(INSULTOS), p.x, 2.9, p.z, 'talk'); E.dijo++; }
+    if (E.t > 3) {
+      if (Math.random() < 0.6) {
+        E.stage = 'pelea'; E.t = 0;
+        for (const p of vivosA) { p.post = null; p.foe = pick(vivosB); } for (const p of vivosB) { p.post = null; p.foe = pick(vivosA); }
+        asustar(vivosA[0].x, vivosA[0].z, 30);
+        let w = null, wd = 40; for (const q of peds) if (q.state === 'walk' && !q.gang && !q.cop && !q.phone && !q.medic && !q.tough) { const d = Math.hypot(q.x - vivosA[0].x, q.z - vivosA[0].z); if (d < wd) { wd = d; w = q; } }
+        if (w) { startPhone(w, 'polbandas', vivosA[0].x, vivosA[0].z); }
+        E.polT = rand(8, 11);
+      } else {
+        for (const p of [...vivosA, ...vivosB]) { p.post = null; if (p.ronda) { p.dx = -p.dx; p.dz = -p.dz; } }
+        const p = pick(vivosA); if (p) pop(pick(['¡YA NOS VAMOS A VER LAS CARAS!', 'ESTA TE LA DEJO PASAR... ¬¬', '¡LA PRÓXIMA NO ZAFÁS!']), p.x, 2.9, p.z, 'talk');
+        peleaB = null;
+      }
+    }
+    return;
+  }
+  // pelea: cada uno busca otro rival vivo; la policía cae y se mete
+  for (const p of vivosA) if (!vivoNPC(p.foe)) p.foe = pick(vivosB) || E.cops.find(vivoNPC) || null;
+  for (const p of vivosB) if (!vivoNPC(p.foe)) p.foe = pick(vivosA) || E.cops.find(vivoNPC) || null;
+  const todos = [...vivosA, ...vivosB];
+  if (!todos.length) { const k = E.cops.find(vivoNPC); if (k) pop(pick(['¡ZONA LIMPIA!', 'CENTRAL, YA ESTÁ', '¡A LA COMISARÍA TODOS!']), k.x, 2.9, k.z, 'talk'); fin(); return; }
+  if (!vivosA.length || !vivosB.length) {   // ganó una banda: festejan (y si hay policía, siguen con ella)
+    const gan = vivosA.length ? vivosA : vivosB;
+    if (!E.festejo) { E.festejo = true; const p = gan[0]; pop(pick(['¡ESTE BARRIO ES NUESTRO! XD', '¡QUÉ PAPELÓN, JAJA!', '¡CORRAN, CAGONES!']), p.x, 2.9, p.z, 'talk'); }
+    if (!E.cops.some(vivoNPC)) { fin(); return; }
+  }
+  for (const q of peds) if (q.cop && !q.foe && q.state !== 'ko' && !q.station && Math.hypot(q.x - todos[0].x, q.z - todos[0].z) < 35) { q.foe = pick(todos); q.post = null; if (!E.cops.includes(q)) E.cops.push(q); pop('¡POLICÍA! ¡SUELTEN LAS ARMAS!', q.x, 2.9, q.z, 'talk'); }
+  E.polT -= dt;
+  if (E.polT <= 0 && !E.pc && settings.police) { E.pc = patrulleroHacia(todos[0]); if (!E.pc) E.polT = 3; }
+  const pc = E.pc;
+  if (pc && pc.driver && pc.state === 'respond' && Math.abs(pc.speed) < 1.5 && Math.hypot(pc.x - todos[0].x, pc.z - todos[0].z) < 16) {
+    const c1 = driverOut(pc, false), c2 = makeCop(c1.x + 1.3, c1.z + 1.3, 0, 1); pc.state = 'parked';
+    for (const k of [c1, c2]) { k.angry = false; k.tried = true; k.foe = pick(todos); E.cops.push(k); }
+    pop('¡ALTO, POLICÍA! ¡AL PISO!', c1.x, 2.8, c1.z, 'talk'); sfx('siren');
+    for (const p of todos) if (Math.random() < 0.5) p.foe = pick([c1, c2]);
+  }
+  if (pc && pc.objetivo && !vivoNPC(pc.objetivo)) pc.objetivo = todos[0];
+}
+
+/* ---------- misiones: de las bandas (el jefe del rombo amarillo) y trabajos turbios de la policía (mesa de entradas o patrullero) ---------- */
+let mision = null, ofertaM = null;
+const misDlg = document.getElementById('misDlg');
+const otrasBandas = k => Object.keys(GANGS).filter(o => o !== k);
+const zonaMasCerca = k => { let b = null, bd = 1e9; for (const Z of GANGS[k].zonas) { const d = Math.hypot(Z.x - player.x, Z.z - player.z); if (d < bd) { bd = d; b = Z; } } return b; };
+function puntoEnZona(k) {   // una vereda dentro de una zona de la banda
+  const Z = pick(GANGS[k].zonas);
+  for (let t = 0; t < 30; t++) { const a = rand(0, PI * 2), d = rand(8, Z.r * 0.7), x = Z.x + Math.cos(a) * d, z = Z.z + Math.sin(a) * d, ox = x - nearest(x), oz = z - nearest(z); if (Math.abs(ox) > 6 && Math.abs(ox) < 9.4 && !solidAt(x, z) && !fuera(x, z, 4)) return { x, z, name: GANGS[k].name }; if (Math.abs(oz) > 6 && Math.abs(oz) < 9.4 && !solidAt(x, z) && !fuera(x, z, 4)) return { x, z, name: GANGS[k].name }; }
+  return { x: Z.x + 8, z: Z.z + 8, name: GANGS[k].name };
+}
+function generarMision(o) {
+  if (o.tipo === 'banda') {
+    const k = o.k, G = GANGS[k], [r1, r2] = otrasBandas(k), R1 = GANGS[r1].name, R2 = GANGS[r2].name, t = pick(['matar', 'matar2', 'robar', 'entrega', 'buscar']);
+    const base = { origen: 'banda', banda: k, quien: G.name };
+    if (t === 'matar') return { ...base, tipo: 'matar', obj: { [r1]: 5 }, pago: 450, texto: `"Los ${R1} se están agrandando. Andá y bajá a 5. Te pago $450 y quedás bien con nosotros." ;)` };
+    if (t === 'matar2') return { ...base, tipo: 'matar', obj: { [r1]: 5, [r2]: 5 }, pago: 950, texto: `"Hoy es día de limpieza: bajá a 5 de ${R1} y a 5 de ${R2}. Son $950. No me falles." >:)` };
+    if (t === 'robar') return { ...base, tipo: 'robar', pago: 350, texto: `"Necesitamos plata fresca. Robá cualquier local y volvé. Lo que saques es tuyo, más $350 de nuestra parte." xD` };
+    const s = jobSpot(player.x, player.z, 150, 320); if (!s) return null;
+    if (t === 'entrega') return { ...base, tipo: 'entrega', destino: s, pago: 320, texto: `"Llevá este paquete a ${s.name}. No lo abras y no preguntes. Son $320." :P` };
+    return { ...base, tipo: 'buscar', destino: s, pago: 300, texto: `"Andá a buscar a mi primo a ${s.name} y traémelo acá. Ojo que lo andan buscando. $300." -_-` };
+  }
+  const [a, b] = Object.keys(GANGS).sort(() => Math.random() - 0.5), A = GANGS[a].name, B = GANGS[b].name, t = pick(['matar', 'persecucion', 'arresto', 'plantar', 'bomba']);
+  const base = { origen: 'policia', policia: true, quien: 'LA POLICÍA', intro: 'Sabemos que sos una bala perdida, pero hacés bien tu trabajo. ' };
+  if (t === 'matar') return { ...base, tipo: 'matar', obj: { [a]: 5, [b]: 5 }, pago: 1100, texto: `"Necesitamos que bajes a 5 de ${A} y a 5 de ${B}. Nadie va a preguntar nada. $1100." ;)` };
+  if (t === 'plantar') { const d = puntoEnZona(a); return { ...base, tipo: 'plantar', banda: a, destino: d, pago: 800, texto: `"Andá a la zona de ${A}, dejá este paquetito en la vereda y rajá. Que lo encuentren ellos. $800." xD` }; }
+  if (t === 'bomba') { const d = puntoEnZona(b); return { ...base, tipo: 'bomba', banda: b, destino: d, pago: 1200, texto: `"Uno de ${B} deja el auto en su zona. Ponele esto abajo, alejate y esperá. Boom. $1200." XD` }; }
+  const s = jobSpot(player.x, player.z, 140, 300); if (!s) return null;
+  if (t === 'persecucion') return { ...base, tipo: 'persecucion', destino: s, pago: 700, texto: `"Patrullá por ${s.name}. Si alguien sale rajando en auto, frenalo como sea. $700." :P` };
+  return { ...base, tipo: 'arresto', destino: s, pago: 750, texto: `"Hay un tipo en ${s.name} que sabe demasiado. Traelo... o hacelo desaparecer. Vos elegís. $750." -_-` };
+}
+function ofrecerMision(o) {
+  if (mision || job || race || state !== 'play') return;
+  const m = generarMision(o); if (!m) return;
+  ofertaM = { m, o };
+  document.getElementById('misTitle').textContent = m.policia ? '¿Un trabajito para la policía?' : 'Trabajo para ' + m.quien;
+  document.getElementById('misText').textContent = (m.intro ? '"' + m.intro + '" ' : '') + m.texto + (m.origen === 'banda' ? ' (Reputación con ' + m.quien + ': ' + ACTITUD_TXT[actitud(m.banda)].toLowerCase() + ')' : '');
+  input.l = input.r = input.brake = false; player.gas = false; bF.classList.remove('on'); player.walking = false;
+  state = 'dialog'; misDlg.hidden = false; sfx(m.policia ? 'siren' : 'honk');
+}
+function responderMision(si) {
+  misDlg.hidden = true; if (state === 'dialog') state = 'play';
+  const O = ofertaM; ofertaM = null; if (!si || !O) return;
+  const m = O.m; mision = m; m.stage = 'ir'; m.cuenta = {}; m.t = 0;
+  if (m.policia && O.o.station && !player.car) {   // te dan un patrullero en la puerta
+    const s = O.o.station, c = makeCar(s.x + 7, (s.j + 1) * P - CURB, faceTo(1, 0), 'parked', 'policia'); c.police = true; c.prestado = true; enterCar(c);
+  }
+  if (m.tipo === 'robar') m.stage = 'robar';
+
+  showZone(m.policia ? 'TRABAJO TURBIO ACEPTADO' : 'MISIÓN DE ' + m.quien);
+}
+function completarMision(extra) {
+  const m = mision; if (!m) return; mision = null;
+  const pago = Math.round(m.pago * (extra || 1));
+  addMoney(pago); sfx('cash'); showZone('¡MISIÓN CUMPLIDA! +$' + pago);
+  pop(m.policia ? pick(['BUEN TRABAJO, BALA PERDIDA xD', 'ESTO NUNCA PASÓ ;)', 'LA CENTRAL TE AGRADECE -_-']) : pick(['¡SOS DE LOS NUESTROS! XD', '¡ASÍ SE HACE! ;)', '¡QUÉ CRACK!']), player.x, 3, player.z, 'talk');
+  if (m.origen === 'banda') { repBanda(m.banda, 20); if (m.obj) for (const k in m.obj) repBanda(k, -8, true); }
+  beam.visible = false; if (!job && !race) raceNav.hidden = true;
+}
+function fallarMision(por) { if (!mision) return; mision = null; showZone('MISIÓN FALLIDA' + (por ? ': ' + por : '')); sfx('hurt'); beam.visible = false; if (!job && !race) raceNav.hidden = true; }
+function contarBaja(p) { if (mision && mision.tipo === 'matar' && p.gang && mision.obj[p.gang]) { mision.cuenta[p.gang] = (mision.cuenta[p.gang] || 0) + 1; if (Object.keys(mision.obj).every(k => (mision.cuenta[k] || 0) >= mision.obj[k])) setTimeout(() => completarMision(), 600); } }
+function objetivoMision() {   // { x, z, texto } para la flecha y la luz
+  const m = mision; if (!m) return null;
+  const jefe = m.origen === 'banda' ? GANGS[m.banda].zonas[0] : null;
+  if (m.tipo === 'matar') { const falta = Object.keys(m.obj).filter(k => (m.cuenta[k] || 0) < m.obj[k]); const k = falta[0]; if (!k) return null; const Z = zonaMasCerca(k); return { x: Z.x, z: Z.z, texto: falta.map(k => 'BAJÁ ' + GANGS[k].name.replace('LOS ', '') + ' ' + (m.cuenta[k] || 0) + '/' + m.obj[k]).join(' · '), sinLuz: true }; }
+  if (m.tipo === 'robar') { if (m.stage === 'volver') return { x: jefe.x + 7.5, z: jefe.z + 7.5, texto: 'VOLVÉ CON EL JEFE' }; let b = null, bd = 1e9; for (const s of bizSpots) { if (robbedAt.has(s.id) && elapsed - robbedAt.get(s.id) < 150) continue; const d = Math.hypot(s.x - player.x, s.z - player.z); if (d < bd) { bd = d; b = s; } } return b && { x: b.x, z: b.z, texto: 'ROBÁ UN LOCAL' }; }
+  if (m.tipo === 'entrega') return { x: m.destino.sx, z: m.destino.sz, texto: 'ENTREGÁ EL PAQUETE EN ' + m.destino.name };
+  if (m.tipo === 'buscar') return m.stage === 'volver' ? { x: jefe.x + 7.5, z: jefe.z + 7.5, texto: 'LLEVALO CON EL JEFE' } : { x: m.destino.sx, z: m.destino.sz, texto: 'BUSCÁ AL PRIMO EN ' + m.destino.name };
+  if (m.tipo === 'persecucion') { if (m.stage === 'ir') return { x: m.destino.sx, z: m.destino.sz, texto: 'PATRULLÁ ' + m.destino.name }; const f = m.fugado; return f && { x: f.x, z: f.z, texto: '¡FRENALO COMO SEA!' }; }
+  if (m.tipo === 'arresto') { if (m.stage === 'ir') return { x: m.destino.sx, z: m.destino.sz, texto: 'BUSCALO EN ' + m.destino.name }; const f = m.sosp && (m.sosp.car && cars.indexOf(m.sosp.car) >= 0 && m.sosp.enAuto ? m.sosp.car : m.sosp); return f && { x: f.x, z: f.z, texto: m.sosp.enAuto ? '¡SE ESCAPA EN AUTO!' : 'ARRESTALO (O NO)' }; }
+  if (m.tipo === 'plantar') return m.stage === 'ir' ? { x: m.destino.x, z: m.destino.z, texto: 'DEJÁ EL PAQUETE EN LA ZONA DE ' + GANGS[m.banda].name } : { x: m.destino.x, z: m.destino.z, texto: '¡RAJÁ! ALEJATE ' + Math.max(0, Math.round(90 - Math.hypot(player.x - m.destino.x, player.z - m.destino.z))) + ' m MÁS', sinLuz: true };
+  if (m.tipo === 'bomba') { const c = m.auto; return c ? { x: c.x, z: c.z, texto: m.stage === 'ir' ? 'PONELE LA BOMBA AL AUTO' : 'ALEJATE Y ESPERÁ...' } : { x: m.destino.x, z: m.destino.z, texto: 'ANDÁ A LA ZONA DE ' + GANGS[m.banda].name }; }
+  return null;
+}
+function drawMision() {
+  if (!mision || job || race) return;
+  const o = objetivoMision(); if (!o) { raceNav.hidden = true; beam.visible = false; return; }
+  const ex = o.x - player.x, ez = o.z - player.z, d = Math.hypot(ex, ez), yaw = player.car ? player.car.th : player.aim;
+  beam.visible = !o.sinLuz || d > 60; beam.position.set(o.x, hgt(o.x, o.z) + 20, o.z);
+  const rel = angDiff(yaw, faceTo(ex / (d || 1), ez / (d || 1)));
+  document.getElementById('navArrow').style.transform = 'rotate(' + (-rel * 180 / PI).toFixed(0) + 'deg)';
+  document.getElementById('navText').textContent = o.texto;
+  document.getElementById('navSub').textContent = Math.round(d) + ' m · ' + mision.quien + ' · $' + mision.pago;
+  raceNav.hidden = false;
+}
+function emboscada(k, x, z, n) {   // aparecen unos de la banda, enojados
+  for (let i = 0; i < n; i++) { const a = rand(0, PI * 2), px = x + Math.cos(a) * rand(14, 22), pz = z + Math.sin(a) * rand(14, 22); if (solidAt(px, pz)) continue; const p = makePed(gangRig(k), px, pz, 0, 1); p.gang = k; p.pistol = true; p.tried = true; p.hp = 5; p.cash = 40; }
+  GANGS[k].aggro = 30;
+}
+function updateMision(dt) {
+  const m = mision; if (!m || state !== 'play') return;
+  m.t += dt;
+  const pd = (x, z) => Math.hypot(player.x - x, player.z - z);
+  if (m.tipo === 'robar' && m.stage === 'volver' && pd(GANGS[m.banda].zonas[0].x + 7.5, GANGS[m.banda].zonas[0].z + 7.5) < 8) completarMision();
+  if (m.tipo === 'entrega' && pd(m.destino.sx, m.destino.sz) < 8) {
+    if (!m.emb) { m.emb = true; pop('¡PAQUETE ENTREGADO!', player.x, 2.8, player.z, 'got'); emboscada(pick(otrasBandas(m.banda)), player.x, player.z, 3); showZone('¡EMBOSCADA!'); completarMision(); }
+  }
+  if (m.tipo === 'buscar') {
+    const s = m.destino;
+    if (m.stage === 'ir' && pd(s.x, s.z) < 60 && (!m.primo || peds.indexOf(m.primo) < 0)) { const p = makePed(gangRig(m.banda), s.x, s.z, 0, 1); p.gang = m.banda; p.tried = true; p.mood = 'calm'; p.post = { x: s.x, z: s.z, face: faceTo(s.nx, s.nz) }; p.wave = true; m.primo = p; }
+    if (m.stage === 'ir' && m.primo && m.primo.state === 'ko') { fallarMision('EL PRIMO QUEDÓ TIRADO'); return; }
+    if (m.stage === 'ir' && m.primo && pd(m.primo.x, m.primo.z) < (player.car ? 8 : 3)) {
+      pop(pick(['¡AL FIN! ¡VAMOS!', '¡ME BUSCAN, RAJEMOS! xD']), m.primo.x, 2.8, m.primo.z, 'talk');
+      if (player.car) { sacarDeEscena(m.primo); m.primo = null; m.aBordo = true; sfx('door'); } else { m.primo.post = null; m.primo.wave = false; m.primo.sigue = true; }
+      m.stage = 'volver'; if (Math.random() < 0.6) emboscada(pick(otrasBandas(m.banda)), s.x, s.z, 3);
+    }
+    if (m.stage === 'volver') {
+      const J = GANGS[m.banda].zonas[0];
+      if (m.primo && m.primo.state === 'ko') { fallarMision('TE BAJARON AL PRIMO'); return; }
+      if (pd(J.x + 7.5, J.z + 7.5) < 9 && (m.aBordo || (m.primo && pd(m.primo.x, m.primo.z) < 6))) { if (m.primo) m.primo.sigue = false; completarMision(); }
+    }
+  }
+  if (m.tipo === 'persecucion') {
+    if (m.stage === 'ir' && pd(m.destino.sx, m.destino.sz) < 30) {
+      const L = laneTowards(player.x, player.z, 30), c = makeCar(L.sx, L.sz, faceTo(-L.dx, -L.dz), 'drive', pick(['deportivo', 'superauto', 'jeep', 'motoDep']));
+      seat(c, gangRig(pick(Object.keys(GANGS)))); c.cruise = 15; c.speed = 12; c.fugitivo = true; m.fugado = c; m.stage = 'perseguir';
+      pop('¡AHÍ VA! ¡SEGUILO!', player.x, 3, player.z, 'talk'); sfx('siren'); showZone('¡PERSECUCIÓN!');
+    }
+    if (m.stage === 'perseguir') {
+      const c = m.fugado;
+      if (!c || cars.indexOf(c) < 0) { fallarMision('SE ESCAPÓ'); return; }
+      if (c.wreck) { completarMision(); return; }
+      if (!c.driver && !m.bajo) { m.bajo = true; let p = null, bd = 9; for (const q of peds) { const d = Math.hypot(q.x - c.x, q.z - c.z); if (q.gang && d < bd) { bd = d; p = q; } } if (p) { p.pistol = true; p.angry = true; m.fugado = p; } }
+      if (m.fugado && m.fugado.rig && m.fugado.state === 'ko') { completarMision(); return; }
+      if (c.driver && pd(c.x, c.z) > 160) { fallarMision('SE TE ESCAPÓ'); return; }
+      if (c.driver && c.state === 'drive') c.cruise = 15;
+    }
+  }
+  if (m.tipo === 'arresto') {
+    const s = m.destino;
+    if (m.stage === 'ir' && pd(s.x, s.z) < 55) {
+      const p = makePed(randomRig(true), s.x, s.z, 0, 1); p.tried = true; p.hp = 6; p.cash = 80; p.post = { x: s.x, z: s.z, face: faceTo(s.nx, s.nz) };
+      if (Math.random() < 0.5) { darPistola(p.rig); p.pistol = true; }
+      const c = makeCar(s.sx + s.nz * 6, s.sz - s.nx * 6, faceTo(s.nz || 1, -s.nx), 'parked', pick(['comun', 'deportivo', 'viejo']));
+      m.sosp = p; p.car = c; m.stage = 'buscar';
+    }
+    if (m.stage === 'buscar' || m.stage === 'huye') {
+      const p = m.sosp;
+      if (!p || (peds.indexOf(p) < 0 && !p.enAuto)) { if (m.arrestado) return; fallarMision('SE ESCAPÓ'); return; }
+      if (p.state === 'ko') { pop('...BUENO, TAMBIÉN SIRVE xD', player.x, 3, player.z, 'talk'); completarMision(0.8); return; }
+      if (p.enAuto) { const c = p.car; if (!c || cars.indexOf(c) < 0) { fallarMision('SE ESCAPÓ'); return; } if (c.wreck) { completarMision(0.8); return; } if (!c.driver) { p.enAuto = false; const q = peds.find(q => Math.hypot(q.x - c.x, q.z - c.z) < 6 && !q.cop); if (q) { m.sosp = q; q.angry = true; } } else c.cruise = 14; return; }
+      if (m.stage === 'buscar' && pd(p.x, p.z) < 16) {
+        m.stage = 'huye';
+        if (Math.random() < 0.5 && p.car && cars.indexOf(p.car) >= 0) { pop('¡A MÍ NO ME AGARRAN! >:(', p.x, 2.8, p.z, 'talk'); p.post = null; p.state = 'toCar'; m.vaAuto = true; }
+        else { pop(pick(['¡LA YUTA! ¡RAJEMOS!', '¡YO NO HICE NADA!']), p.x, 2.8, p.z, 'talk'); p.post = null; p.scared = 20; }
+      }
+      if (m.vaAuto && peds.indexOf(p) < 0 && p.car && p.car.driver) { p.enAuto = true; p.car.fugitivo = true; p.car.cruise = 14; }
+    }
+  }
+  if (m.tipo === 'plantar' && m.stage === 'escapar') {
+    if (pd(m.destino.x, m.destino.z) > 90) completarMision();
+  }
+  if (m.tipo === 'bomba') {
+    if (!m.auto && pd(m.destino.x, m.destino.z) < 75) { const d = m.destino, ox = d.x - nearest(d.x), oz = d.z - nearest(d.z), alongZ = Math.abs(ox) < Math.abs(oz), x = alongZ ? nearest(d.x) + Math.sign(ox || 1) * CURB : d.x, z = alongZ ? d.z : nearest(d.z) + Math.sign(oz || 1) * CURB; m.auto = makeCar(x, z, alongZ ? 0 : PI / 2, 'parked', pick(['deportivo', 'jeep', 'camioneta'])); m.auto.bombaM = true; }
+    const c = m.auto; if (!c) return;
+    if (cars.indexOf(c) < 0) { fallarMision('EL AUTO NO ESTÁ'); return; }
+    if (m.stage === 'puesta' && pd(c.x, c.z) > 25 && !m.chofer) {
+      const a = rand(0, PI * 2), p = makePed(gangRig(m.banda), c.x + Math.cos(a) * 18, c.z + Math.sin(a) * 18, 0, 1); p.gang = m.banda; p.pistol = true; p.tried = true; p.state = 'toCar'; p.car = c; m.chofer = p; m.stage = 'esperar';
+      pop('AHÍ VIENE...', player.x, 3, player.z, 'talk');
+    }
+    if (m.stage === 'esperar' && c.driver && !m.boomT) m.boomT = 1.6;
+    if (m.boomT) { m.boomT -= dt; if (m.boomT <= 0) { c.byPlayer = false; explodeCar(c); completarMision(); } }
+    if (m.stage === 'esperar' && m.chofer && m.chofer.state === 'ko' && !c.driver) { fallarMision('EL CHOFER NO LLEGÓ'); }
+  }
+}
+function ctxMision() {   // acciones de misión cuando estás a pie
+  const m = mision;
+  if (m) {
+    if (m.tipo === 'plantar' && m.stage === 'ir' && Math.hypot(player.x - m.destino.x, player.z - m.destino.z) < 3.5) return ['DEJAR EL PAQUETE', () => {
+      const pk = box(0.6, 0.35, 0.45, mat(0x8a6a40)); pk.position.set(player.x, hgt(player.x, player.z) + 0.18, player.z); scene.add(pk); setTimeout(() => scene.remove(pk), 60000);
+      m.stage = 'escapar'; sfx('click'); showZone('¡LISTO! AHORA RAJÁ'); emboscada(m.banda, m.destino.x, m.destino.z, 4); }];
+    if (m.tipo === 'bomba' && m.stage === 'ir' && m.auto && Math.hypot(player.x - m.auto.x, player.z - m.auto.z) < 3.8) return ['PONER LA BOMBA', () => { m.stage = 'puesta'; sfx('click'); showZone('BOMBA PUESTA: ALEJATE'); }];
+    if (m.tipo === 'arresto' && m.sosp && vivoNPC(m.sosp) && Math.hypot(player.x - m.sosp.x, player.z - m.sosp.z) < 2.8) return ['¡ARRESTAR!', () => {
+      const p = m.sosp;
+      if (Math.random() < 0.55) { p.manos = true; p.post = { x: p.x, z: p.z, face: p.rig.g.rotation.y }; p.scared = 0; pop(pick(['¡ESTÁ BIEN, ME ENTREGO!', '¡NO TIRES!']), p.x, 2.8, p.z, 'talk'); m.arrestado = true; setTimeout(() => { sacarDeEscena(p); if (mision === m) completarMision(); }, 1800); }
+      else { p.angry = true; p.post = null; p.scared = 0; pop('¡NI EN PEDO! >:(', p.x, 2.8, p.z, 'talk'); }
+    }];
+  }
+  if (!mision && !job && settings.gangs) for (const k in GANGS) { const j = GANGS[k].jefe; if (j && vivoNPC(j) && actitud(k) !== 'enemigo' && GANGS[k].aggro <= 0 && Math.hypot(player.x - j.x, player.z - j.z) < 2.8) return ['HABLAR CON ' + GANGS[k].name, () => ofrecerMision({ tipo: 'banda', k })]; }
+  if (!mision && !job && wanted.level === 0) for (const s of STATIONS) { if (s.mesa && Math.hypot(player.x - s.mesa.x, player.z - s.mesa.z) < 2.6) return ['TRABAJAR PARA LA POLICÍA', () => ofrecerMision({ tipo: 'policia', station: s })]; }
+  return null;
+}
+function mesaComisaria(s) {   // un escritorio en la vereda, al lado de la puerta
+  const x = s.x + 5, z = s.z + 1.4, y = hgt(x, z), g = new THREE.Group();
+  const add = (m, px, py, pz) => { m.position.set(px, py, pz); g.add(m); };
+  add(box(1.8, 0.1, 0.9, woodMat), 0, 0.78, 0); for (const sx of [-0.8, 0.8]) add(box(0.1, 0.78, 0.8, woodMat), sx, 0.39, 0);
+  add(box(0.4, 0.3, 0.3, mat(0xf4f1ea)), 0.4, 0.95, 0); add(box(0.5, 0.5, 0.06, mat(0x24345c)), 0, 1.3, -0.4);
+  g.position.set(x, y, z); scene.add(g); s.mesa = { x, z: z + 1.1, g };
+}
+function dibujarRep() {
+  const el = document.getElementById('repBox'); if (!el) return;
+  el.innerHTML = '<b>Tu reputación con las bandas</b>' + Object.keys(GANGS).map(k => { const G = GANGS[k], a = actitud(k); return `<div class="rep"><span style="color:${G.css}">${G.name}</span><i><u style="left:${50 + Math.min(0, G.rep) / 2}%;width:${Math.abs(G.rep) / 2}%;background:${G.rep < 0 ? '#ef5a3c' : '#5fd068'}"></u></i><small>${ACTITUD_TXT[a]}</small></div>`; }).join('');
+}
+document.getElementById('misYes').addEventListener('click', () => responderMision(true));
+document.getElementById('misNo').addEventListener('click', () => responderMision(false));
 const enemyMat = basic(0xff6a4a);
 function npcShoot(p, ux, uz) {
   const a = Math.atan2(uz, ux) + rand(-1, 1) * (p.military ? 0.08 : p.cop ? 0.11 : 0.17), fx = Math.cos(a), fz = Math.sin(a);
@@ -4518,6 +4835,7 @@ function shooterLogic(p, dt, dist, tx, tz) {
   if (p.gang) {
     const G = GANGS[p.gang];
     if (G.aggro <= 0 || player.down || dist > 50) {
+      if (!p.home) return false;   // los que andan de ronda caminan como cualquiera
       const hx = p.home.x - p.x, hz = p.home.z - p.z, hd = Math.hypot(hx, hz);
       r.armR.rotation.x = 0.3;
       if (hd > 1.5) { p.x += hx / hd * 1.5 * dt; p.z += hz / hd * 1.5 * dt; p.phase += dt * 5; walkPose(r, p.phase, 0.5); r.armR.rotation.x = 0.3; r.g.rotation.y = faceTo(hx / hd, hz / hd); }
@@ -4697,6 +5015,7 @@ function copWitness() {
 }
 function addHeat(n, seen) {
   if (state !== 'play' || !settings.police) return;
+  if (mision && mision.policia && !seen) return;   // trabajando para la policía, nadie te denuncia (salvo que toques a un policía)
   if (wanted.level > 0 || seen || copWitness()) { wanted.heat = Math.min(30, wanted.heat + n + wanted.pending); wanted.pending = 0; wanted.unseen = 0; setWantedLevel(); }
   else wanted.pending = Math.min(6, wanted.pending + n);
 }
@@ -4714,7 +5033,9 @@ function spawnPatrol() {   // one or two officers walking a beat along the pavem
 }
 function manStations() {   // guards at the door and a patrol car at the kerb whenever you come near a station
   for (const s of STATIONS) {
-    const d = Math.hypot(s.x - player.x, s.z - player.z); if (d > 70 || d < 26) continue;
+    const d = Math.hypot(s.x - player.x, s.z - player.z); if (d > 70) continue;
+    if (!s.mesa) mesaComisaria(s);
+    if (d < 26) continue;
     if (!peds.some(p => p.station === s)) for (const sx of [-1, 1]) {
       const p = makeCop(s.x + sx * 2.4, s.z, 0, 1); p.station = s; p.post = { x: s.x + sx * 2.4, z: s.z, face: faceTo(0, 1) }; p.rig.g.rotation.y = p.post.face;
     }
@@ -4839,7 +5160,8 @@ function updatePolice(dt) {
 }
 function resetWorldThreats() {
   wanted.heat = 0; wanted.pending = 0; wanted.level = 0; wanted.unseen = 0; wanted.seen = false; patrolT = 5; dispatches.length = 0; robbedAt.clear(); drawWanted();
-  for (const k in GANGS) { GANGS[k].aggro = 0; GANGS[k].cd = 0; }
+  for (const k in GANGS) { const G = GANGS[k]; G.aggro = 0; G.cd = 0; G.rep = 0; G.jefe = null; G.jefeT = 0; for (const Z of G.zonas) Z.cd = 0; }
+  mision = null; ofertaM = null; peleaB = null; if (typeof misDlg !== 'undefined') misDlg.hidden = true;
   removeHeli(); limpiarExplosivos();
 }
 
@@ -5131,7 +5453,7 @@ function bizOf(i, j) {
   if (i === 0 && j === -2) return { kind: 'kiosco', side: 0, off: 21 };   // one on the first street you walk
   const pool = BIZ_POOL[zoneOf(i, j)];
   if (!pool || stationAt(i, j) || specialOf(i, j) || (i === 0 && j === -1)) return null;
-  for (const k in GANGS) { const gi = GANGS[k].x / P, gj = GANGS[k].z / P; if ((i === gi || i === gi - 1) && (j === gj || j === gj - 1)) return null; }
+  for (const k in GANGS) for (const Z of GANGS[k].zonas) { const gi = Z.x / P, gj = Z.z / P; if ((i === gi || i === gi - 1) && (j === gj || j === gj - 1)) return null; }
   const h = hash(i * 29 + 7, j * 31 + 11);
   if (h % 100 >= 55) return null;
   let side = (h >>> 7) % 4; if (hwySide(i, j, side)) side ^= 1; if (hwySide(i, j, side)) return null;
@@ -5483,6 +5805,7 @@ function leaveBiz() {
   player.rig.g.position.set(player.x, hgt(player.x, player.z), player.z); player.rig.g.rotation.y = player.yaw;
   state = 'play'; player.walking = false; bF.classList.remove('on'); sfx('door'); curZone = null;
   if (H) robbedAt.set(s.id, elapsed);
+  if (H && mision && mision.tipo === 'robar' && mision.stage === 'robar') { mision.stage = 'volver'; setTimeout(() => showZone('¡AHORA VOLVÉ CON EL JEFE!'), 1500); }
   if (!settings.police) return;
   if (R.copsIn) { if (H) forceWanted(B.heat + H.extra); policeAtDoor(s, true); player.invuln = 1.5; showZone('¡TE ESTÁN ESPERANDO AFUERA!'); }
   else if (H && R.alarmT !== null) { wanted.pending = Math.min(6, Math.max(wanted.pending, B.heat + H.extra)); dispatches.push({ s, t: R.alarmT }); showZone('¡RAJÁ! YA VIENE LA POLICÍA'); }
@@ -6022,6 +6345,7 @@ const phoneMat = mat(0x1d1b2e);
 const CALL_LINES = {
   amb: ['¡HOLA, EMERGENCIAS? HAY UN HERIDO!', '¡MANDEN UNA AMBULANCIA, RÁPIDO!', '¡HAY UNO DESMAYADO EN LA VEREDA!', '¡SÍ, NO SE MUEVE! ¡VENGAN!'],
   pol: ['¡POLICÍA! ¡HAY UN LOCO PEGANDO!', '¡HOLA, 911? ¡VENGAN YA!', '¡ESTÁN ROBANDO, VENGAN!', '¡HAY UNO ARMADO ACÁ!'],
+  polbandas: ['¡POLICÍA! ¡SE ESTÁN AGARRANDO A TIROS!', '¡VENGAN, HAY UNA GUERRA DE BANDAS!', '¡911? ¡TIROS EN LA ESQUINA!'],
   polnpc: ['¡POLICÍA! ¡ATROPELLARON A UNO!', '¡VENGAN, EL CHOFER SIGUE ACÁ!', '¡SÍ, LE VI LA CARA AL ASESINO!', '¡911? ¡UN LOCO PISÓ A UN SEÑOR!']
 };
 let medicEv = null, medicCd = 12, policeCallCd = 0;
@@ -6206,7 +6530,7 @@ function openPause() {
   if (document.pointerLockElement) document.exitPointerLock();   // soltá el mouse para tocar el menú
   resumeState = state; state = 'pause'; input.l = input.r = input.brake = input.up = input.down = false; shootHeld = false;
   document.getElementById('resumeBtn').textContent = 'SEGUIR JUGANDO'; document.getElementById('quitBtn').hidden = false;
-  renderToggles(); pauseOv.hidden = false;
+  renderToggles(); dibujarRep(); pauseOv.hidden = false;
 }
 function closePause() { pauseOv.hidden = true; if (state === 'pause') state = resumeState; lockMouse(); }
 function updateBest() { document.getElementById('bestLine').textContent = best ? 'Tu récord: ' + best + ' desmayados' : ''; }
@@ -6394,7 +6718,9 @@ function updatePlayer(dt) {
     for (const a of aircraft) { const d = Math.hypot(a.x - player.x, a.z - player.z); if (d < nad && a.y - hgt(a.x, a.z) < 0.5) { nad = d; na = a; } }
     let nearBiz = null;
     for (const s of bizSpots) if (Math.hypot(s.x - player.x, s.z - player.z) < 2.6) nearBiz = s;
-    if (nearShop) setCtx('ENTRAR A LA ARMERÍA', openShop);
+    const cm = ctxMision();
+    if (cm) setCtx(cm[0], cm[1]);
+    else if (nearShop) setCtx('ENTRAR A LA ARMERÍA', openShop);
     else if (nearBiz) setCtx(BIZ[nearBiz.kind].enter, () => enterBiz(nearBiz));
     else if (na) setCtx('SUBIR: ' + AIR[na.type].name.toUpperCase(), () => enterAir(na));
     else if (nc) setCtx(nc.driver ? '¡BAJÁ AL CHOFER Y SUBITE!' : 'SUBIR: ' + nc.spec.name.toUpperCase(), () => enterCar(nc));
@@ -6446,6 +6772,9 @@ function updatePeds(dt) {
         phonePed(p, dt);
       } else if (p.medic) {
         medicPed(p, dt);
+      } else if (p.sigue) {   // te sigue a pie
+        const d = Math.hypot(tx, tz); if (d > 2.4) { const st = Math.min(d - 2.2, 3.6 * dt); p.x += tx / d * st; p.z += tz / d * st; p.phase += dt * 7; walkPose(r, p.phase, 0.6); r.g.rotation.y = faceTo(tx / d, tz / d); } else walkPose(r, 0, 0);
+        clampWalk(p);
       } else if (p.manos) {   // se entregó: manos arriba
         walkPose(r, 0, 0); r.armL.rotation.set(-2.9, 0, 0.2); r.armR.rotation.set(-2.9, 0, -0.2);
       } else if (p.foe && foeLogic(p, dt)) {
@@ -6546,8 +6875,8 @@ function frame(now) {
     if (spawnT <= 0 && alive < (busy ? 20 : 11)) { if (enSierra(player.x, player.z)) spawnAldeanos(); else if (Math.random() < 0.14) spawnChat(); else spawnPed(); spawnT = Math.max(1.0, 3.0 - elapsed * 0.012) * rand(0.7, 1.3) * (busy ? 0.3 : 1); }
     itemT -= dt * (player.walking ? 1 : 0.3);
     if (itemT <= 0 && pickups.length < 4) { spawnPickup(); itemT = rand(9, 16); }
-    let turfNow = null; for (const k in GANGS) if (Math.hypot(player.x - GANGS[k].x, player.z - GANGS[k].z) < 30) turfNow = k;
-    if (turfNow !== curTurf) { curTurf = turfNow; if (turfNow && !race && settings.gangs) showZone('TERRITORIO DE ' + GANGS[turfNow].name); }
+    const zt = zonaDe(player.x, player.z), turfNow = zt ? zt[0] : null;
+    if (turfNow !== curTurf) { curTurf = turfNow; if (turfNow && !race && settings.gangs) showZone('TERRITORIO DE ' + GANGS[turfNow].name + ' · ' + ACTITUD_TXT[actitud(turfNow)]); }
     const zn = placeName(); if (zn !== curZone) { curZone = zn; if (!race) showZone(ZONE_NAMES[zn]); if (zn === 'paseo') for (let k = 0; k < 8; k++) spawnPed(); }
     carT -= dt;
     if (carT <= 0) {
@@ -6569,7 +6898,7 @@ function frame(now) {
     updatePlayer(dt); updatePeds(dt); updateCars(dt); updateProps(dt); updateDebris(dt); updateBullets(dt); updateExplosivos(dt); updateAir(dt);
     if (state === 'play') { updateGangs(dt); updatePolice(dt); updateHeli(dt); }
     maybeChallenge(dt); updateChallenge(dt); updateRace(dt);
-    if (state === 'play') { updateJob(dt); drawJob(); updateMedics(dt); updateIncidentes(dt); }
+    if (state === 'play') { updateJob(dt); drawJob(); updateMedics(dt); updateIncidentes(dt); updateMision(dt); drawMision(); }
   }
   updateWorld(dt);
   drawMap();
