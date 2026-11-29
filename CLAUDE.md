@@ -122,6 +122,7 @@ aeropuerto/aviones → **negocios y robos** (`BIZ`, `bizOf`, `buildRoom`, `enter
   Ojo: `zoneOf` nunca devuelve 'plaza' en la sierra (antes armaba árboles y faroles de plaza encima de la ruta).
 - **Autopista del Sur elevada** (`AU`, `auElev`, `deckAt`, `nivelEntidad`, `armarAutopistaSur`): por el medio de la fila j = 3 (zona `bajoau`, estacionamientos debajo),
   a 5 m, con bajadas en las dos costas y en el cruce a nivel con la calle x = 0. Autos y jugador tienen `nivel`/`y`; arriba circulan autos `state 'au'` (`spawnAutoAU`).
+  Ojo: todo choque con cosas de la calle (postes/árboles `streetProps`, postes que caen en `propImpact`, peatones, minijuego de casi) tiene que ignorar a los autos con `nivel` (si no, hay choques fantasma arriba).
 - **Aeropuerto** más grande (`AP`: i −9..−6, j −6..1, pista en `RWX = -400`, terminal con mangas, torre, dos hangares) y **puerto** más ancho (`PORT` hasta 12P, 4 grúas, 3 buques).
 
 ## Intento de mapa nuevo "San Aurelio" (descartado)

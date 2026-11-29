@@ -2036,7 +2036,7 @@ function propImpact(pr) {
   }
   if (!player.car && !player.down && segDist(player.x, player.z, pr.x, pr.z, tx, tz) < 0.8) { pop('¡AY!', player.x, 2.6, player.z, 'talk'); hurtPlayer(1); }
   for (const c of cars) {
-    if (segDist(c.x, c.z, pr.x, pr.z, tx, tz) < 1.5) {
+    if (!c.nivel && segDist(c.x, c.z, pr.x, pr.z, tx, tz) < 1.5) {   // los que van por la autopista elevada pasan por arriba
       c.speed *= 0.2; pop('¡CRUNCH!', c.x, 2.4, c.z);
       if (c.state === 'player') shake = 0.45;
       else if (c.driver && c.state === 'drive') { c.state = 'halt'; c.t = 1.2; c.angryExit = pr.byPlayer && Math.random() < 0.6; }
@@ -3327,6 +3327,7 @@ function updateCars(dt) {
     if (Math.abs(c.speed) > 0.2) {
       const sg = Math.sign(c.speed);
       for (const pr of streetProps) {
+        if (c.nivel) break;   // arriba de la autopista no hay postes ni árboles: esos son de la calle de abajo
         if (pr.state !== 'up' || Math.abs(pr.x - c.x) > 3 || Math.abs(pr.z - c.z) > 3) continue;
         const ox = pr.x - c.x, oz = pr.z - c.z, ah = ox * fx + oz * fz, sd = ox * rx + oz * rz;
         if (Math.abs(ah) < c.hl && Math.abs(sd) < c.hw) {
@@ -6298,7 +6299,7 @@ function casiCasi(dt, job) {   // pasar cerca de árboles, postes, gente o autos
   if (job.comboT <= 0 && job.combo) job.combo = 0;
   if (wanted.level > 0 && job.poliT <= 0 && job.kind !== 'picada') { pasajeroDice(pick(FRASES_POLI)); job.poliT = rand(6, 9); }
   if (Math.abs(c.speed) < 7) return;
-  const [fx, fz] = carF(c), rx = -fz, rz = fx;
+  const [fx, fz] = carF(c), rx = -fz, rz = fx, arriba = c.nivel || 0;
   const prueba = (o, x, z, r) => {
     if (job.vistos.has(o)) return;
     const ox = x - c.x, oz = z - c.z, ah = ox * fx + oz * fz, sd = Math.abs(ox * rx + oz * rz);
@@ -6309,9 +6310,9 @@ function casiCasi(dt, job) {   // pasar cerca de árboles, postes, gente o autos
     pop('+$' + bono + (job.combo > 1 ? ' · COMBO x' + job.combo : ' ¡CASI!'), x, 2.2, z, 'cash');
     if (job.charlaT <= 0) { const F = FRASES_CASI[job.kind]; pasajeroDice(pick(F[job.combo < 3 ? 0 : job.combo < 7 ? 1 : 2])); job.charlaT = 1.4; }
   };
-  for (const p of peds) if (p.state !== 'ko' && Math.abs(p.x - c.x) < 8 && Math.abs(p.z - c.z) < 8) prueba(p, p.x, p.z, 0.3);
-  for (const o of cars) if (o !== c && !o.wreck && Math.abs(o.x - c.x) < 9 && Math.abs(o.z - c.z) < 9) prueba(o, o.x, o.z, o.hw);
-  for (const pr of streetProps) if (pr.state === 'up' && Math.abs(pr.x - c.x) < 7 && Math.abs(pr.z - c.z) < 7) prueba(pr, pr.x, pr.z, 0.3);
+  if (!arriba) for (const p of peds) if (p.state !== 'ko' && Math.abs(p.x - c.x) < 8 && Math.abs(p.z - c.z) < 8) prueba(p, p.x, p.z, 0.3);
+  for (const o of cars) if (o !== c && !o.wreck && (o.nivel || 0) === arriba && Math.abs(o.x - c.x) < 9 && Math.abs(o.z - c.z) < 9) prueba(o, o.x, o.z, o.hw);
+  if (!arriba) for (const pr of streetProps) if (pr.state === 'up' && Math.abs(pr.x - c.x) < 7 && Math.abs(pr.z - c.z) < 7) prueba(pr, pr.x, pr.z, 0.3);
   if (enSierra(c.x, c.z)) { const l = OBS_S.get(Math.floor(c.x / 16) * 4096 + Math.floor(c.z / 16)); if (l) for (const q of l) if (q.c) prueba(q, q.x, q.z, q.r); }
 }
 function endCall(why, riding) {   // this call is lost, the shift goes on
