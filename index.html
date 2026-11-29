@@ -355,6 +355,7 @@ function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Ma
 const hash = (i, j) => (Math.imul(i, 73856093) ^ Math.imul(j, 19349663) ^ 0x5bd1e995) >>> 0;
 const settings = { police: true, heli: false, gangs: true, races: true, traffic: true, sound: true, mouseSens: 1 };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('calle-brava-settings') || '{}')); } catch (e) {}
+settings.races = true;
 if (!settings.v5) { settings.heli = false; settings.v5 = 1; try { localStorage.setItem('calle-brava-settings', JSON.stringify(settings)); } catch (e) {} }   // el helicóptero ahora viene apagado
 
 /* ---------- city grid ----------
@@ -461,7 +462,7 @@ const stationAt = (i, j) => STATIONS.find(s => s.i === i && s.j === j);
 function zoneOf(i, j) {
   const d = districtOf(i, j);
   if (d === 'centro' && (i === -1 || i === 0) && j === 4) return 'plaza';   // the big central park
-  if (!stationAt(i, j) && d !== 'playa' && d !== 'bajoau' && d !== 'colina' && d !== 'casitas' && d !== 'aeropuerto' && d !== 'puerto' && d !== 'industrial' && d !== 'obrero' && !(i === 0 && j === -1) && hash(i * 7 + 3, j * 13 + 1) % 6 === 0) return 'plaza';
+  if (!stationAt(i, j) && d !== 'playa' && d !== 'sierra' && d !== 'bajoau' && d !== 'colina' && d !== 'casitas' && d !== 'aeropuerto' && d !== 'puerto' && d !== 'industrial' && d !== 'obrero' && !(i === 0 && j === -1) && hash(i * 7 + 3, j * 13 + 1) % 6 === 0) return 'plaza';
   return d;
 }
 const zoneAt = (x, z) => zoneOf(Math.floor(x / P), Math.floor(z / P));
@@ -1138,14 +1139,18 @@ function curvaS(C, paso = 3) {   // Catmull-Rom y después puntos cada `paso` me
 const RUTAS_S = [
   { id: 'lazo', hw: 4.4, asf: true, C: [[0, ZN - 4], [0, -665], [18, -705], [62, -730], [140, -730], [218, -730], [262, -748], [292, -782], [276, -815], [300, -842], [262, -872], [222, -905], [160, -935], [80, -950], [-20, -943], [-110, -940], [-200, -935], [-275, -905], [-330, -855], [-360, -795], [-378, -735], [-384, -680], [-384, ZN - 4]] },
   { id: 'mirador', hw: 3.6, asf: true, C: [[300, -842], [320, -812], [350, -790], [380, -790], [400, -805], [394, -826]] },
+  { id: 'puebloN', hw: 4, asf: true, C: [[46, -722], [64, -760], [90, -778], [140, -778], [190, -778], [218, -762], [236, -737]] },
+  { id: 'puebloS', hw: 4, asf: true, C: [[46, -722], [62, -696], [90, -682], [140, -682], [190, -682], [220, -698], [234, -735]] },
+  { id: 'tierra1', hw: 3, C: [[100, -778], [100, -730], [100, -682]] },
+  { id: 'tierra2', hw: 3, C: [[180, -778], [180, -730], [180, -682]] },
   { id: 'sendero', hw: 2.6, C: [[-4, -692], [-60, -728], [-130, -750], [-200, -752], [-265, -768], [-330, -768], [-370, -765]] },
-  { id: 'camping', hw: 2.4, C: [[-200, -752], [-250, -795], [-300, -822], [-345, -834], [-420, -860], [-500, -876]] }
+  { id: 'camping', hw: 2.4, C: [[-200, -752], [-250, -795], [-300, -822], [-345, -834], [-420, -860], [-468, -868]] }
 ];
 for (const r of RUTAS_S) r.pts = curvaS(r.C);
 const LAZO = RUTAS_S[0];
 const RUTA_S = LAZO.pts;
 const ARROYO = curvaS([[-106, -880], [-98, -905], [-92, -940], [-88, -975], [-86, -1008]], 3);
-const PUEBLO = { x: 140, z: -735, r: 80, y: 0 }, MIRADOR_S = { x: 390, z: -838, r: 16, y: 0 }, CAMPING = { x: -515, z: -882, r: 30, y: 0 };
+const PUEBLO = { x: 140, z: -730, r: 108, y: 0 }, MIRADOR_S = { x: 390, z: -838, r: 16, y: 0 }, CAMPING = { x: -515, z: -882, r: 44, y: 0 };
 const PLANOS_S = [PUEBLO, MIRADOR_S, CAMPING];
 const CIMA = { x: 430, z: -862 };
 function distPoly(pts, x, z) {
@@ -1290,13 +1295,17 @@ function roofGeoS(w, d, h) {   // techo a dos aguas: cumbrera a lo largo de x
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(p.map((v, k) => k % 3 === 1 ? null : v / 3).filter(v => v !== null), 2)); geo.computeVertexNormals(); return geo;
 }
+function otraRuta(x, z, r) {   // ¿este punto cae sobre (o pegado a) otra ruta?
+  for (let a = 0; a < 6; a++) { const rc = rutaCerca(x + Math.cos(a) * 0.8, z + Math.sin(a) * 0.8); if (rc && rc.r !== r && rc.d < rc.hw + 0.6) return true; }
+  return false;
+}
 function chevronMat(der) {
   const [c, g] = cv(64, 48); g.fillStyle = '#ffd23c'; g.fillRect(0, 0, 64, 48); g.fillStyle = '#1d1b2e';
   for (let k = 0; k < 3; k++) { const x = 8 + k * 18; g.beginPath(); if (der) { g.moveTo(x, 6); g.lineTo(x + 12, 24); g.lineTo(x, 42); g.lineTo(x + 6, 42); g.lineTo(x + 18, 24); g.lineTo(x + 6, 6); } else { g.moveTo(x + 18, 6); g.lineTo(x + 6, 24); g.lineTo(x + 18, 42); g.lineTo(x + 12, 42); g.lineTo(x, 24); g.lineTo(x + 12, 6); } g.fill(); }
   const m = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c) }); m.side = THREE.DoubleSide; return m;
 }
 let SMAPA = null, SMAPA0 = null;   // el dibujo de la sierra para el minimapa y el mapa grande (4 m por pixel)
-const PUEBLO_PUNTOS = [], CASAS_S = [];
+const PUEBLO_PUNTOS = [], CASAS_S = [], MAPA_S = [];   // MAPA_S: [x0, x1, z0, z1, color] para el mapa
 function dibujarSierraEn(g, X, Y, k) {   // la sierra en un mapa: X/Y pasan de metros a pixeles, k = pixeles por metro
   if (!SMAPA) return;
   g.imageSmoothingEnabled = true; g.drawImage(SMAPA, X(SMAPA0.x), Y(SMAPA0.z), SMAPA.width * SMAPA0.st * k, SMAPA.height * SMAPA0.st * k);
@@ -1305,6 +1314,7 @@ function dibujarSierraEn(g, X, Y, k) {   // la sierra en un mapa: X/Y pasan de m
   const linea = (pts, w, c) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); pts.forEach(([x, z], i) => i ? g.lineTo(X(x), Y(z)) : g.moveTo(X(x), Y(z))); g.stroke(); };
   linea(ARROYO.filter(p => p[1] > SHORE_N + 12), Math.max(1.5, 3.4 * k), '#2f9fb3');
   for (const r of RUTAS_S) linea(r.pts, Math.max(r.asf ? 2.5 : 1.5, 2 * r.hw * k), r.asf ? '#4a4752' : '#a07c52');
+  for (const [x0, x1, z0, z1, c] of MAPA_S) { g.fillStyle = c; g.fillRect(X(x0), Y(z0), Math.max(2, (x1 - x0) * k), Math.max(2, (z1 - z0) * k)); }
   g.fillStyle = '#f4e9d6'; for (const [x, z, ex, ez] of CASAS_S) g.fillRect(X(x - ex), Y(z - ez), Math.max(1.5, 2 * ex * k), Math.max(1.5, 2 * ez * k));
   g.fillStyle = '#d9cfbd'; g.beginPath(); g.arc(X(MIRADOR_S.x), Y(MIRADOR_S.z), Math.max(3, 14 * k), 0, PI * 2); g.fill();
 }
@@ -1409,7 +1419,8 @@ function armarSierra() {
       };
       for (let i = 0; i < n; i++) {
         const o = s * (r.hw + 4), drop = ys[i] - baseS(p[i][0] + N[i][0] * o, p[i][1] + N[i][1] * o, true);
-        if (drop > 2.2 && Math.hypot(p[i][0] - PUEBLO.x, p[i][1] - PUEBLO.z) > PUEBLO.r) run.push(i); else cerrar();
+        const bx = p[i][0] + N[i][0] * s * (r.hw + 0.9), bz = p[i][1] + N[i][1] * s * (r.hw + 0.9);
+        if (drop > 2.2 && Math.hypot(p[i][0] - PUEBLO.x, p[i][1] - PUEBLO.z) > PUEBLO.r && !otraRuta(bx, bz, r)) run.push(i); else cerrar();
       }
       cerrar();
     }
@@ -1420,6 +1431,7 @@ function armarSierra() {
       const tx = c[0] - a[0], tz = c[1] - a[1], cross = tx * N[i][1] - tz * N[i][0];   // de qué lado queda la parte de afuera
       const turnSide = Math.sign((b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]));   // + = dobla a la derecha
       const out = turnSide > 0 ? -1 : 1, ox = p[i][0] + N[i][0] * out * (r.hw + 1.6), oz = p[i][1] + N[i][1] * out * (r.hw + 1.6), y = ys[i];
+      if (otraRuta(ox, oz, r) || Math.hypot(ox - PUEBLO.x, oz - PUEBLO.z) < PUEBLO.r) continue;
       const vx = -N[i][0] * out, vz = -N[i][1] * out, th = Math.atan2(vx, vz), rx = Math.cos(th), rz = -Math.sin(th);
       const der = rx * tx + rz * tz > 0 ? (turnSide > 0) : (turnSide <= 0);
       const pl = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.95), chev[der ? 1 : 0]); pl.rotation.y = th; add(pl, ox, y + 1.35, oz);
@@ -1432,21 +1444,16 @@ function armarSierra() {
     const r = LAZO, i = bridge.i, [ax, az] = r.pts[i], [bx, bz] = r.pts[i + 1], th = Math.atan2(bx - ax, bz - az), y = bridge.y;
     const pg = new THREE.Group(); pg.position.set(bridge.x, y, bridge.z); pg.rotation.y = th;
     const cem = lam(concreteCv, 0xd0ccc6, 1, 1);
-    const deck = box(2 * r.hw + 1.4, 1.1, 20, cem); deck.position.y = -0.5; pg.add(deck);
-    for (const s of [-1, 1]) { const b = box(0.35, 0.9, 20, cem); b.position.set(s * (r.hw + 0.55), 0.45, 0); pg.add(b); }
+    const deck = box(2 * r.hw + 1.4, 1.1, 14, cem); deck.position.y = -0.5; pg.add(deck);
+    for (const s of [-1, 1]) { const b = box(0.35, 0.9, 14, cem); b.position.set(s * (r.hw + 0.55), 0.45, 0); pg.add(b); }
     for (const s of [-1, 1]) { const pi = box(1.2, 4, 1.2, cem); pi.position.set(s * (r.hw - 1), -2.6, 0); pg.add(pi); }
     g.add(pg);
     const cx = Math.sin(th), cz = Math.cos(th), qx = Math.cos(th), qz = -Math.sin(th);
-    for (const s of [-1, 1]) { const ox = bridge.x + qx * s * (r.hw + 0.55), oz = bridge.z + qz * s * (r.hw + 0.55); obsSeg(ox - cx * 10, oz - cz * 10, ox + cx * 10, oz + cz * 10); }
-    const sg = new THREE.Mesh(new THREE.PlaneGeometry(6, 1.1), new THREE.MeshBasicMaterial({ map: signTexture('ARROYO HONDO'), side: THREE.DoubleSide }));
-    sg.position.set(bridge.x - cx * 13 + qx * (r.hw + 2), y + 2.2, bridge.z - cz * 13 + qz * (r.hw + 2)); sg.rotation.y = th + PI; g.add(sg);
+    for (const s of [-1, 1]) { const ox = bridge.x + qx * s * (r.hw + 0.55), oz = bridge.z + qz * s * (r.hw + 0.55); obsSeg(ox - cx * 5, oz - cz * 5, ox + cx * 5, oz + cz * 5); }
+    cartelRuta(g, LAZO, Math.max(0, bridge.i - 6), 1, 'ARROYO HONDO', 5);
   }
   /* carteles en las entradas desde la ciudad */
-  for (const [x, nombre] of [[0, 'LA SIERRA'], [-384, 'EL BOSQUE']]) {
-    const z = ZN - HALF - 14, sx = x + 10.5, y = hgt(sx, z), sg = new THREE.Mesh(new THREE.PlaneGeometry(6, 1.2), new THREE.MeshBasicMaterial({ map: signTexture(nombre), side: THREE.DoubleSide }));
-    add(sg, sx, y + 3.2, z);
-    for (const s of [-1, 1]) { add(box(0.2, 3.2, 0.2, woodMat), sx + s * 2.7, y + 1.6, z); obsCirc(sx + s * 2.7, z, 0.2); }
-  }
+  cartelRuta(g, LAZO, 8, 1, 'LA SIERRA', 6); cartelRuta(g, LAZO, LAZO.pts.length - 9, -1, 'EL BOSQUE', 6);
   /* el mirador: playón de piedra, baranda, bancos, largavista y el cartel */
   { const { x: mx, z: mz, y: my } = MIRADOR_S, sm = lam(stoneCv, 0xffffff, 3, 3);
     const pl = new THREE.Mesh(new THREE.CircleGeometry(14, 28), sm); pl.rotation.x = -PI / 2; add(pl, mx, my + 0.12, mz);
@@ -1454,8 +1461,7 @@ function armarSierra() {
     for (let k = 0; k <= 14; k++) { const a = -PI * 0.05 + k / 14 * PI * 1.1, x = mx + Math.cos(a) * 14, z = mz - Math.sin(a) * 14; add(box(0.16, 1.1, 0.16, woodMat), x, my + 0.55, z); if (prev) { const L = Math.hypot(x - prev[0], z - prev[1]); const rl = box(0.1, 0.1, L, woodMat); rl.rotation.y = Math.atan2(x - prev[0], z - prev[1]); add(rl, (x + prev[0]) / 2, my + 1.05, (z + prev[1]) / 2); obsSeg(prev[0], prev[1], x, z); } prev = [x, z]; }
     for (const [dx, dz, r] of [[-6, -4, 0.4], [6, -5, -0.4]]) { const b = box(2.4, 0.5, 0.7, woodMat); b.rotation.y = r; add(b, mx + dx, my + 0.45, mz + dz); obsCirc(mx + dx, mz + dz, 1.1); }
     add(box(0.18, 1.3, 0.18, postMat), mx, my + 0.65, mz - 10); const lv = box(0.5, 0.3, 0.7, mat(0x2f5a8a)); add(lv, mx, my + 1.4, mz - 10); obsCirc(mx, mz - 10, 0.3);
-    const cartel = new THREE.Mesh(new THREE.PlaneGeometry(7, 1.3), new THREE.MeshBasicMaterial({ map: signTexture('MIRADOR · CERRO ALTO'), side: THREE.DoubleSide })); add(cartel, mx - 10, my + 3, mz + 9); cartel.rotation.y = -0.6;
-    for (const s of [-1, 1]) add(box(0.2, 3, 0.2, woodMat), mx - 10 + s * 2.8 * Math.cos(0.6), my + 1.5, mz + 9 + s * 2.8 * Math.sin(0.6));
+    cartelS(g, mx - 10, mz + 9, -0.6, 'MIRADOR · CERRO ALTO', 7);
   }
   /* antenas en la cima del cerro */
   for (const [dx, dz, hh] of [[0, 0, 22], [9, 6, 16]]) {
@@ -1528,103 +1534,208 @@ function fusionarGrupo(g) {
   }
   for (const o of quitar) o.parent.remove(o);
 }
+/* carteles de la sierra: tablero de madera con el texto de los dos lados, apoyado en dos postes que llegan al piso en cada punta */
+function cartelS(g, x, z, rot, texto, w = 6, h = 1.15, alto = 1.7) {
+  const ux = Math.cos(rot), uz = -Math.sin(rot), m = w / 2 - 0.35, pA = [x - ux * m, z - uz * m], pB = [x + ux * m, z + uz * m];
+  const yA = hgt(pA[0], pA[1]), yB = hgt(pB[0], pB[1]), base = Math.max(yA, yB) + alto;
+  const tab = new THREE.Group(); tab.position.set(x, base + h / 2, z); tab.rotation.y = rot;
+  tab.add(box(w + 0.2, h + 0.2, 0.12, woodMat));
+  const tm = new THREE.MeshBasicMaterial({ map: signTexture(texto) });
+  for (const s of [1, -1]) { const pl = new THREE.Mesh(new THREE.PlaneGeometry(w, h), tm); pl.position.z = s * 0.065; if (s < 0) pl.rotation.y = PI; tab.add(pl); }
+  g.add(tab);
+  for (const [[px, pz], py] of [[pA, yA], [pB, yB]]) { const hh = base + h - py; const po = box(0.2, hh, 0.2, woodMat); po.position.set(px, py + hh / 2, pz); g.add(po); obsCirc(px, pz, 0.2); }
+}
+function cartelRuta(g, r, k, lado, texto, w) {   // un cartel al costado de una ruta, mirando a los que pasan
+  const p = r.pts, a = p[Math.max(0, k - 1)], b = p[Math.min(p.length - 1, k + 1)], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, tx = (b[0] - a[0]) / L, tz = (b[1] - a[1]) / L;
+  const nx = -tz, nz = tx, o = r.hw + 2.2 + (w || 6) / 2;
+  cartelS(g, p[k][0] + nx * lado * o, p[k][1] + nz * lado * o, Math.atan2(tx, tz), texto, w);
+}
 const paredMats = {};
-function casitaS(g, x, z, rot, pared, techo, w = 5, d = 6) {   // casita chiquita, el frente mira a +z local
-  const c = new THREE.Group(), y = hgt(x, z);
-  const m = tbox(w, 2.7, d, paredMats[pared] || (paredMats[pared] = lam(plasterCv, pared)), 3); m.position.y = 1.35; c.add(m);
-  const t = new THREE.Mesh(roofGeoS(w + 0.8, d + 0.9, 1.7), techo); t.position.y = 2.7; c.add(t);
-  const pu = box(1, 2, 0.08, mat(0x6b4a32)); pu.position.set(-w * 0.18, 1, d / 2 + 0.03); c.add(pu);
-  for (const s of [w * 0.22]) { const v = box(1, 0.9, 0.08, mat(0x9fc8e0)); v.position.set(s, 1.5, d / 2 + 0.03); c.add(v); const mar = box(1.25, 0.12, 0.14, mat(0xf4f1ea)); mar.position.set(s, 0.98, d / 2 + 0.05); c.add(mar); }
-  for (const s of [-1, 1]) { const v = box(0.08, 0.9, 1, mat(0x9fc8e0)); v.position.set(s * (w / 2 + 0.03), 1.5, 0); c.add(v); }
-  if ((x * 7 + z) % 3 < 1.5) { const ch = box(0.6, 1.2, 0.6, mat(0x9a5b45)); ch.position.set(w * 0.25, 3.6, -d * 0.15); c.add(ch); }
+const paredDe = c => paredMats[c] || (paredMats[c] = lam(plasterCv, c));
+/* casas del pueblo con variedad: de una planta, de dos, con galería, modernas de techo plano y en L */
+function casitaS(g, x, z, rot, pared, techo, w = 5, d = 6, tipo = 0) {   // el frente mira a +z local
+  const c = new THREE.Group(), y = hgt(x, z), add = (m, px, py, pz) => { m.position.set(px, py, pz); c.add(m); return m; };
+  const alto = tipo === 1 ? 5.2 : 2.7, vid = mat(0x9fc8e0), marco = mat(0xf4f1ea);
+  add(tbox(w, alto, d, paredDe(pared), 3), 0, alto / 2, 0);
+  if (tipo === 3) {   // moderna: techo plano con baranda
+    add(box(w + 0.3, 0.25, d + 0.3, mat(0xd8d4cc)), 0, alto + 0.12, 0);
+    add(box(w, 0.6, 0.12, paredDe(pared)), 0, alto + 0.55, d / 2); add(box(w, 0.6, 0.12, paredDe(pared)), 0, alto + 0.55, -d / 2);
+    add(box(w * 0.55, 0.9, 0.08, vid), w * 0.12, 1.6, d / 2 + 0.03);
+  } else {
+    add(new THREE.Mesh(roofGeoS(w + 0.8, d + 0.9, tipo === 1 ? 1.9 : 1.7), techo), 0, alto, 0);
+    for (const sx of [w * 0.22]) { add(box(1, 0.9, 0.08, vid), sx, 1.5, d / 2 + 0.03); add(box(1.25, 0.12, 0.14, marco), sx, 0.98, d / 2 + 0.05); }
+  }
+  add(box(1, 2, 0.08, mat(0x6b4a32)), -w * 0.18, 1, d / 2 + 0.03);
+  for (const s of [-1, 1]) add(box(0.08, 0.9, 1, vid), s * (w / 2 + 0.03), 1.5, 0);
+  if (tipo === 1) for (const sx of [-w * 0.22, w * 0.22]) { add(box(1, 1, 0.08, vid), sx, 4, d / 2 + 0.03); add(box(1.2, 0.1, 0.4, marco), sx, 3.45, d / 2 + 0.2); }
+  let dz = d / 2;
+  if (tipo === 2) {   // galería con dos columnitas
+    add(box(w + 0.4, 0.15, 2.2, techo), 0, 2.6, d / 2 + 1.1); for (const s of [-1, 1]) add(box(0.15, 2.6, 0.15, marco), s * (w / 2 - 0.1), 1.3, d / 2 + 2.05);
+    dz = d / 2 + 2.2;
+  }
+  if (tipo === 4) {   // en L: un ala al costado
+    add(tbox(3, 2.5, d * 0.7, paredDe(pared), 3), w / 2 + 1.5, 1.25, -d * 0.15);
+    add(new THREE.Mesh(roofGeoS(3.6, d * 0.7 + 0.6, 1.2), techo), w / 2 + 1.5, 2.5, -d * 0.15);
+  }
+  if (tipo !== 3 && ((x * 7 + z * 3) & 3) === 1) add(box(0.6, 1.2, 0.6, mat(0x9a5b45)), w * 0.25, alto + 0.9, -d * 0.15);
   c.position.set(x, y, z); c.rotation.y = rot; g.add(c);
-  const ex = Math.abs(Math.sin(rot)) > 0.5 ? d / 2 : w / 2, ez = Math.abs(Math.sin(rot)) > 0.5 ? w / 2 : d / 2;
-  obsCaja(x - ex, x + ex, z - ez, z + ez); CASAS_S.push([x, z, ex, ez]);
+  const wE = tipo === 4 ? w + 3 : w, dE = d / 2 + dz, oz = (dz - d / 2) / 2, ox = tipo === 4 ? 1.5 : 0;   // huella en el mundo
+  const sn = Math.round(Math.sin(rot)), cs = Math.round(Math.cos(rot)), cx = x + ox * cs + oz * sn, cz = z - ox * sn + oz * cs;
+  const ex = Math.abs(sn) ? dE / 2 : wE / 2, ez = Math.abs(sn) ? wE / 2 : dE / 2;
+  obsCaja(cx - ex, cx + ex, cz - ez, cz + ez); CASAS_S.push([cx, cz, ex, ez]);
 }
 function armarPueblo(g, add) {
-  const ZC = -730, techos = [0xb5523b, 0xa8473a, 0x9a5b45, 0xc0643f].map(c => lam(plasterCv, c)), paredes = [0xf2e3c4, 0xe8c9a0, 0xd9e4ec, 0xf0d0d0, 0xe4efd6, 0xf4f1ea, 0xeadfb0];
-  const rr = mulberry(31);
-  /* casitas a los dos lados de la calle principal (el lazo pasa por el medio) */
-  const norte = [76, 88, 100, 172, 184, 197, 210], sur = [74, 86, 98, 110, 150, 162, 174, 186, 199, 212];
-  for (const x of norte) casitaS(g, x, ZC - 4.4 - 3.2 - 3, 0, pick2(paredes, rr), pick2(techos, rr));
-  for (const x of sur) casitaS(g, x, ZC + 4.4 + 3.2 + 3, PI, pick2(paredes, rr), pick2(techos, rr));
-  for (const [x, z, r] of [[84, -757, 0], [98, -760, 0.2], [190, -758, -0.15], [206, -756, 0], [88, -705, PI], [104, -702, PI + 0.2], [176, -704, PI], [192, -706, PI - 0.15]]) casitaS(g, x, z, r, pick2(paredes, rr), pick2(techos, rr), 4.6, 5.4);
-  /* veredas de piedra */
+  const ZC = -730, ZN2 = -778, ZS2 = -682, techos = [0xb5523b, 0xa8473a, 0x9a5b45, 0xc0643f, 0x5a6a7a, 0x6a4a3a].map(c => lam(plasterCv, c));
+  const paredes = [0xf2e3c4, 0xe8c9a0, 0xd9e4ec, 0xf0d0d0, 0xe4efd6, 0xf4f1ea, 0xeadfb0, 0xc9d8e8, 0xf2c9a8, 0xd8e8c8], rr = mulberry(31), Y = PUEBLO.y;
+  const reservado = [];   // plazas, banco, almacenes, surtidor
+  const ocupado = (x, z, ex, ez) => reservado.some(q => x + ex > q[0] && x - ex < q[1] && z + ez > q[2] && z - ez < q[3]) || CASAS_S.some(q => Math.abs(q[0] - x) < q[2] + ex + 0.8 && Math.abs(q[1] - z) < q[3] + ez + 0.8);
+  const sobreRuta = (x, z, ex, ez = ex) => {   // ¿algún borde de esta huella pisa una calle (con 1 m de vereda)?
+    for (const [px, pz] of [[x, z], [x - ex, z - ez], [x + ex, z - ez], [x - ex, z + ez], [x + ex, z + ez], [x, z - ez], [x, z + ez], [x - ex, z], [x + ex, z]]) { const rc = rutaCerca(px, pz); if (rc && rc.d < rc.hw + 1) return true; }
+    return false;
+  };
   const sm = lam(stoneCv, 0xe6dccb, 1, 1);
-  for (const s of [-1, 1]) { const v = tbox(156, 0.1, 2.6, sm, 3); add(v, 140, PUEBLO.y + 0.05, ZC + s * (4.4 + 1.5)); }
-  /* la plaza con la capilla al fondo */
-  const pz = ZC - 4.4 - 3 - 15, plaza = tbox(40, 0.1, 28, sm, 4); add(plaza, 140, PUEBLO.y + 0.05, pz);
-  { const f = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.6, 0.7, 20), stoneMat); add(f, 140, PUEBLO.y + 0.35, pz + 2); const w = new THREE.Mesh(new THREE.CircleGeometry(2.1, 20), new THREE.MeshLambertMaterial({ map: texOf(waterCv, 1, 1), color: 0x9fd8ff })); w.rotation.x = -PI / 2; add(w, 140, PUEBLO.y + 0.66, pz + 2); add(new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.35, 1.8, 8), stoneMat), 140, PUEBLO.y + 1.2, pz + 2); obsCirc(140, pz + 2, 2.5); }
-  for (const [dx, dz] of [[-15, -9], [15, -9], [-15, 9], [15, 9], [-8, 10], [8, 10]]) {
-    const t = new THREE.Mesh(trunkGeo, barkMat); t.scale.setScalar(1.5); add(t, 140 + dx, PUEBLO.y + 1.35, pz + dz);
-    const c = new THREE.Mesh(topGeo, treeMats[(dx + dz + 40) % 3]); c.scale.setScalar(1.7); add(c, 140 + dx, PUEBLO.y + 3.9, pz + dz); obsCirc(140 + dx, pz + dz, 0.35);
-  }
-  for (const [dx, dz, r] of [[-6, 2, PI / 2], [6, 2, PI / 2], [0, 7, 0], [0, -4, 0]]) { const b = box(2.2, 0.45, 0.6, woodMat); b.rotation.y = r; add(b, 140 + dx, PUEBLO.y + 0.45, pz + dz); }
-  { const cz = pz - 14 - 5.5, blanco = lam(plasterCv, 0xf4f1ea), teja = lam(plasterCv, 0xa8473a);
-    add(tbox(7.5, 6, 11, blanco, 3), 140, PUEBLO.y + 3, cz);
-    const t = new THREE.Mesh(roofGeoS(12, 8.5, 2.8), teja); t.rotation.y = PI / 2; add(t, 140, PUEBLO.y + 6, cz);
-    add(tbox(2.8, 11, 2.8, blanco, 3), 140, PUEBLO.y + 5.5, cz + 5.6 + 1.2);
-    const cono = new THREE.Mesh(new THREE.ConeGeometry(2.2, 2.8, 4), teja); cono.rotation.y = PI / 4; add(cono, 140, PUEBLO.y + 12.4, cz + 6.8);
-    add(box(0.18, 1.6, 0.18, mat(0x3a3a44)), 140, PUEBLO.y + 14.5, cz + 6.8); add(box(0.9, 0.16, 0.18, mat(0x3a3a44)), 140, PUEBLO.y + 14.8, cz + 6.8);
-    add(box(1.5, 2.4, 0.1, mat(0x6b4a32)), 140, PUEBLO.y + 1.2, cz + 8.25); add(box(1.1, 1.1, 0.1, mat(0x3a3048)), 140, PUEBLO.y + 8.5, cz + 8.25);
+  /* plaza 1 (con la capilla) entre la calle principal y la del norte */
+  const pz = -747; reservado.push([112, 168, -775, -735]); MAPA_S.push([114, 166, -758, -736, '#d9cfbd'], [136, 144, -771, -759, '#f4f1ea']);
+  add(tbox(52, 0.1, 22, sm, 4), 140, Y + 0.05, pz);
+  { const f = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.6, 0.7, 20), stoneMat); add(f, 140, Y + 0.35, pz); const w = new THREE.Mesh(new THREE.CircleGeometry(2.1, 20), new THREE.MeshLambertMaterial({ map: texOf(waterCv, 1, 1), color: 0x9fd8ff })); w.rotation.x = -PI / 2; add(w, 140, Y + 0.66, pz); add(new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.35, 1.8, 8), stoneMat), 140, Y + 1.2, pz); obsCirc(140, pz, 2.5); }
+  const arbolPlaza = (x, z, k) => { const t = new THREE.Mesh(trunkGeo, barkMat); t.scale.setScalar(1.5); add(t, x, Y + 1.35, z); const c = new THREE.Mesh(topGeo, treeMats[k % 3]); c.scale.setScalar(1.7); add(c, x, Y + 3.9, z); obsCirc(x, z, 0.35); };
+  [[-20, -7], [20, -7], [-20, 7], [20, 7], [-10, 8], [10, 8]].forEach(([dx, dz], k) => arbolPlaza(140 + dx, pz + dz, k));
+  for (const [dx, dz, r] of [[-6, 0, PI / 2], [6, 0, PI / 2], [0, 5, 0], [0, -5, 0], [-14, 0, PI / 2], [14, 0, PI / 2]]) { const b = box(2.2, 0.45, 0.6, woodMat); b.rotation.y = r; add(b, 140 + dx, Y + 0.45, pz + dz); }
+  { const cz = -766, blanco = paredDe(0xf4f1ea), teja = lam(plasterCv, 0xa8473a);
+    add(tbox(7.5, 6, 11, blanco, 3), 140, Y + 3, cz);
+    const t = new THREE.Mesh(roofGeoS(12, 8.5, 2.8), teja); t.rotation.y = PI / 2; add(t, 140, Y + 6, cz);
+    add(tbox(2.8, 11, 2.8, blanco, 3), 140, Y + 5.5, cz + 6.8);
+    const cono = new THREE.Mesh(new THREE.ConeGeometry(2.2, 2.8, 4), teja); cono.rotation.y = PI / 4; add(cono, 140, Y + 12.4, cz + 6.8);
+    add(box(0.18, 1.6, 0.18, mat(0x3a3a44)), 140, Y + 14.5, cz + 6.8); add(box(0.9, 0.16, 0.18, mat(0x3a3a44)), 140, Y + 14.8, cz + 6.8);
+    add(box(1.5, 2.4, 0.1, mat(0x6b4a32)), 140, Y + 1.2, cz + 8.25); add(box(1.1, 1.1, 0.1, mat(0x3a3048)), 140, Y + 8.5, cz + 8.25);
     obsCaja(136.2, 143.8, cz - 5.5, cz + 5.5); obsCaja(138.6, 141.4, cz + 5.4, cz + 8.2);
   }
-  /* el almacén del pueblo (se puede robar) */
-  { const bx = 130, fz = ZC + 4.4 + 3.2, d = 8, w = 9;
-    add(tbox(w, 4.4, d, lam(plasterCv, 0xefe2c4), 3), bx, PUEBLO.y + 2.2, fz + d / 2);
-    const t = new THREE.Mesh(roofGeoS(w + 0.8, d + 0.9, 1.6), techos[0]); add(t, bx, PUEBLO.y + 4.4, fz + d / 2);
-    const sg = new THREE.Group(); sg.position.set(bx, PUEBLO.y, fz - 0.02); sg.rotation.y = PI; buildStorefront(sg, 'almacen', false); g.add(sg);
-    obsCaja(bx - w / 2, bx + w / 2, fz, fz + d);
-    bizSpots.push(bizSpot('almacen', 77, -77, bx, fz - 1.6, 0, -1, { x: bx + 6, z: ZC + 2.4 }));
+  /* plaza 2 (con glorieta) entre la calle principal y la del sur, al oeste */
+  const p2x = 201, p2z = -710; reservado.push([185, 217, -721, -699]); MAPA_S.push([186, 216, -720, -700, '#d9cfbd']);
+  add(tbox(30, 0.1, 20, sm, 4), p2x, Y + 0.05, p2z);
+  { add(new THREE.Mesh(new THREE.CylinderGeometry(4, 4.2, 0.5, 8), stoneMat), p2x, Y + 0.25, p2z);
+    for (let k = 0; k < 8; k++) { const a = k / 8 * PI * 2 + PI / 8, x = p2x + Math.cos(a) * 3.6, z = p2z + Math.sin(a) * 3.6; add(box(0.18, 2.8, 0.18, mat(0xf4f1ea)), x, Y + 1.9, z); obsCirc(x, z, 0.2); }
+    const tg = new THREE.Mesh(new THREE.ConeGeometry(4.8, 1.8, 8), lam(plasterCv, 0x2f7a4a)); tg.rotation.y = PI / 8; add(tg, p2x, Y + 4.2, p2z); }
+  [[-12, -7], [12, -7], [-12, 7], [12, 7]].forEach(([dx, dz], k) => arbolPlaza(p2x + dx, p2z + dz, k + 1));
+  for (const [dx, dz, r] of [[-7, 0, PI / 2], [7, 0, PI / 2], [0, -6.5, 0], [0, 6.5, 0]]) { const b = box(2.2, 0.45, 0.6, woodMat); b.rotation.y = r; add(b, p2x + dx, Y + 0.45, p2z + dz); }
+  for (let k = 0; k < 5; k++) { const fl = box(1.2, 0.3, 1.2, lam(leafCv, [0xd65a8a, 0xe8c040, 0xef7a2c][k % 3])); add(fl, p2x - 12 + k * 6, Y + 0.25, p2z - 9.2); }
+  /* el banco del pueblo (mediano, se puede robar), frente a la calle principal */
+  { const cx = 140, cz = -705, gB = new THREE.Group(); gB.position.set(cx + 14, Y, cz + 14); gB.rotation.y = PI;   // lote de 28 x 28 dado vuelta: mira al norte
+    buildBank((m, x, y, z) => { m.position.set(x, y, z); gB.add(m); return m; }, gB, 0, 0, 'bancoM'); g.add(gB);
+    const L = (lx, lz) => [cx + 14 - lx, cz + 14 - lz];
+    const [ax, az] = L(26, 23), [bx, bz] = L(2, 1); obsCaja(Math.min(ax, bx), Math.max(ax, bx), Math.min(az, bz), Math.max(az, bz));
+    for (let k = 0; k < 6; k++) { const [x, z] = L(14 - 2.5 * 2.5 + k * 2.5, 26.6); obsCirc(x, z, 0.45); }
+    reservado.push([124, 156, -728, -686]); MAPA_S.push([128, 152, -719, -692, '#c9c2b4']);
+    bizSpots.push(bizSpot('bancoM', 78, -78, cx, cz - 16.4, 0, -1, { x: cx + 7, z: ZC + 2.4 }));
   }
+  /* dos almacenes */
+  const almacen = (bx, fz, mira, id) => {   // mira: -1 = el frente da al norte (-z), 1 = al sur (+z)
+    const d = 8, w = 9, cz = fz - mira * d / 2;
+    add(tbox(w, 4.4, d, lam(plasterCv, 0xefe2c4), 3), bx, Y + 2.2, cz);
+    add(new THREE.Mesh(roofGeoS(w + 0.8, d + 0.9, 1.6), techos[0]), bx, Y + 4.4, cz);
+    const sg = new THREE.Group(); sg.position.set(bx, Y, fz + mira * 0.02); sg.rotation.y = mira > 0 ? 0 : PI; buildStorefront(sg, 'almacen', false); g.add(sg);
+    obsCaja(bx - w / 2, bx + w / 2, Math.min(fz, cz - mira * d / 2), Math.max(fz, cz - mira * d / 2));
+    reservado.push([bx - w / 2 - 1, bx + w / 2 + 1, Math.min(fz, cz - mira * d / 2) - 1, Math.max(fz, cz - mira * d / 2) + 1]); MAPA_S.push([bx - w / 2, bx + w / 2, Math.min(fz, cz - mira * d / 2), Math.max(fz, cz - mira * d / 2), '#efe2c4']);
+    bizSpots.push(bizSpot('almacen', id, -77, bx, fz + mira * 1.6, 0, mira, { x: bx + 6, z: ZC + mira * 2.4 }));
+  };
+  almacen(78, ZC - 4.4 - 3.2, 1, 77); almacen(198, ZC - 4.4 - 3.2, 1, 79);
   /* surtidor de nafta del pueblo */
-  { const x = 226, z = ZC - 4.4 - 6, y = PUEBLO.y;
-    add(box(7, 0.3, 5, mat(0xc9483a)), x, y + 3.8, z);
-    for (const [dx, dz] of [[-3.2, -2.2], [3.2, -2.2], [-3.2, 2.2], [3.2, 2.2]]) { add(box(0.2, 3.8, 0.2, mat(0xf4f1ea)), x + dx, y + 1.9, z + dz); obsCirc(x + dx, z + dz, 0.2); }
-    for (const dx of [-1.4, 1.4]) { add(box(0.8, 1.7, 0.55, mat(0xc9483a)), x + dx, y + 0.85, z); add(box(0.6, 0.4, 0.58, mat(0xf4f1ea)), x + dx, y + 1.3, z); obsCirc(x + dx, z, 0.5); }
-    const cartel = new THREE.Mesh(new THREE.PlaneGeometry(4.5, 0.9), new THREE.MeshBasicMaterial({ map: signTexture('NAFTA Y GOMERÍA'), side: THREE.DoubleSide })); add(cartel, x, y + 4.4, z + 2.55);
+  { const x = 216, z = ZC - 4.4 - 12; reservado.push([211, 221, z - 3.5, z + 3.5]);
+    add(box(7, 0.3, 5, mat(0xc9483a)), x, Y + 3.8, z);
+    for (const [dx, dz] of [[-3.2, -2.2], [3.2, -2.2], [-3.2, 2.2], [3.2, 2.2]]) { add(box(0.2, 3.8, 0.2, mat(0xf4f1ea)), x + dx, Y + 1.9, z + dz); obsCirc(x + dx, z + dz, 0.2); }
+    for (const dx of [-1.4, 1.4]) { add(box(0.8, 1.7, 0.55, mat(0xc9483a)), x + dx, Y + 0.85, z); add(box(0.6, 0.4, 0.58, mat(0xf4f1ea)), x + dx, Y + 1.3, z); obsCirc(x + dx, z, 0.5); }
   }
-  /* faroles y los carteles de entrada */
-  for (let x = 70; x <= 214; x += 24) for (const s of [-1, 1]) { const z = ZC + s * (4.4 + 2.4); add(box(0.14, 4, 0.14, mat(0x3a3a44)), x + (s > 0 ? 12 : 0), PUEBLO.y + 2, z); add(box(0.4, 0.2, 0.4, lampHeadMat), x + (s > 0 ? 12 : 0), PUEBLO.y + 4.05, z); obsCirc(x + (s > 0 ? 12 : 0), z, 0.15); }
-  for (const x of [52, 232]) {
-    const z = ZC - 4.4 - 3, y = hgt(x, z), sg = new THREE.Mesh(new THREE.PlaneGeometry(6.5, 1.2), new THREE.MeshBasicMaterial({ map: signTexture('PUEBLO DEL VALLE'), side: THREE.DoubleSide }));
-    sg.rotation.y = PI / 2; add(sg, x, y + 2.6, z - 2); for (const s of [-1, 1]) add(box(0.18, 2.6, 0.18, woodMat), x, y + 1.3, z - 2 + s * 3); obsCirc(x, z - 5, 0.2); obsCirc(x, z + 1, 0.2);
-  }
+  /* veredas de piedra en la calle principal */
+  for (const s of [-1, 1]) add(tbox(156, 0.1, 2.6, sm, 3), 140, Y + 0.05, ZC + s * (4.4 + 1.5));
+  /* casas: filas a los dos lados de las tres calles, con tipos, tamaños y colores distintos */
+  const fila = (x0, x1, zFrente, mira) => {   // mira = 1: el frente da a +z
+    let x = x0 + rr() * 3;
+    while (x < x1) {
+      const tipo = (rr() * 5) | 0, w = 4.6 + rr() * 2, d = 5.4 + rr() * 1.8, ext = (tipo === 4 ? w + 3 : w) / 2, prof = d + (tipo === 2 ? 2.2 : 0);
+      const cz = zFrente - mira * prof / 2, cx = x + ext;
+      if (!ocupado(cx, cz, ext + 0.5, prof / 2 + 0.5) && !sobreRuta(cx, cz, ext, prof / 2)) casitaS(g, cx - (tipo === 4 ? 1.5 : 0), zFrente - mira * (d / 2 + (tipo === 2 ? 2.2 : 0)), mira > 0 ? 0 : PI, pick2(paredes, rr), pick2(techos, rr), w, d, tipo);
+      x += ext * 2 + 2.5 + rr() * 4;
+    }
+  };
+  const columna = (xFrente, z0, z1, mira) => {   // casas mirando a un camino de tierra (mira = 1: el frente da a +x)
+    let z = z0 + rr() * 3;
+    while (z < z1) {
+      const tipo = [0, 1, 2, 3][(rr() * 4) | 0], w = 4.6 + rr() * 1.6, d = 5.4 + rr() * 1.4, prof = d + (tipo === 2 ? 2.2 : 0), cx = xFrente - mira * prof / 2, cz = z + w / 2;
+      if (!ocupado(cx, cz, prof / 2 + 0.5, w / 2 + 0.5) && !sobreRuta(cx, cz, prof / 2, w / 2)) casitaS(g, xFrente - mira * (d / 2 + (tipo === 2 ? 2.2 : 0)), cz, mira > 0 ? PI / 2 : -PI / 2, pick2(paredes, rr), pick2(techos, rr), w, d, tipo);
+      z += w + 2.5 + rr() * 3;
+    }
+  };
+  for (const lx of [100, 180]) for (const s of [-1, 1]) { columna(lx + s * 5, -772, -738, -s); columna(lx + s * 5, -722, -690, -s); }
+  fila(56, 226, ZN2 - 4.4 - 2.5, 1);           // al norte de la calle del norte
+  fila(58, 226, ZN2 + 4.4 + 2.5, -1);          // al sur de la calle del norte
+  fila(58, 226, ZC - 4.4 - 3.2, 1);            // al norte de la principal
+  fila(58, 226, ZC + 4.4 + 3.2, -1);           // al sur de la principal
+  fila(58, 226, ZS2 - 4.4 - 2.5, 1);           // al norte de la calle del sur
+  fila(56, 226, ZS2 + 4.4 + 2.5, -1);          // al sur de la calle del sur
+  /* faroles en la principal */
+  for (let x = 70; x <= 214; x += 18) for (const s of [-1, 1]) { const xx = x + (s > 0 ? 9 : 0), z = ZC + s * (4.4 + 2.4); if (ocupado(xx, z, 0.3, 0.3) || sobreRuta(xx, z, 0.3)) continue; add(box(0.14, 4, 0.14, mat(0x3a3a44)), xx, Y + 2, z); add(box(0.4, 0.2, 0.4, lampHeadMat), xx, Y + 4.05, z); obsCirc(xx, z, 0.15); }
+  /* carteles de entrada */
+  const k0 = LAZO.pts.findIndex(([x]) => x > 40), k1 = LAZO.pts.findIndex(([x, z]) => x > 236 && z < -735);
+  cartelRuta(g, LAZO, k0, -1, 'PUEBLO DEL VALLE', 6); cartelRuta(g, LAZO, k1, 1, 'PUEBLO DEL VALLE', 6);
   /* dónde se juntan los vecinos a charlar */
-  PUEBLO_PUNTOS.push([128, pz - 5], [152, pz - 6], [134, pz + 8], [148, pz + 9], [92, ZC - 6], [118, ZC + 6.2], [166, ZC - 6], [196, ZC + 6.2], [222, ZC - 9], [140, pz - 11]);
+  PUEBLO_PUNTOS.push([128, pz - 4], [152, pz - 5], [134, pz + 7], [148, pz + 8], [p2x - 5, p2z - 4], [p2x + 6, p2z + 3], [92, ZC - 6], [118, ZC + 6.2], [166, ZC - 6], [190, ZC + 6.2], [226, ZC - 8], [140, ZN2 + 8], [100, ZS2 - 8], [180, ZS2 - 8]);
 }
 const pick2 = (a, rr) => a[(rr() * a.length) | 0];
 function armarCamping(g, add) {
   const { x, z, y } = CAMPING, cab = lam(woodCv, 0x9a6a40), techo = lam(plasterCv, 0x5a4a3a);
-  for (const [dx, dz, r] of [[-14, -10, 0.3], [-2, -18, 0], [12, -12, -0.4]]) {
+  for (const [dx, dz, r] of [[-18, -14, 0.3], [-4, -24, 0], [12, -20, -0.4], [26, -6, -1.1], [-28, 4, 1.2]]) {   // cabañas
     const c = new THREE.Group(), cu = tbox(5, 2.6, 4, cab, 3); cu.position.y = 1.3; c.add(cu);
     const t = new THREE.Mesh(roofGeoS(5.8, 4.8, 1.5), techo); t.position.y = 2.6; c.add(t);
     const pu = box(0.9, 1.9, 0.08, mat(0x5a3a22)); pu.position.set(0, 0.95, 2.04); c.add(pu);
+    const ve = box(0.9, 0.7, 0.08, mat(0x9fc8e0)); ve.position.set(1.5, 1.5, 2.04); c.add(ve);
     c.position.set(x + dx, y, z + dz); c.rotation.y = r; g.add(c); obsCirc(x + dx, z + dz, 2.9);
   }
-  for (const [dx, dz, col] of [[-10, 6, 0xef7a2c], [-3, 10, 0x3a7ab8], [6, 8, 0x5aa85a], [12, 2, 0xe0c040]]) { const t = new THREE.Mesh(new THREE.ConeGeometry(1.7, 1.9, 4), mat(col)); t.rotation.y = PI / 4 + dx; add(t, x + dx, y + 0.95, z + dz); obsCirc(x + dx, z + dz, 1.2); }
-  for (let k = 0; k < 7; k++) { const a = k / 7 * PI * 2; add(box(0.4, 0.3, 0.4, stoneMat), x + Math.cos(a) * 1.1, y + 0.15, z + Math.sin(a) * 1.1); }
-  for (const r of [0.3, 1.9]) { const l = box(1.6, 0.25, 0.25, woodMat); l.rotation.y = r; add(l, x, y + 0.2, z); }
-  add(new THREE.Mesh(new THREE.ConeGeometry(0.5, 1.2, 6), basic(0xff8a2a)), x, y + 0.7, z); add(new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.8, 6), basic(0xffd23c)), x, y + 0.6, z);
-  obsCirc(x, z, 1.3);
-  { const m = box(2.6, 0.12, 1.2, woodMat); add(m, x + 6, y + 0.8, z - 4); for (const s of [-1, 1]) add(box(2.6, 0.08, 0.4, woodMat), x + 6, y + 0.45, z - 4 + s * 0.9); obsCirc(x + 6, z - 4, 1.4); }
-  const sg = new THREE.Mesh(new THREE.PlaneGeometry(5.5, 1.1), new THREE.MeshBasicMaterial({ map: signTexture('CAMPING DEL BOSQUE'), side: THREE.DoubleSide })); add(sg, x + 20, y + 2.4, z + 14); sg.rotation.y = 0.2;
-  for (const s of [-1, 1]) { const px = x + 20 + s * 2.4 * Math.cos(0.2), pz = z + 14 - s * 2.4 * Math.sin(0.2); add(box(0.18, 2.4, 0.18, woodMat), px, y + 1.2, pz); obsCirc(px, pz, 0.2); }
+  const carpas = [[-12, 8, 0xef7a2c], [-4, 13, 0x3a7ab8], [6, 11, 0x5aa85a], [14, 4, 0xe0c040], [-20, 16, 0xc9483a], [20, 14, 0x7a5aa8], [2, 22, 0xef7a2c], [-26, -8, 0x3a7ab8]];
+  for (const [dx, dz, col] of carpas) { const t = new THREE.Mesh(new THREE.ConeGeometry(1.7, 1.9, 4), mat(col)); t.rotation.y = PI / 4 + dx; add(t, x + dx, y + 0.95, z + dz); obsCirc(x + dx, z + dz, 1.2); }
+  const fogon = (fx, fz) => {
+    for (let k = 0; k < 7; k++) { const a = k / 7 * PI * 2; add(box(0.4, 0.3, 0.4, stoneMat), fx + Math.cos(a) * 1.1, y + 0.15, fz + Math.sin(a) * 1.1); }
+    for (const r of [0.3, 1.9]) { const l = box(1.6, 0.25, 0.25, woodMat); l.rotation.y = r; add(l, fx, y + 0.2, fz); }
+    add(new THREE.Mesh(new THREE.ConeGeometry(0.5, 1.2, 6), basic(0xff8a2a)), fx, y + 0.7, fz); add(new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.8, 6), basic(0xffd23c)), fx, y + 0.6, fz);
+    obsCirc(fx, fz, 1.3);
+    for (let k = 0; k < 3; k++) { const a = k / 3 * PI * 2 + 0.5, l = box(2, 0.4, 0.45, woodMat); l.rotation.y = -a; add(l, fx + Math.cos(a) * 3.2, y + 0.2, fz + Math.sin(a) * 3.2); }   // troncos para sentarse
+  };
+  fogon(x, z); fogon(x + 12, z + 18);
+  for (const [dx, dz] of [[6, -6], [-10, -4]]) { add(box(2.6, 0.12, 1.2, woodMat), x + dx, y + 0.8, z + dz); for (const s of [-1, 1]) add(box(2.6, 0.08, 0.4, woodMat), x + dx, y + 0.45, z + dz + s * 0.9); obsCirc(x + dx, z + dz, 1.4); }
+  { const bx = x + 30, bz = z + 6; add(box(1.4, 2.4, 1.4, mat(0x3a7ab8)), bx, y + 1.2, bz); add(box(1.5, 0.15, 1.5, mat(0xf4f1ea)), bx, y + 2.45, bz); obsCirc(bx, bz, 0.9); }   // baño químico
+  for (const s of [0, 1]) add(box(0.12, 2, 0.12, woodMat), x - 6 + s * 7, y + 1, z + 18); add(box(7, 0.03, 0.03, mat(0xf4f1ea)), x - 2.5, y + 1.9, z + 18);   // tendedero
+  for (const [k, col] of [[0, 0xc9483a], [1, 0x3a7ab8], [2, 0xe0c040]]) add(box(0.8, 0.9, 0.04, mat(col)), x - 5 + k * 2.2, y + 1.45, z + 18);
+  const rc = RUTAS_S.find(r => r.id === 'camping'); cartelRuta(g, rc, rc.pts.length - 12, 1, 'CAMPING DEL BOSQUE', 6);
+  CAMPING_PUNTOS.push([x + 2.5, z + 2.5], [x - 2.5, z - 2], [x + 12, z + 15], [x - 12, z + 5], [x + 18, z - 6], [x - 6, z - 14], [x + 6, z + 18]);
 }
-/* vecinos del pueblo: charlan en la plaza y en las veredas, y un par de autos estacionados */
-function spawnAldeanos() {
-  if (Math.hypot(player.x - PUEBLO.x, player.z - PUEBLO.z) > 115 || !PUEBLO_PUNTOS.length) return;
-  if (!cars.some(c => c.pueblo && cars.indexOf(c) >= 0) && Math.hypot(player.x - PUEBLO.x, player.z - PUEBLO.z) < 90) {
-    for (const [x, dir, type] of [[96, 1, 'camioneta'], [168, -1, 'jeep'], [205, 1, 'viejo']]) { const z = -730 + 2.6 * (dir > 0 ? 1 : -1); if (Math.hypot(x - player.x, z - player.z) < 8) continue; makeCar(x, z, faceTo(dir, 0), 'parked', type).pueblo = true; }
-  }
-  if (peds.filter(p => p.aldeano && p.state !== 'ko').length >= 8) return;
-  const [cx, cz] = pick(PUEBLO_PUNTOS); if (Math.hypot(cx - player.x, cz - player.z) < 10 || peds.some(p => p.aldeano && Math.hypot(p.x - cx, p.z - cz) < 3)) return;
+const CAMPING_PUNTOS = [];
+/* vecinos del pueblo y campistas: charlan en grupos; algunos campistas andan armados */
+function grupoCharla(cx, cz, flag, armas) {
   const n = Math.random() < 0.35 ? 1 : Math.random() < 0.6 ? 2 : 3, a0 = rand(0, 6.28);
   for (let k = 0; k < n; k++) {
-    const a = a0 + k / n * PI * 2, x = cx + (n > 1 ? Math.cos(a) * 0.75 : 0), z = cz + (n > 1 ? Math.sin(a) * 0.75 : 0), p = makePed(randomRig(false, false), x, z, 0, 1);
-    p.post = { x, z, face: n > 1 ? faceTo(-Math.cos(a), -Math.sin(a)) : faceTo(0, 1) }; p.chat = n > 1; p.tried = true; p.aldeano = true; p.rig.g.rotation.y = p.post.face;
-    if (p.mood === 'fight' && Math.random() < 0.5) p.mood = 'flee';
+    const a = a0 + k / n * PI * 2, x = cx + (n > 1 ? Math.cos(a) * 0.75 : 0), z = cz + (n > 1 ? Math.sin(a) * 0.75 : 0), tough = armas && Math.random() < 0.3;
+    const rig = randomRig(tough, false);
+    if (flag === 'campista') { const mo = box(0.5, 0.62, 0.3, mat(pick([0x3a7ab8, 0xc9483a, 0x5aa85a, 0xe0a030]))); mo.position.set(0, 1.2, 0.3); rig.body.add(mo); }
+    let weapon = null; if (armas && Math.random() < 0.3) { if (Math.random() < 0.45) darPistola(rig); else { weapon = pick(['bate', 'palo', 'cano']); hold(rig, weapon); } }
+    const p = makePed(rig, x, z, 0, 1, { weapon });
+    if (rig.pistolMesh) p.pistol = true;
+    p.post = { x, z, face: n > 1 ? faceTo(-Math.cos(a), -Math.sin(a)) : faceTo(0, 1) }; p.chat = n > 1; p.tried = true; p[flag] = true; p.rig.g.rotation.y = p.post.face;
+    if (!armas && p.mood === 'fight' && Math.random() < 0.5) p.mood = 'flee';
   }
+}
+function spawnAldeanos() {
+  const dP = Math.hypot(player.x - PUEBLO.x, player.z - PUEBLO.z), dC = Math.hypot(player.x - CAMPING.x, player.z - CAMPING.z);
+  if (dC < 90 && CAMPING_PUNTOS.length && peds.filter(p => p.campista && p.state !== 'ko').length < 9) {
+    const [cx, cz] = pick(CAMPING_PUNTOS);
+    if (Math.hypot(cx - player.x, cz - player.z) > 10 && !peds.some(p => p.campista && Math.hypot(p.x - cx, p.z - cz) < 3)) grupoCharla(cx, cz, 'campista', true);
+    if (!cars.some(c => c.camping) && dC < 70) { const c = makeCar(CAMPING.x + 22, CAMPING.z + 22, 0.6, 'parked', 'camioneta'); c.camping = true; }
+  }
+  if (dP > 125 || !PUEBLO_PUNTOS.length) return;
+  if (!cars.some(c => c.pueblo) && dP < 100) {
+    for (const [x, z, dir, type] of [[96, -727.4, 1, 'camioneta'], [168, -732.6, -1, 'jeep'], [205, -727.4, 1, 'viejo'], [120, -775.4, 1, 'comun'], [160, -684.6, -1, 'camioneta']]) { if (Math.hypot(x - player.x, z - player.z) < 8) continue; makeCar(x, z, faceTo(dir, 0), 'parked', type).pueblo = true; }
+  }
+  if (peds.filter(p => p.aldeano && p.state !== 'ko').length >= 10) return;
+  const [cx, cz] = pick(PUEBLO_PUNTOS); if (Math.hypot(cx - player.x, cz - player.z) < 10 || peds.some(p => p.aldeano && Math.hypot(p.x - cx, p.z - cz) < 3)) return;
+  grupoCharla(cx, cz, 'aldeano', false);
 }
 /* picada en la sierra: se corre por el lazo, desde donde estás hasta una de las salidas a la ciudad */
 function rutaPicadaSierra(pc) {
@@ -3105,7 +3216,7 @@ function updateCars(dt) {
       medicDrive(c, dt);
     } else if (c.state === 'medicStop') {
       c.speed = 0; if (c.g.userData.bar) { const on = Math.floor(elapsed * 6) % 2; c.g.userData.bar[0].visible = !!on; c.g.userData.bar[1].visible = !on; }
-    } else if (c.state === 'race' || c.state === 'escort') {
+    } else if (c.state === 'race' || c.state === 'escort' || c.state === 'arrima') {
       raceDrive(c, dt);
     } else if (c.state === 'au') {   // tránsito arriba de la autopista: derecho por su carril
       const want = AU.z + c.auDir * c.auOff, target = c.cruise * 1.5;
@@ -3335,7 +3446,9 @@ function pushOutOfCars(o) {
 
 /* ---------- effects ---------- */
 const tmpV = new THREE.Vector3();
+const EMOTIS = [' xD', ' XD', ' :P', ' :D', ' ;)', ' -_-', ' o.O', ' :/', ' ¬¬'];
 function pop(text, x, y, z, cls) {
+  if (cls === 'talk' && !/[xX]D|:P|;\)|:\)|:D|¬¬|o\.O|-_-|:\//.test(text) && Math.random() < 0.35) text += pick(EMOTIS);   // los NPCs hablan con emoticones de letras
   tmpV.set(x, y + hgt(x, z), z).project(camera);
   if (tmpV.z > 1) return;
   const d = document.createElement('div');
@@ -4181,21 +4294,41 @@ function buildRoute(sx, sz, h) {
   nodes.forEach((n, i) => { const nx = nodes[i + 1]; n.turn = !nx ? 'meta' : nx.din === n.din ? 'recto' : nx.din === (n.din + 1) % 4 ? 'der' : 'izq'; });
   return nodes;
 }
+/* Picadas: si te quedás parado con el auto, un buen auto o moto que viene atrás se te arrima al lado y te desafía
+   (como en un semáforo). Si no hay ninguno cerca, cada tanto aparece uno. */
+const CORREDORES = { deportivo: 1, descapotable: 1, superauto: 1, motoDep: 1, jeep: 0.5 };
+let retoT = 5;
 function maybeChallenge(dt) {
-  if (!settings.races || !player.car || race || challenge || job || state !== 'play') return;
-  chalT -= dt * (enSierra(player.x, player.z) ? 3 : 1);   // en el circuito de la sierra te desafían más seguido
-  if (chalT > 0) return;
-  const pc = player.car, type = pick(['deportivo', 'deportivo', 'descapotable', 'superauto', 'comun', 'jeep', 'motoDep']);
-  const c = makeCar(pc.x, pc.z, pc.th, 'escort', type);
-  const rig = makePerson({ shirt: 0x1d1b2e, skin: pick(SKINS), pants: 0x2b2b2b, hair: 0x1e1a22, shades: true }); rig.tough = false;
-  seat(c, rig);
-  challenge = { car: c, t: 1.2 };
+  if (!player.car || player.air || race || challenge || job || state !== 'play' || player.car.wreck) return;
+  const pc = player.car, [fx, fz] = carF(pc);
+  if (cars.some(c => c.state === 'arrima')) return;
+  if (Math.abs(pc.speed) > 0.6) { pc.quietoT = 0; return; }
+  pc.quietoT = (pc.quietoT || 0) + dt; if (pc.quietoT < 1.2) return;
+  retoT -= dt;
+  let cand = null, cd = 45;
+  for (const c of cars) {
+    if (c === pc || c.state !== 'drive' || !c.driver || !CORREDORES[c.type] || c.yaReto || c.police) continue;
+    const ox = c.x - pc.x, oz = c.z - pc.z, ah = ox * fx + oz * fz, d = Math.hypot(ox, oz), [cfx, cfz] = carF(c);
+    if (ah < -45 || ah > 2 || d > cd || cfx * fx + cfz * fz < 0.85) continue;   // atrás tuyo y yendo para el mismo lado
+    cand = c; cd = d;
+  }
+  if (!cand && retoT <= 0) {   // no hay ninguno: aparece uno por atrás
+    retoT = rand(12, 22);
+    const x = pc.x - fx * 38, z = pc.z - fz * 38;
+    if (!solidAt(x, z) && !(fuera(x, z, 4) && !enSierra(x, z)) && !cars.some(o => Math.hypot(o.x - x, o.z - z) < 6)) {
+      cand = makeCar(x, z, pc.th, 'drive', pick(['deportivo', 'deportivo', 'descapotable', 'superauto', 'motoDep']));
+      const rig = makePerson({ shirt: pick([0x1d1b2e, 0xc9483a, 0xf4f1ea]), skin: pick(SKINS), pants: 0x2b2b2b, hair: 0x1e1a22, shades: true }); rig.tough = false;
+      seat(cand, rig); cand.speed = 8;
+    }
+  }
+  if (cand && Math.random() < (CORREDORES[cand.type] || 0)) { cand.state = 'arrima'; cand.speed = Math.max(cand.speed, 6); }
+  if (cand) cand.yaReto = true;
 }
 function updateChallenge(dt) {
   if (!challenge || state !== 'play') return;
   challenge.t -= dt;
   if (challenge.t <= 0 && document.getElementById('dialog').hidden) {
-    const c = challenge.car; pop('¿CORREMOS?', c.x, 2.8, c.z, 'talk');
+    const c = challenge.car; pop(pick(['¿CORREMOS? ;)', '¿QUÉ TENÉS AHÍ, UNA LANCHA? xD', '¿TE ANIMÁS O SOS DE LOS QUE MIRAN? :P', '¡DALE QUE TE DOY VENTAJA! XD']), c.x, 2.8, c.z, 'talk');
     challenge.bet = Math.max(50, Math.min(400, Math.round(player.money * 0.4 / 10) * 10));
     document.getElementById('betA').textContent = '$' + challenge.bet;
     input.l = input.r = input.brake = false;
@@ -4204,7 +4337,7 @@ function updateChallenge(dt) {
 }
 function declineRace() {
   document.getElementById('dialog').hidden = true; state = 'play';
-  const c = challenge && challenge.car; challenge = null; chalT = rand(50, 90);
+  const c = challenge && challenge.car; challenge = null; retoT = rand(15, 25);
   if (c) { c.th = -cardinal(c.th) * PI / 2; c.state = 'drive'; c.speed = 6; pop('¡GALLINA!', c.x, 2.8, c.z, 'talk'); }
 }
 function acceptRace() {
@@ -4232,7 +4365,7 @@ function setupRace(rival, bet) {
   for (const s of [-1, 1]) { const pl = box(0.5, 6, 0.5, mat(0xf4f1ea)); pl.position.set(s * 7, 3, 0); finishG.add(pl); }
   const ban = box(14.5, 1.4, 0.25, checkerMat); ban.position.set(0, 5.6, 0); finishG.add(ban);
   scene.add(finishG);
-  race = { nodes, idx: 0, phase: 'setup', t: 0, bet, rival, rmax: clamp(pc.spec.max * rand(0.84, 0.95), 11, 22) };
+  race = { nodes, idx: 0, phase: 'setup', t: 0, bet, rival, rmax: clamp(pc.spec.max * rand(0.84, 0.95), 11, 22), casi: casiNuevo('picada', pc) };
   beam.visible = true;
 }
 function setupRaceSierra(rival, bet) {
@@ -4246,11 +4379,19 @@ function setupRaceSierra(rival, bet) {
   for (const s of [-1, 1]) { const pl = box(0.5, 6, 0.5, mat(0xf4f1ea)); pl.position.set(s * 6, 3, 0); finishG.add(pl); }
   const ban = box(12.5, 1.4, 0.25, checkerMat); ban.position.set(0, 5.6, 0); finishG.add(ban);
   scene.add(finishG);
-  race = { nodes: R.nodes, idx: 0, phase: 'setup', t: 0, bet, rival, rmax: clamp(pc.spec.max * rand(0.8, 0.9), 11, 20) };
+  race = { nodes: R.nodes, idx: 0, phase: 'setup', t: 0, bet, rival, rmax: clamp(pc.spec.max * rand(0.8, 0.9), 11, 20), casi: casiNuevo('picada', pc) };
   beam.visible = true; showZone('PICADA EN LA SIERRA');
 }
 function raceDrive(c, dt) {
   const pc = player.car;
+  if (c.state === 'arrima') {   // se pone al lado tuyo, a la izquierda
+    if (!pc || Math.abs(pc.speed) > 2.5 || race || job) { c.state = 'drive'; c.th = -cardinal(c.th) * PI / 2; return; }
+    const [fx, fz] = carF(pc), tx = pc.x + fz * 3.4 + fx * 0.4, tz = pc.z - fx * 3.4 + fz * 0.4, ex = tx - c.x, ez = tz - c.z, d = Math.hypot(ex, ez);
+    if (d < 1.3) { c.state = 'escort'; c.th = pc.th; c.speed = 0; challenge = { car: c, t: 0.6 }; sfx('honk'); return; }
+    c.th = angLerp(c.th, d > 3 ? faceTo(ex / d, ez / d) : pc.th, Math.min(1, dt * 4));
+    const want = clamp(d * 1.2, 2, 9); c.speed += clamp(want - c.speed, -12 * dt, 8 * dt);
+    return;
+  }
   if (c.state === 'escort') {
     if (!pc) { c.state = 'drive'; c.th = -cardinal(c.th) * PI / 2; return; }
     const [fx, fz] = carF(pc);
@@ -4286,6 +4427,7 @@ function updateRace(dt) {
     if (race.t >= 2.4) { race.phase = 'run'; race.t = 0; player.gas = true; bF.classList.add('on'); }
   } else if (race.phase === 'run') {
     race.t += dt;
+    if (player.car) casiCasi(dt, race.casi);
     if (race.t > 0.8) countEl.hidden = true;
     const n = race.nodes[race.idx], d = Math.hypot(player.x - n.x, player.z - n.z);
     if (d < 11) {
@@ -4309,7 +4451,7 @@ function endRace(win, why) {
   const bet = race.bet, loss = Math.min(bet, player.money);
   if (win) addMoney(bet); else addMoney(-loss);
   document.getElementById('resTitle').textContent = win ? '¡Ganaste la picada!' : '¡Perdiste la picada!';
-  document.getElementById('resText').textContent = why;
+  document.getElementById('resText').textContent = why + (race.casi && race.casi.bono ? ' Por pasar raspando ganaste $' + race.casi.bono + ' extra.' : '');
   const rc = document.getElementById('resCash'); rc.textContent = (win ? '+$' : '-$') + (win ? bet : loss); rc.style.color = win ? 'var(--cash)' : 'var(--tomato)';
   raceNav.hidden = true; countEl.hidden = true; beam.visible = false;
   state = 'result'; document.getElementById('raceRes').hidden = false;
@@ -4319,7 +4461,7 @@ function closeRace() {
   document.getElementById('raceRes').hidden = true; state = 'play';
   if (finishG) { scene.remove(finishG); finishG = null; }
   if (race && race.rival && cars.indexOf(race.rival) >= 0) { const c = race.rival; c.th = -cardinal(c.th) * PI / 2; c.state = c.driver ? 'drive' : 'parked'; }
-  race = null; chalT = rand(50, 90);
+  race = null; retoT = rand(15, 25);
 }
 function resetRace() {
   race = null; challenge = null; chalT = 20; beam.visible = false; raceNav.hidden = true; countEl.hidden = true;
@@ -5757,7 +5899,7 @@ function updateJob(dt) {
       endCall(job.kind === 'taxi' ? 'EL PASAJERO SE BAJÓ ENOJADO' : 'LLEGASTE TARDE: LO ATENDIÓ OTRO MÓVIL', true); return;
     }
   }
-  if (job.stage === 'ride') casiCasi(dt);
+  if (job.stage === 'ride') casiCasi(dt, job);
   if (job.stage === 'pickup') {
     const near = Math.hypot(job.spot.x - player.x, job.spot.z - player.z) < 65;
     if (near && (!job.pax || peds.indexOf(job.pax) < 0)) spawnPax();
@@ -5795,12 +5937,14 @@ const FRASES_CASI = {
 };
 const FRASES_CHOQUE = ['¿SABÉS MANEJAR?', '¡¿QUIÉN TE DIO EL REGISTRO?!', '¡MI CUELLO!', '¡FRENÁ, ANIMAL!', '¡ESO DOLIÓ!'];
 const FRASES_POLI = ['¡NOS PERSIGUE LA POLICÍA! ¡QUÉ ADRENALINA!', '¡RAJEMOS! ¡TE DEJO UN MONTÓN DE PLATA!', '¡NO PARES! ¡YO TE BANCO!', '¡SIRENAS! ¡ESTO ES UNA PELÍCULA!', '¡QUE NO NOS AGARREN!'];
+FRASES_CASI.picada = [['¡UH, QUÉ CERCA!', '¡FIUUU!', '¡LA PASASTE RASPANDO!'], ['¡ESTÁ RE LOCO ESTE! xD', '¡QUÉ MANERA DE MANEJAR!', '¡LA GENTE APLAUDE!'], ['¡SOS UNA LEYENDA!', '¡ESTO SE VIRALIZA! XD', '¡NI EN LAS PELIS!']];
 const bonoPoli = () => 1 + 0.6 * wanted.level;   // con la policía atrás, el pasajero paga mucho más
-function pasajeroDice(t, cls) { const c = job && job.car; if (c) pop(t, c.x, 2.9, c.z, cls || 'talk'); }
-function casiCasi(dt) {   // pasar cerca de árboles, postes, gente o autos sin tocarlos
+function pasajeroDice(t, cls) { const c = job ? job.car : race && player.car; if (c) pop(t, c.x, 2.9, c.z, cls || 'talk'); }
+function casiNuevo(kind, car) { return { kind, car, combo: 0, comboT: 0, charlaT: 2, poliT: 2, bono: 0, earned: 0, vistos: new WeakSet() }; }
+function casiCasi(dt, job) {   // pasar cerca de árboles, postes, gente o autos sin tocarlos (job = el viaje o la picada)
   const c = job.car; job.comboT -= dt; job.charlaT -= dt; job.poliT -= dt;
   if (job.comboT <= 0 && job.combo) job.combo = 0;
-  if (wanted.level > 0 && job.poliT <= 0) { pasajeroDice(pick(FRASES_POLI)); job.poliT = rand(6, 9); }
+  if (wanted.level > 0 && job.poliT <= 0 && job.kind !== 'picada') { pasajeroDice(pick(FRASES_POLI)); job.poliT = rand(6, 9); }
   if (Math.abs(c.speed) < 7) return;
   const [fx, fz] = carF(c), rx = -fz, rz = fx;
   const prueba = (o, x, z, r) => {
@@ -6018,7 +6162,6 @@ const SETTINGS_UI = [
   ['police', 'Policía', 'Te persiguen si cometés delitos'],
   ['heli', 'Helicóptero policial', 'Aparece en búsqueda nivel 5 (viene apagado)'],
   ['gangs', 'Bandas', 'Los Rojos y Los Azules en sus esquinas'],
-  ['races', 'Picadas', 'Desafíos de carreras mientras manejás'],
   ['traffic', 'Autos en la calle', 'Tráfico de autos y motos'],
   ['sound', 'Sonido', 'Golpes, motores y sirenas']
 ];

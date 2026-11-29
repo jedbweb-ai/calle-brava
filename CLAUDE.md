@@ -45,6 +45,9 @@ aeropuerto/aviones → **negocios y robos** (`BIZ`, `bizOf`, `buildRoom`, `enter
   Clic izquierdo = DISPARAR (sin arma de fuego: piña), derecho = patada, rueda = piña; en auto/avión solo dispara. Esc suelta el mouse y pausa; fuera de `active()` se suelta solo. Cartel `#lockHint` si se juega sin el mouse tomado. En celular no cambia nada.
 - **Aviones en tierra** (`updateAir`): ▼ (o S / PATADA) frena y, ya parado, mete marcha atrás hasta 5 m/s (apaga el motor); quietos giran igual (pivote); en reversa la dirección se invierte.
   Choques: se revisan el centro y la trompa (`AIR[t].nose`) y solo se frena un movimiento que **mete** un punto en algo sólido (salir siempre se puede, así no se traban); a más de 2 m/s rebota un poco para atrás. El cartel dice "MARCHA ATRÁS".
+- **Picadas** (sección "street races"): ya no aparecen al azar ni se pueden apagar. Si te quedás parado ~1 s con el auto, un auto bueno (`CORREDORES`) que viene atrás se te arrima a la izquierda (`state 'arrima'`) y te desafía con el diálogo; si no hay ninguno, cada 12–22 s aparece uno atrás (`maybeChallenge`, `retoT`).
+  En la picada corre el mismo minijuego de "casi" que en los trabajos (`race.casi = casiNuevo('picada', auto)`); el extra se muestra en el resultado.
+- **Emoticones:** `pop(…, 'talk')` agrega a veces " xD", " :P", " ;)", "-_-"… (`EMOTIS`).
 - **Disparar desde el auto:** con pistola o metralleta, el botón DISPARAR y la mira siguen en el auto; el tiro sale por la ventana hacia `camYaw + camLook` (`shotDir`), el personaje gira en el asiento y saca el brazo. Los tiros propios no dañan el auto propio.
 - **Armas de fuego** (`GUNS`: pistola, metralleta, `fusil` de asalto, `ruso`, `bazuca`, `granada`, `humo`; cada una con `dmg`, `spread`, `reload`, `rocket` o `throw`): `player.guns` guarda todas las que llevás, cada una con sus balas; `player.gun` es la de la mano. Botón chico `#bW` arriba de DISPARAR (muestra la siguiente, en ciclo) o tecla Q (`swapGun`/`otherGun`).
   Bazuca: `lanzarCohete` (38 m/s, explota al tocar algo). Granadas: `tirarGranada` (parábola, rebota, a los 2 s `explosion` o `soltarHumo`); sin ammo se van del inventario (`quitarArma`). Humo: nube de 9 m por 15 s (`humos`) que corta `losClear`.
@@ -102,7 +105,12 @@ aeropuerto/aviones → **negocios y robos** (`BIZ`, `bizOf`, `buildRoom`, `enter
   Obstáculos en `OBS_S` (grilla de 16 m: círculos, cajas y segmentos) → `empujarSierra` (desde `clampWalk`) y `solidoSierra` (desde `solidAt`).
   Árboles y piedras en mallas combinadas por zona de 64 m (`mallasCombinadas`), suelo en parches de 128 m; `updateSierraChunks` muestra solo lo cercano. Lo estático se fusiona por material (`fusionarGrupo`).
   Mapas: `SMAPA` (dibujo de la sierra a 4 m/px) + `dibujarSierraEn`. Nombres de zona: pueblo, lago, mirador, camping, bosque, cerro.
-  **Picadas en la sierra:** si te desafían manejando en la sierra (pasa 3× más seguido), se corre por el lazo hasta una salida a la ciudad (`rutaPicadaSierra`, `setupRaceSierra`).
+  **Picadas en la sierra:** si te desafían en la sierra, se corre por el lazo hasta una salida a la ciudad (`rutaPicadaSierra`, `setupRaceSierra`).
+  **Pueblo del Valle (agrandado):** tres calles de asfalto (`lazo` en z −730, `puebloN` −778, `puebloS` −682) y dos de tierra (`tierra1` x 100, `tierra2` x 180); plaza con capilla, plaza con glorieta,
+  **banco mediano robable** (`bancoM@78,-78`, `buildBank` girado), dos almacenes (`almacen@77,-77`, `almacen@79,-77`), surtidor. Casas `casitaS(…, tipo)`: 0 una planta, 1 dos plantas, 2 con galería, 3 moderna techo plano, 4 en L; filas por calle (`fila`) y por camino de tierra (`columna`), sin pisar calles (`sobreRuta`) ni lo reservado.
+  **Camping** (r 44): 5 cabañas, 8 carpas, 2 fogones con troncos, mesas, baño químico, tendedero, camioneta; campistas con mochila (`grupoCharla(…, 'campista', true)`: 30 % armados, con pistola o bate).
+  **Carteles:** `cartelS` (tablero con texto de los dos lados y postes hasta el piso en cada punta) y `cartelRuta` (al costado de una ruta). Barandas y carteles de curva no se ponen sobre otra ruta (`otraRuta`).
+  Ojo: `zoneOf` nunca devuelve 'plaza' en la sierra (antes armaba árboles y faroles de plaza encima de la ruta).
 - **Autopista del Sur elevada** (`AU`, `auElev`, `deckAt`, `nivelEntidad`, `armarAutopistaSur`): por el medio de la fila j = 3 (zona `bajoau`, estacionamientos debajo),
   a 5 m, con bajadas en las dos costas y en el cruce a nivel con la calle x = 0. Autos y jugador tienen `nivel`/`y`; arriba circulan autos `state 'au'` (`spawnAutoAU`).
 - **Aeropuerto** más grande (`AP`: i −9..−6, j −6..1, pista en `RWX = -400`, terminal con mangas, torre, dos hangares) y **puerto** más ancho (`PORT` hasta 12P, 4 grúas, 3 buques).
