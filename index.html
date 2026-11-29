@@ -2921,9 +2921,15 @@ function spawnChat() {   // two or three people standing around talking
 }
 function removePed(i) { scene.remove(peds[i].rig.g); peds.splice(i, 1); }
 const ringGeo = new THREE.RingGeometry(0.55, 0.75, 24), ringMat = new THREE.MeshBasicMaterial({ color: 0xffd23c, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false });
+function cajaBalas() {   // una caja de balas de pistola tirada en el piso
+  const g = new THREE.Group(), b = box(0.42, 0.22, 0.3, mat(0x3a4428)); b.position.y = 0.11; g.add(b);
+  for (let k = 0; k < 3; k++) { const s = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.14, 6), mat(0xffc93c)); s.position.set(-0.1 + k * 0.1, 0.29, 0); g.add(s); }
+  return g;
+}
 function dropPickup(key, x, z) {
   const g = new THREE.Group(), gun = !!GUNS[key];
-  const w = gun ? makeGun(key) : makeWeapon(key); w.rotation.z = PI / 2; w.position.x = gun ? 0.2 : 0.45; if (gun) w.scale.setScalar(1.6); const holder = new THREE.Group(); holder.add(w); g.add(holder);
+  const w = key === 'balas' ? cajaBalas() : gun ? makeGun(key) : makeWeapon(key);
+  if (key === 'balas') { const holder = new THREE.Group(); holder.add(w); g.add(holder); const ring = new THREE.Mesh(ringGeo, ringMat); ring.rotation.x = -PI / 2; ring.position.y = 0.03; g.add(ring); g.position.set(x, hgt(x, z), z); scene.add(g); pickups.push({ g, holder, key, x, z, t: Math.random() * 6 }); return; } w.rotation.z = PI / 2; w.position.x = gun ? 0.2 : 0.45; if (gun) w.scale.setScalar(1.6); const holder = new THREE.Group(); holder.add(w); g.add(holder);
   const ring = new THREE.Mesh(ringGeo, ringMat); ring.rotation.x = -PI / 2; ring.position.y = 0.03; g.add(ring);
   g.position.set(x, hgt(x, z), z); scene.add(g);
   pickups.push({ g, holder, key, x, z, t: Math.random() * 6 });
@@ -3603,6 +3609,7 @@ function knockOut(p, kb, fx, fz, award = true) {
   if (award) setTimeout(() => { addMoney(p.cash); sfx('cash'); pop('+$' + p.cash, p.x, 1.6, p.z, 'cash'); }, 380);
   if (p.weapon) { hold(p.rig, null); dropPickup(p.weapon, p.x + rand(-0.6, 0.6), p.z + rand(-0.6, 0.6)); }
   else if (p.military && Math.random() < 0.35) dropPickup('fusil', p.x + rand(-0.6, 0.6), p.z + rand(-0.6, 0.6));
+  else if (p.cop) dropPickup(Math.random() < 0.55 ? 'pistola' : 'balas', p.x + rand(-0.6, 0.6), p.z + rand(-0.6, 0.6));   // los policías siempre sueltan algo: la pistola o balas
   else if ((p.cop || p.gang || p.pistol) && Math.random() < 0.4) dropPickup('pistola', p.x + rand(-0.6, 0.6), p.z + rand(-0.6, 0.6));   // armed ones may drop their gun
   const st = new THREE.Group();
   for (let i = 0; i < 3; i++) {
@@ -4553,10 +4560,10 @@ const INSULTOS = ['¿QUÉ HACÉS ACÁ?', '¡ESTE ES NUESTRO BARRIO! ¬¬', '¡RA
 function spawnRonda() {   // un grupito de una banda dando vueltas por la ciudad
   const ks = Object.keys(GANGS), k = pick(ks), [fx, fz] = DIRS[player.h], lat = (Math.random() < 0.5 ? -1 : 1) * rand(6.8, 8.6), pos = streetSpot(rand(42, 56), lat);
   if (fuera(pos.x, pos.z, 6) || onHwy(pos.x, pos.z) || enSierra(pos.x, pos.z)) return;
-  const n = Math.random() < 0.5 ? 2 : 3, same = Math.random() < 0.5;
-  for (let i = 0; i < n; i++) {
-    const d = (i - (n - 1) / 2) * 0.9, x = pos.x + (fx === 0 ? d : 0), z = pos.z + (fx === 0 ? 0 : d);
-    const p = makePed(gangRig(k), x, z, same ? fx : -fx, same ? fz : -fz, { speed: 1.2, lane: lat + (fx === 0 ? 0 : 0) });
+  const n = Math.random() < 0.5 ? 2 : 3, same = Math.random() < 0.5, dir = (Math.abs(lat) > 7.4 ? -1 : 1) * Math.sign(lat);
+  for (let i = 0; i < n; i++) {   // cada uno en su carril de la vereda, uno al lado del otro
+    const d = dir * 1.0 * i, x = pos.x + (fx === 0 ? d : 0), z = pos.z + (fx === 0 ? 0 : d);
+    const p = makePed(gangRig(k), x, z, same ? fx : -fx, same ? fz : -fz, { speed: 1.2, lane: lat + d });
     p.gang = k; p.ronda = true; p.pistol = true; p.tried = true; p.hp = 5; p.cash = Math.round(rand(30, 60)); p.mood = 'fight';
   }
 }
@@ -5120,13 +5127,16 @@ function policeDrive(c, dt) {
   let target;
   if (onFoot && dist < 20) {   // close to a runner on foot: stop and get out after them
     target = 0;
-    if (c.speed < 1.5) {
-      const p = driverOut(c, false); p.angry = true;
+    if (c.speed < 1.5) c.bajarT = (c.bajarT || 0) + dt;
+    if (!c.reaccion) c.reaccion = rand(1.4, 2.8);   // tardan un ratito en reaccionar y bajarse
+    if (c.speed < 1.5 && c.bajarT >= c.reaccion) {
+      const p = driverOut(c, false); p.angry = true; c.bajarT = 0; c.reaccion = 0;
       if (c.military) { for (const s of [-1, 1]) makeSoldier(p.x + s * 1.6, p.z + 1.2); pop('¡FUEGO A DISCRECIÓN!', p.x, 2.8, p.z, 'talk'); }   // bajan de a tres
       return;
     }
-  } else if (c.rev > 0) { c.rev -= dt; target = -5; }
+  } else if (c.rev > 0) { c.rev -= dt; target = -5; c.bajarT = 0; }
   else {
+    c.bajarT = 0; c.reaccion = 0;
     const t = policeTarget(c), ex = t.x - c.x, ez = t.z - c.z, d = Math.hypot(ex, ez) || 1, want = faceTo(ex / d, ez / d);
     c.th = angLerp(c.th, want, Math.min(1, dt * 3.2));
     let diff = want - c.th; while (diff > PI) diff -= 2 * PI; while (diff < -PI) diff += 2 * PI;
@@ -6735,7 +6745,10 @@ function updatePlayer(dt) {
     setTurnMode(false);
     for (let i = pickups.length - 1; i >= 0; i--) {
       const k = pickups[i], d = Math.hypot(k.x - player.x, k.z - player.z);
-      if (d < 1.2 && GUNS[k.key]) {   // a gun on the floor: take it, or just its bullets if you already carry one
+      if (d < 1.2 && k.key === 'balas') {   // balas de pistola: solo sirven si tenés pistola
+        const pg = player.guns.pistola;
+        if (pg && pg.reserve < GUNS.pistola.ammo * 5) { const add = Math.min(GUNS.pistola.ammo, GUNS.pistola.ammo * 5 - pg.reserve); pg.reserve += add; updateShootBtn(); sfx('clank'); pop('+' + add + ' BALAS DE PISTOLA', player.x, 2.6, player.z, 'got'); scene.remove(k.g); pickups.splice(i, 1); }
+      } else if (d < 1.2 && GUNS[k.key]) {   // a gun on the floor: take it, or just its bullets if you already carry one
         const pg = player.guns[k.key];
         if (!pg) { equipGun(k.key); sfx('pick'); pop('¡AGARRASTE UNA ' + GUNS[k.key].name.toUpperCase() + '!', player.x, 2.6, player.z, 'got'); scene.remove(k.g); pickups.splice(i, 1); }
         else if (pg.reserve < GUNS[pg.key].ammo * 5) {
