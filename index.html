@@ -26,6 +26,7 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--ink);color:var(-
 #hearts{display:flex;gap:3px;padding-top:8px}
 #hearts svg{width:22px;height:22px;filter:drop-shadow(2px 2px 0 rgba(29,27,46,.55))}
 #hearts .off path{fill:rgba(29,27,46,.55)}
+#lockHint{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:rgba(0,0,0,.72);color:#fff;font:700 14px/1.2 system-ui,sans-serif;padding:8px 14px;border-radius:10px;pointer-events:none;z-index:30;letter-spacing:.3px}
 #hint{position:fixed;left:50%;top:calc(76px + env(safe-area-inset-top,0px));transform:translateX(-50%);background:var(--sun);color:var(--ink);
   font-family:var(--display);font-size:13px;padding:6px 12px;border-radius:999px;border:3px solid var(--ink);white-space:nowrap;pointer-events:none;box-shadow:3px 3px 0 var(--ink)}
 #zone{position:fixed;left:50%;top:calc(118px + env(safe-area-inset-top,0px));transform:translateX(-50%);font-family:var(--display);font-size:24px;color:var(--paper);
@@ -200,6 +201,7 @@ body.menu-open #hud,body.menu-open #controls,body.menu-open #hint,body.menu-open
   </div>
 </div>
 <div id="hint" hidden></div>
+<div id="lockHint" hidden>Hacé clic para manejar la cámara con el mouse</div>
 <div id="zone" hidden></div>
 <div id="raceNav" hidden>
   <svg id="navArrow" viewBox="0 0 24 24"><path d="M12 3 4 12h5v9h6v-9h5z" fill="currentColor"/></svg>
@@ -247,7 +249,7 @@ body.menu-open #hud,body.menu-open #controls,body.menu-open #hint,body.menu-open
       <span class="chip m">▲</span><span>Mantenelo apretado para caminar (un toque corto da unos pasos). Dos toques rápidos: caminás solo; otro toque frena. Siempre vas hacia donde mira la cámara. Manejando, un toque acelera o suelta</span>
       <span class="chip m">▼</span><span>Caminar para atrás mientras lo mantenés apretado. Manejando, frena y da marcha atrás</span>
       <span class="chip m">◀ ▶</span><span>Moverte de costado. Dos toques rápidos en ◀ giran a la izquierda; dos en ▶, a la derecha</span>
-      <span class="chip m">MIRA</span><span>Arrastrá el dedo o el mouse sobre la pantalla para girar la cámara: el personaje gira con ella y la mira del centro marca adónde van los tiros y los golpes. Manejando, arrastrar solo mira a los costados</span>
+      <span class="chip m">MIRA</span><span>Arrastrá el dedo sobre la pantalla para girar la cámara (en la compu el juego toma el mouse: lo movés y gira, sin hacer clic; Esc lo suelta): el personaje gira con ella y la mira del centro marca adónde van los tiros y los golpes. Manejando, arrastrar solo mira a los costados</span>
       <span class="chip p">PIÑA</span><span>Golpe rápido. Con un arma en la mano, la usás</span>
       <span class="chip m">DISPARAR</span><span>Con pistola o metralleta. Manejando también: sacás el arma por la ventana y tirás hacia la mira; arrastrá la pantalla para apuntar a los costados o para atrás. Si tenés pistola y metralleta, el botón chico de arriba (o la Q) cambia de una a otra; cada una guarda sus balas</span>
       <span class="chip k">PATADA</span><span>Más alcance, más daño</span>
@@ -263,7 +265,7 @@ body.menu-open #hud,body.menu-open #controls,body.menu-open #hint,body.menu-open
       <span class="chip c">TRABAJOS</span><span>Subite a un taxi o a una ambulancia (hay una en cada hospital) y te ofrecen un turno. Seguí la flecha y la luz amarilla, frená al lado de la persona para que suba y llevala a destino antes de que se acabe el tiempo. En el taxi, si llegás rápido y sin chocar, hay propina</span>
     </div>
     <p>La ciudad: microcentro al este, paseo turístico y el puerto al sudeste, zona industrial más allá, barrios y aeropuerto al oeste, mansiones en la loma al norte, la playa al sur. Dos autopistas la cruzan. Tocá el minimapa (o la tecla M) para ver el mapa completo.</p>
-    <span class="keys">Teclado: W caminar (mantener; dos toques: solo) / acelerar · S atrás/freno · Q cambiar de arma · A D o ← → costado y volante (dos toques: girar) · arrastrar el mouse: mirar y apuntar · J piña (auto: freno, avión: subir) · K patada (avión: bajar) · E entrar o salir · F subir/bajar · L disparar · R recargar · P pausa</span>
+    <span class="keys">Teclado: W caminar (mantener; dos toques: solo) / acelerar · S atrás/freno · Q cambiar de arma · A D o ← → costado y volante (dos toques: girar) · mouse: mirar y apuntar sin hacer clic (Esc lo suelta y pausa) · clic izquierdo disparar (sin arma de fuego: piña) · clic derecho patada · clic de la rueda piña · J piña (auto: freno, avión: subir) · K patada (avión: bajar) · E entrar o salir · F subir/bajar · L disparar · R recargar · P pausa</span>
     <button id="helpBack" class="big">ENTENDIDO</button>
   </div>
 </div>
@@ -3259,10 +3261,51 @@ tapBtn(document.getElementById('bK'), kickBtn, () => { input.down = false; });
 document.addEventListener('contextmenu', e => e.preventDefault());
 {
   const el = renderer.domElement; el.style.touchAction = 'none'; el.style.cursor = 'grab';
-  el.addEventListener('pointerdown', e => { if (!active() || lookId !== null) return; initAudio(); lookId = e.pointerId; lookX = e.clientX; try { el.setPointerCapture(e.pointerId); } catch (err) {} el.style.cursor = 'grabbing'; });
+  el.addEventListener('pointerdown', e => { if (!active() || lookId !== null || mouseLocked()) return; initAudio(); lookId = e.pointerId; lookX = e.clientX; try { el.setPointerCapture(e.pointerId); } catch (err) {} el.style.cursor = 'grabbing'; });
   el.addEventListener('pointermove', e => { if (e.pointerId !== lookId) return; const d = (e.clientX - lookX) * 0.0065; if (onFootNow() && !player.down) player.aim -= d; else camLook = clamp(camLook - d, -3.1, 3.1); lookX = e.clientX; lookIdle = 0; });
   const end = e => { if (e.pointerId === lookId) { lookId = null; lookDrop = true; el.style.cursor = 'grab'; } };
   el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+}
+/* Desktop mouse (FPS style): the mouse is captured with pointer lock, so moving it turns the camera without clicking.
+   Left click = DISPARAR (without a gun: PIÑA), right click = PATADA, wheel click = PIÑA. Esc frees the mouse and pauses. */
+const DESKTOP = matchMedia('(hover: hover) and (pointer: fine)').matches;
+let mouseLost = 0;
+const mouseLocked = () => document.pointerLockElement === renderer.domElement;
+function lockMouse() {
+  if (!DESKTOP || !active() || mouseLocked()) return;
+  try { const r = renderer.domElement.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (err) {}
+}
+function syncMouseLock() {
+  if (mouseLocked() && !active()) document.exitPointerLock();
+  lockHint.hidden = !(DESKTOP && active() && !mouseLocked());
+}
+const lockHint = document.getElementById('lockHint');
+if (DESKTOP) {
+  const el = renderer.domElement;
+  document.addEventListener('pointerlockchange', () => {
+    const on = mouseLocked(); el.style.cursor = on ? 'none' : 'grab';
+    if (!on) { mouseLost = performance.now(); shootHeld = false; if (active()) openPause(); }
+    syncMouseLock();
+  });
+  document.addEventListener('mousemove', e => {
+    if (!mouseLocked() || !active()) return;
+    if (Math.abs(e.movementX) > 250) return;   // Chrome sometimes sends a bogus jump right after locking
+    const d = e.movementX * 0.0032; if (!d) return;
+    if (onFootNow() && !player.down) player.aim -= d; else camLook = clamp(camLook - d, -3.1, 3.1);
+    lookIdle = 0;
+  });
+  document.addEventListener('mousedown', e => {
+    if (!mouseLocked() || !active()) return;
+    e.preventDefault(); initAudio();
+    const inVeh = player.car || player.air;
+    if (e.button === 0) { if (player.gun) { shootHeld = true; tryShoot(); } else if (!inVeh) startAttack('punch'); }
+    else if (e.button === 2) { if (!inVeh) startAttack('kick'); }
+    else if (e.button === 1) { if (!inVeh) startAttack('punch'); }
+  });
+  document.addEventListener('mouseup', e => { if (e.button === 0) shootHeld = false; });
+  // any click that leaves you playing (the canvas, SEGUIR JUGANDO, closing a shop or a dialog...) grabs the mouse again
+  window.addEventListener('click', () => setTimeout(lockMouse, 0));
+  setInterval(syncMouseLock, 200);
 }
 window.addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
@@ -5201,7 +5244,7 @@ function openPause() {
   document.getElementById('resumeBtn').textContent = 'SEGUIR JUGANDO'; document.getElementById('quitBtn').hidden = false;
   renderToggles(); pauseOv.hidden = false;
 }
-function closePause() { pauseOv.hidden = true; if (state === 'pause') state = resumeState; }
+function closePause() { pauseOv.hidden = true; if (state === 'pause') state = resumeState; lockMouse(); }
 function updateBest() { document.getElementById('bestLine').textContent = best ? 'Tu récord: ' + best + ' desmayados' : ''; }
 pauseBtn.addEventListener('click', openPause);
 document.getElementById('resumeBtn').addEventListener('click', closePause);
@@ -5213,6 +5256,7 @@ document.getElementById('helpBack').addEventListener('click', () => { helpOv.hid
 window.addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
   if (k !== 'p' && k !== 'escape') return;
+  if (k === 'escape' && performance.now() - mouseLost < 400) return;   // that Esc only freed the mouse (and already paused)
   if (!helpOv.hidden) { helpOv.hidden = true; return; }
   if (state === 'map') return;
   if (active()) openPause(); else if (state === 'pause') closePause();
@@ -5240,7 +5284,7 @@ function startGame() {
   player.rig.body.rotation.set(0, 0, 0); player.rig.body.position.y = 0;
   medicEv = null; medicCd = 12; policeCallCd = 0;
   equip(null); dropGun(); resetJob(); resetRace(); resetWorldThreats(); drawHearts();
-  menuEl.hidden = true; overEl.hidden = true; shopOv.hidden = true; state = 'play';
+  menuEl.hidden = true; overEl.hidden = true; shopOv.hidden = true; state = 'play'; lockMouse();
   player.walking = false; input.back = input.fwd = false; bF.classList.remove('on');
   const s = streetSpot(5, lateralOf(player.x, player.z, DIRS[player.h][0]) - 1.2); dropPickup('palo', s.x, s.z);
   setupCars(); carT = 2; curZone = null;
