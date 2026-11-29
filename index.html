@@ -6444,14 +6444,24 @@ function updateMedics(dt) {
       const r = v.rig; r.body.rotation.set(0, 0, 0); r.body.position.y = 0; r.armL.rotation.set(0, 0, 0); r.armR.rotation.set(0, 0, 0);
       pop(pick(['¡ME SALVARON!', '¡GRACIAS, GRACIAS!', '¿QUÉ PASÓ?']), v.x, 2.7, v.z, 'talk');
       setTimeout(() => { const m = E.medics[1]; if (m && peds.indexOf(m) >= 0) pop(pick(['¡TE SALVAMOS!', '¡ZAFASTE, CAMPEÓN!']), m.x, 2.7, m.z, 'talk'); }, 900);
-      E.saved = true;
-    } else pop(pick(['UY... ESTE ESTÁ MUERTO', 'NO HAY NADA QUE HACER', 'LO PERDIMOS...']), E.medics[0].x, 2.7, E.medics[0].z, 'talk');
+      E.salvados = (E.salvados || 0) + 1;
+    } else { pop(pick(['UY... ESTE ESTÁ MUERTO', 'NO HAY NADA QUE HACER', 'LO PERDIMOS...']), E.medics[0].x, 2.7, E.medics[0].z, 'talk'); v.muerto = true; (E.muertos = E.muertos || []).push(v); }
+    /* ¿queda alguien más desmayado cerca? los enfermeros van uno por uno hasta que no quede nadie */
+    let next = null, nd = 45;
+    for (const p of peds) { if (p === v || p.state !== 'ko' || p.muerto || p.jobPatient || p.medic || !(p.koT > 1.5)) continue; const d = Math.hypot(p.x - c.x, p.z - c.z); if (d < nd && !onHwy(p.x, p.z) && !solidAt(p.x, p.z)) { nd = d; next = p; } }
+    if (next && E.medics.every(m => m.medic)) {
+      next.attended = true; E.vic = next; E.stage = 'walk';
+      const sx = -(next.z - c.z) / (nd || 1), sz = (next.x - c.x) / (nd || 1);
+      E.medics.forEach((m, i) => { m.medic.spotX = next.x + sx * (i ? 0.75 : -0.75); m.medic.spotZ = next.z + sz * (i ? 0.75 : -0.75); m.medic.at = false; m.medic.t = 0; });
+      setTimeout(() => { const m = E.medics[0]; if (m && peds.indexOf(m) >= 0) pop(pick(['¡HAY OTRO MÁS!', '¡AL SIGUIENTE!', '¿QUÉ PASÓ ACÁ? ¡VAMOS!', 'NO SE TERMINA MÁS ESTO -_-']), m.x, 2.7, m.z, 'talk'); }, 700);
+      return;
+    }
     for (const m of E.medics) if (m.medic) { m.medic.back = true; m.medic.at = false; }
     E.stage = 'back';
   } else if (E.stage === 'back') {
     const done = E.medics.every(m => !m.medic || m.medic.inCar);
     if (done) {
-      if (!E.saved) { const k = peds.indexOf(v); if (k >= 0) removePed(k); }   // they take the body with them
+      for (const b of E.muertos || []) { const k = peds.indexOf(b); if (k >= 0) removePed(k); }   // se llevan a los que no se salvaron
       for (const m of E.medics) { const k = peds.indexOf(m); if (k >= 0) removePed(k); }
       seat(c, medicRig()); c.state = 'drive'; c.cruise = 8; c.speed = 2;
       medicEv = null; medicCd = rand(20, 35);
