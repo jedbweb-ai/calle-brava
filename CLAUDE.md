@@ -45,6 +45,9 @@ aeropuerto/aviones → **negocios y robos** (`BIZ`, `bizOf`, `buildRoom`, `enter
   Clic izquierdo = DISPARAR (sin arma de fuego: piña), derecho = patada, rueda = piña; en auto/avión solo dispara. Esc suelta el mouse y pausa; fuera de `active()` se suelta solo. Cartel `#lockHint` si se juega sin el mouse tomado. En celular no cambia nada.
 - **Aviones en tierra** (`updateAir`): ▼ (o S / PATADA) frena y, ya parado, mete marcha atrás hasta 5 m/s (apaga el motor); quietos giran igual (pivote); en reversa la dirección se invierte.
   Choques: se revisan el centro y la trompa (`AIR[t].nose`) y solo se frena un movimiento que **mete** un punto en algo sólido (salir siempre se puede, así no se traban); a más de 2 m/s rebota un poco para atrás. El cartel dice "MARCHA ATRÁS".
+- **Acompañantes en los autos** (`CAPACIDAD`: de a 4 comunes, viejos, taxis, jeeps y colectivos; de a 2 el resto, en moto va atrás): `sentarAcomp(c, rig)` / `c.acomp`; el tránsito sale con 0–3 acompañantes y los patrulleros a veces de a dos.
+  `driverOut` baja también a todos (`bajarAcomp`, quedan en `p.acompanantes`): si es un robo de auto, la mitad se enoja y la otra huye; si es patrullero, son policías; si explota o choca la moto, se desmayan todos.
+  **Autos de banda** (`spawnAutoBanda`, `c.banda`, color de la banda, 2–4 pandilleros; máx. 2 a la vez, cada 25–40 s): si ven rivales a pie (< 16 m) o a vos siendo enemigo (< 20 m), frenan y se bajan todos (`bajarBanda`) y arrancan los cruces de siempre.
 - **Picadas** (sección "street races"): ya no aparecen al azar ni se pueden apagar. Si te quedás parado ~1 s con el auto, un auto bueno (`CORREDORES`) que viene atrás se te arrima a la izquierda (`state 'arrima'`) y te desafía con el diálogo; si no hay ninguno, cada 12–22 s aparece uno atrás (`maybeChallenge`, `retoT`).
   En la picada corre el mismo minijuego de "casi" que en los trabajos (`race.casi = casiNuevo('picada', auto)`); el extra se muestra en el resultado.
 - **Emoticones:** `pop(…, 'talk')` agrega a veces " xD", " :P", " ;)", "-_-"… (`EMOTIS`).
@@ -59,6 +62,8 @@ aeropuerto/aviones → **negocios y robos** (`BIZ`, `bizOf`, `buildRoom`, `enter
 - **Negocios robables:** kioscos, almacenes, farmacias, joyerías, casas de cambio (fachadas por `bizOf`, deterministas), minimercado de las nafta,
   supermercados y **3 bancos fijos**: chico `(-1,-1)` centro, mediano `(5,2)` paseo, grande `(6,-5)` microcentro.
   Interior = escena Three aparte (`room.scene`, `state === 'inside'`); el mundo de afuera se congela.
+  **Botín (subido mucho):** kiosco $1600–2300 (12 s de pago), almacén/nafta $1800–2600 (13 s), farmacia $2000–2900 (14 s), súper $3000–4300 (16 s), joyería $3800–5200 y cambio $4200–6000 (18 s),
+  municipalidad $5000–7500 (20 s) y la central $9000–13000 (24 s), bancos $5000–7000 / $8500–12000 / $16000–23000 (18/22/28 s). `BIZ[k].pay` = segundos que tarda en soltar todo mientras estés cerca del cajero.
   Pegar o APUNTAR arranca el asalto; cajeros pagan mientras estés cerca; clientes se tiran, huyen (pueden llamar a la policía) o pelean; guardias disparan.
   Alarma según `BIZ[kind].alarm` → llegan policías adentro; al salir: búsqueda, o sospecha + patrullero despachado al local. Local robado cerrado 150 s.
 - **Predios caminables** (iglesia, hospital, escuela, bancos, nafta, súper, zona industrial y patios del puerto): solo bloquea lo que tiene volumen (`lotObs`).

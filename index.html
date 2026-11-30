@@ -3126,6 +3126,29 @@ function seat(c, rig) {
   }
   rig.shadow.visible = false;
 }
+/* acompañantes: según el auto viajan de a 2 o de a 4 (el chofer cuenta) */
+const CAPACIDAD = { comun: 4, viejo: 4, taxi: 4, jeep: 4, colectivo: 4, camioneta: 2, policia: 2, ambulancia: 2, deportivo: 2, descapotable: 2, superauto: 2, moto: 2, motoDep: 2 };
+function sentarAcomp(c, rig) {   // 1: al lado del chofer (en moto, atrás), 2 y 3: asiento de atrás
+  c.acomp = c.acomp || []; const k = c.acomp.length + 1; if (!c.driver || k >= (CAPACIDAD[c.type] || 2)) return false;
+  const st = c.spec.seat; c.acomp.push(rig); c.g.add(rig.g);
+  if (c.spec.moto) rig.g.position.set(0, st.y + 0.12, st.z + 0.55);
+  else rig.g.position.set(k === 2 ? -0.42 : 0.42, st.y + (k > 1 ? 0.04 : 0), st.z + (k > 1 ? 1.0 : 0));
+  rig.g.rotation.set(0, 0, 0); rig.g.scale.setScalar(st.s); rig.g.visible = true; rig.body.rotation.set(0, 0, 0); rig.body.position.y = 0;
+  if (c.spec.moto) { rig.body.rotation.x = -0.15; rig.legL.rotation.set(0.8, 0, -0.25); rig.legR.rotation.set(0.8, 0, 0.25); rig.armL.rotation.set(0.7, 0, 0.35); rig.armR.rotation.set(0.7, 0, -0.35); }
+  else { rig.legL.rotation.set(1.5, 0, 0); rig.legR.rotation.set(1.5, 0, 0); rig.armL.rotation.set(0.35, 0, 0); rig.armR.rotation.set(0.35, 0, 0); }
+  rig.shadow.visible = false; return true;
+}
+function bajarAcomp(c) {   // se bajan todos por sus puertas y quedan como peatones
+  const out = []; if (!c.acomp || !c.acomp.length) return out;
+  const [fx, fz] = carF(c), k = c.hw + 0.4, [dx, dz] = DIRS[cardinal(c.th)];
+  c.acomp.forEach((rig, i) => {
+    c.g.remove(rig.g); scene.add(rig.g); rig.g.scale.setScalar(1); rig.shadow.visible = true;
+    const lado = i === 1 ? 1 : -1, atras = i === 0 ? 0.3 : -0.8;   // el de adelante sale por la puerta del acompañante
+    const x = c.x + fz * k * lado + fx * atras, z = c.z - fx * k * lado + fz * atras;
+    const p = makePed(rig, x, z, dx, dz); p.tried = true; out.push(p);
+  });
+  c.acomp = []; return out;
+}
 function carDoor(c) { const [fx, fz] = carF(c); const k = c.hw + 0.4; return [c.x + fz * k + fx * 0.3, c.z - fx * k + fz * 0.3]; }
 function unseat(c) {
   const rig = c.driver; c.driver = null;
@@ -3138,6 +3161,15 @@ function driverOut(c, angry) {
   const out = unseat(c);
   const [dx, dz] = DIRS[cardinal(c.th)], s = Math.random() < 0.5 ? 1 : -1;
   const p = makePed(out.rig, out.x, out.z, dx * s, dz * s);
+  const acs = bajarAcomp(c); p.acompanantes = acs;
+  for (const q of acs) {
+    if (c.police) { q.cop = true; q.speed = 3.4; q.hp = 6; q.angry = angry || !!c.military; }
+    else if (angry) { if (Math.random() < 0.5) { q.angry = true; q.cd = 1; } else q.scared = rand(5, 8); }
+  }
+  if (c.banda) {   // un auto de banda: bajan todos como pandilleros
+    for (const q of [p, ...acs]) { q.gang = c.banda; q.ronda = true; q.pistol = true; q.tried = true; q.hp = 5; q.cash = Math.round(rand(30, 60)); }
+    if (angry) aggroGang(c.banda, p);
+  }
   if (angry) {
     p.angry = true; p.cd = 0.8; p.speed *= 1.2;
     pop(pick(['¡MI AUTO!', '¡BAJATE DE AHÍ!', '¿¡QUÉ HACÉS!?', '¡FIJATE POR DÓNDE ANDÁS!']), out.x, 2.6, out.z, 'talk');
@@ -3162,7 +3194,11 @@ function spawnCar(parked) {
   for (const o of cars) if (Math.hypot(o.x - x, o.z - z) < 8) return;
   if (zoneAt(x, z) === 'aeropuerto') return;
   const c = makeCar(x, z, faceTo(dx, dz), parked ? 'parked' : 'drive', parked && Math.random() < 0.18 ? 'taxi' : undefined);
-  if (!parked) { seat(c, randomRig(Math.random() < 0.15)); c.speed = c.cruise; }
+  if (!parked) {
+    seat(c, randomRig(Math.random() < 0.15)); c.speed = c.cruise;
+    let n = Math.random() < 0.35 ? 1 : 0; if (n && (CAPACIDAD[c.type] || 2) > 2 && Math.random() < 0.45) n += Math.random() < 0.5 ? 1 : 2;
+    for (let k = 0; k < n; k++) sentarAcomp(c, randomRig(false));
+  }
 }
 /* Each AI car picks straight / right / left for the next corner and follows a fixed-radius arc
    that ends exactly in the right-hand lane of the new street. */
@@ -3457,6 +3493,7 @@ function collideCars(a, b) {
     if (!c.driver || c.state === 'player' || c.state === 'race' || c.state === 'escort') continue;
     if (c.spec.moto && hard > 9) {   // the rider goes flying
       const p = driverOut(c, false); p.x += nx * (c === a ? 1 : -1); knockOut(p, hard * 0.35, c === a ? nx : -nx, c === a ? nz : -nz, mine);
+      for (const q of p.acompanantes) knockOut(q, hard * 0.3, c === a ? nx : -nx, c === a ? nz : -nz, mine);
     } else if (mine && hard > 6 && (c.state === 'drive' || c.state === 'pull')) { c.state = 'halt'; c.t = 0.9; c.angryExit = Math.random() < 0.6; }
   }
 }
@@ -4137,7 +4174,7 @@ function explodeCar(c) {
   c.wreck = true; c.hp = 0;
   const x = c.x, z = c.z, by = !!c.byPlayer, R = 6.5;
   if (player.car === c) exitCar();
-  if (c.driver) { const p = driverOut(c, false), d = Math.hypot(p.x - x, p.z - z) || 1; knockOut(p, 6, (p.x - x) / d, (p.z - z) / d, by); }
+  if (c.driver) { const p0 = driverOut(c, false); for (const p of [p0, ...p0.acompanantes]) { const d = Math.hypot(p.x - x, p.z - z) || 1; knockOut(p, 6, (p.x - x) / d, (p.z - z) / d, by); } }
   if (challenge && challenge.car === c) challenge = null;
   c.state = 'parked'; c.speed = 0; c.vx = c.vz = c.w = 0; c.police = false; c.hosp = null;
   if (c.g.userData.bar) { for (const b of c.g.userData.bar) b.visible = false; c.g.userData.bar = null; }
@@ -4612,8 +4649,31 @@ function spawnRonda() {   // un grupito de una banda dando vueltas por la ciudad
     p.gang = k; p.ronda = true; p.pistol = true; p.tried = true; p.hp = 5; p.cash = Math.round(rand(30, 60)); p.mood = 'fight';
   }
 }
+function spawnAutoBanda() {   // un auto de una banda dando vueltas, con 2 a 4 adentro
+  const k = pick(Object.keys(GANGS)), L = laneTowards(player.x, player.z, rand(50, 65));
+  if (fuera(L.sx, L.sz, 4) || onHwy(L.sx, L.sz) || solidAt(L.sx, L.sz) || enSierra(L.sx, L.sz) || cars.some(o => Math.hypot(o.x - L.sx, o.z - L.sz) < 8)) return;
+  const c = makeCar(L.sx, L.sz, faceTo(L.dx, L.dz), 'drive', pick(['comun', 'jeep', 'viejo', 'camioneta', 'deportivo', 'comun']), GANGS[k].color);
+  seat(c, gangRig(k)); c.banda = k; c.speed = c.cruise;
+  const n = Math.max(1, (CAPACIDAD[c.type] || 2) - 1 - (Math.random() < 0.4 ? 1 : 0)); for (let i = 0; i < n; i++) sentarAcomp(c, gangRig(k));
+}
+function bajarBanda(c, porVos) {   // frenan y se bajan todos a buscar pelea
+  const p = driverOut(c, false), todos = [p, ...p.acompanantes];
+  pop(porVos ? pick(['¡AHÍ ESTÁ! ¡BAJEMOS!', '¡FRENÁ QUE ES ESE! >:(']) : pick(['¡FRENÁ, FRENÁ! ¡SON ESOS!', '¡MIRÁ QUIÉNES ANDAN ACÁ! ¬¬']), p.x, 2.9, p.z, 'talk');
+  if (porVos) GANGS[c.banda].aggro = 25;
+  for (const q of todos) { q.speed = 1.2; }
+}
+let autoBandaT = 20;
 function updateGangs(dt) {
   if (!settings.gangs) return;
+  autoBandaT -= dt;
+  if (autoBandaT <= 0) { autoBandaT = rand(25, 40); if (cars.filter(c => c.banda && c.driver).length < 2) spawnAutoBanda(); }
+  for (const c of cars) {
+    if (!c.banda || !c.driver || c.state !== 'drive' || Math.hypot(c.x - player.x, c.z - player.z) > 70) continue;
+    let rival = false;
+    for (const q of peds) if (q.gang && q.gang !== c.banda && q.state !== 'ko' && Math.hypot(q.x - c.x, q.z - c.z) < 16 && losClear(q.x, q.z, c.x, c.z)) { rival = true; break; }
+    const vos = !rival && actitud(c.banda) === 'enemigo' && !player.car && !player.down && Math.hypot(player.x - c.x, player.z - c.z) < 20 && losClear(player.x, player.z, c.x, c.z);
+    if (rival || vos) bajarBanda(c, vos);
+  }
   for (const k in GANGS) {
     const G = GANGS[k], d0 = Math.min(...G.zonas.map(Z => Math.hypot(player.x - Z.x, player.z - Z.z) - Z.r));
     if (G.aggro > 0 && (d0 > 60 || player.down)) G.aggro -= dt;
@@ -5153,7 +5213,7 @@ function spawnPoliceCar(military) {
     c.military = true; c.maxHp = c.hp = 240;
     const bar = new THREE.Group(), r = box(0.55, 0.2, 0.3, basic(0xff3030)), b = box(0.55, 0.2, 0.3, basic(0x3060ff)); r.position.x = -0.3; b.position.x = 0.3; bar.add(r, b); bar.position.y = 2.05; c.g.add(bar); c.g.userData.bar = [r, b];
     seat(c, soldierRig());
-  } else seat(c, copRig());
+  } else { seat(c, copRig()); if (Math.random() < 0.5) sentarAcomp(c, copRig()); }   // a veces van de a dos
 }
 const policeGoal = () => wanted.seen || wanted.lx === null ? player : { x: wanted.lx, z: wanted.lz };   // si no te ven, van a donde te vieron por última vez
 function policeTarget(c, T) {
@@ -5499,29 +5559,29 @@ function updateAir(dt) {
    customers hit the floor, run for the door or have a go. Depending on the place, the alarm brings the police. */
 const BIZ = {
   kiosco:   { name: 'KIOSCO', enter: 'ENTRAR AL KIOSCO', sign: ['#ffc93c', '#1d1b2e'], front: 0xc9483a, awn: 0xc9483a, uni: 0xc9483a, wall: '#f2d48a', trim: '#c9483a', floor: 'checker', counter: 'wood', W: 7, D: 6.5,
-    cash: [40, 90], pay: 2.5, clerks: 1, guards: 0, cust: [0, 2], alarm: 0.15, call: 0.3, arrive: 30, heat: 2, brave: 0.2, hello: '¡HOLA! ¿QUÉ LLEVÁS?' },
+    cash: [1600, 2300], pay: 12, clerks: 1, guards: 0, cust: [0, 2], alarm: 0.15, call: 0.3, arrive: 30, heat: 2, brave: 0.2, hello: '¡HOLA! ¿QUÉ LLEVÁS?' },
   almacen:  { name: 'ALMACÉN', enter: 'ENTRAR AL ALMACÉN', sign: ['#2f7a4a', '#fff4e2'], front: 0x2f7a4a, awn: 0x2f7a4a, uni: 0xe8dcb5, wall: '#efe2c4', trim: '#2f7a4a', floor: 'terra', counter: 'wood', W: 9, D: 8,
-    cash: [60, 130], pay: 3, clerks: 1, guards: 0, cust: [1, 2], alarm: 0.2, call: 0.3, arrive: 28, heat: 2.5, brave: 0.25, hello: '¡BUENAS! ¿QUÉ TE DOY?' },
+    cash: [1800, 2600], pay: 13, clerks: 1, guards: 0, cust: [1, 2], alarm: 0.2, call: 0.3, arrive: 28, heat: 2.5, brave: 0.25, hello: '¡BUENAS! ¿QUÉ TE DOY?' },
   farmacia: { name: 'FARMACIA', enter: 'ENTRAR A LA FARMACIA', sign: ['#2f9a5a', '#ffffff'], front: 0xf4f1ea, awn: 0x2f9a5a, uni: 0xf4f1ea, wall: '#eef4f0', trim: '#2f9a5a', floor: 'vinyl', counter: 'white', W: 9, D: 8,
-    cash: [90, 170], pay: 3.5, clerks: 1, guards: 0, cust: [1, 3], alarm: 0.4, call: 0.35, arrive: 25, heat: 3, brave: 0.1, hello: '¡BUENAS! ¿TENÉS RECETA?' },
+    cash: [2000, 2900], pay: 14, clerks: 1, guards: 0, cust: [1, 3], alarm: 0.4, call: 0.35, arrive: 25, heat: 3, brave: 0.1, hello: '¡BUENAS! ¿TENÉS RECETA?' },
   joyeria:  { name: 'JOYERÍA', enter: 'ENTRAR A LA JOYERÍA', sign: ['#1d1b2e', '#e8c766'], front: 0x1d1b2e, awn: 0x3a2f55, uni: 0x1d1b2e, wall: '#4a3a58', trim: '#e8c766', floor: 'marble', counter: 'dark', W: 9, D: 8,
-    cash: [350, 650], pay: 5, clerks: 1, guards: 1, cust: [0, 2], alarm: 0.85, call: 0.5, arrive: 20, heat: 6, brave: 0, hello: 'BIENVENIDO. ¿BUSCA ALGO ESPECIAL?' },
+    cash: [3800, 5200], pay: 18, clerks: 1, guards: 1, cust: [0, 2], alarm: 0.85, call: 0.5, arrive: 20, heat: 6, brave: 0, hello: 'BIENVENIDO. ¿BUSCA ALGO ESPECIAL?' },
   cambio:   { name: 'CASA DE CAMBIO', enter: 'ENTRAR A LA CASA DE CAMBIO', sign: ['#1f5a8a', '#ffc93c'], front: 0x1f5a8a, awn: 0x1f5a8a, uni: 0x1f5a8a, wall: '#dfe6ee', trim: '#1f5a8a', floor: 'marble', counter: 'white', W: 9, D: 8,
-    cash: [450, 800], pay: 5.5, clerks: 2, guards: 1, cust: [1, 2], alarm: 0.8, call: 0.5, arrive: 20, heat: 6, brave: 0, hello: '¿COMPRA O VENDE?' },
+    cash: [4200, 6000], pay: 18, clerks: 2, guards: 1, cust: [1, 2], alarm: 0.8, call: 0.5, arrive: 20, heat: 6, brave: 0, hello: '¿COMPRA O VENDE?' },
   nafta:    { name: 'MINIMERCADO', enter: 'ENTRAR AL MINIMERCADO', sign: ['#1f5a8a', '#ffc93c'], front: 0x1f5a8a, awn: 0x1f5a8a, uni: 0x1f5a8a, wall: '#f4f1ea', trim: '#1f5a8a', floor: 'vinyl', counter: 'white', W: 11, D: 7,
-    cash: [80, 160], pay: 3, clerks: 1, guards: 0, cust: [0, 2], alarm: 0.35, call: 0.35, arrive: 26, heat: 3, brave: 0.15, hello: '¡HOLA! ¿CARGASTE NAFTA?' },
+    cash: [1800, 2600], pay: 13, clerks: 1, guards: 0, cust: [0, 2], alarm: 0.35, call: 0.35, arrive: 26, heat: 3, brave: 0.15, hello: '¡HOLA! ¿CARGASTE NAFTA?' },
   super:    { name: 'SUPERMERCADO', enter: 'ENTRAR AL SUPER', sign: ['#d62828', '#ffffff'], front: 0xd62828, awn: 0xd62828, uni: 0xd62828, wall: '#f6f2ea', trim: '#d62828', floor: 'vinyl', counter: 'white', W: 15, D: 11,
-    cash: [220, 400], pay: 4.5, clerks: 2, guards: 1, gArm: 'bate', cust: [2, 4], alarm: 0.5, call: 0.4, arrive: 24, heat: 4, brave: 0.1, hello: '¡BIENVENIDO! HOY HAY OFERTAS' },
+    cash: [3000, 4300], pay: 16, clerks: 2, guards: 1, gArm: 'bate', cust: [2, 4], alarm: 0.5, call: 0.4, arrive: 24, heat: 4, brave: 0.1, hello: '¡BIENVENIDO! HOY HAY OFERTAS' },
   muni:     { name: 'MUNICIPALIDAD', enter: 'ENTRAR A LA MUNICIPALIDAD', sign: ['#2f4a7a', '#ffc93c'], front: 0x2f4a7a, awn: 0x2f4a7a, uni: 0x2f4a7a, wall: '#ece6d6', trim: '#2f4a7a', floor: 'marble', counter: 'wood', W: 16, D: 11,
-    cash: [1300, 2200], pay: 7, clerks: 3, guards: 2, cust: [2, 4], alarm: 0.75, call: 0.6, arrive: 20, heat: 7, brave: 0, hello: '¡VUELVA MAÑANA! ...¿O TRAE ALGO PARA NOSOTROS? ;)' },
+    cash: [5000, 7500], pay: 20, clerks: 3, guards: 2, cust: [2, 4], alarm: 0.75, call: 0.6, arrive: 20, heat: 7, brave: 0, hello: '¡VUELVA MAÑANA! ...¿O TRAE ALGO PARA NOSOTROS? ;)' },
   muniG:    { name: 'MUNICIPALIDAD', enter: 'ENTRAR A LA MUNICIPALIDAD', sign: ['#2f4a7a', '#ffc93c'], front: 0x2f4a7a, awn: 0x2f4a7a, uni: 0x2f4a7a, wall: '#ece6d6', trim: '#2f4a7a', floor: 'marble', counter: 'dark', W: 20, D: 13,
-    cash: [2800, 4500], pay: 10, clerks: 4, guards: 3, cust: [3, 5], alarm: 0.9, call: 0.8, arrive: 17, heat: 9, brave: 0, hello: 'BIENVENIDO. EL INTENDENTE NO ESTÁ (ESTÁ EN LA PLAYA) xD' },
+    cash: [9000, 13000], pay: 24, clerks: 4, guards: 3, cust: [3, 5], alarm: 0.9, call: 0.8, arrive: 17, heat: 9, brave: 0, hello: 'BIENVENIDO. EL INTENDENTE NO ESTÁ (ESTÁ EN LA PLAYA) xD' },
   bancoC:   { name: 'BANCO DE BARRIO', enter: 'ENTRAR AL BANCO', sign: ['#2f6a5a', '#ffc93c'], front: 0x2f6a5a, awn: 0x2f6a5a, uni: 0x2f6a5a, wall: '#ece4d4', trim: '#2f6a5a', floor: 'marble', counter: 'wood', W: 10, D: 8,
-    cash: [500, 900], pay: 6, clerks: 1, guards: 1, cust: [1, 2], alarm: 0.9, call: 0.8, arrive: 22, heat: 6, brave: 0, silent: true, bank: 1, cops: 2, hello: 'BUENAS. ¿EN QUÉ LO PUEDO AYUDAR?' },
+    cash: [5000, 7000], pay: 18, clerks: 1, guards: 1, cust: [1, 2], alarm: 0.9, call: 0.8, arrive: 22, heat: 6, brave: 0, silent: true, bank: 1, cops: 2, hello: 'BUENAS. ¿EN QUÉ LO PUEDO AYUDAR?' },
   bancoM:   { name: 'BANCO DEL SUR', enter: 'ENTRAR AL BANCO', sign: ['#24345c', '#ffc93c'], front: 0x24345c, awn: 0x24345c, uni: 0x24345c, wall: '#e9e2d2', trim: '#24345c', floor: 'marble', counter: 'wood', W: 14, D: 10,
-    cash: [1000, 1700], pay: 8, clerks: 2, guards: 2, cust: [2, 3], alarm: 1, call: 1, arrive: 18, heat: 8, brave: 0, silent: true, bank: 2, cops: 3, hello: 'BUENAS TARDES. SAQUE NÚMERO' },
+    cash: [8500, 12000], pay: 22, clerks: 2, guards: 2, cust: [2, 3], alarm: 1, call: 1, arrive: 18, heat: 8, brave: 0, silent: true, bank: 2, cops: 3, hello: 'BUENAS TARDES. SAQUE NÚMERO' },
   bancoG:   { name: 'BANCO DEL PLATA', enter: 'ENTRAR AL GRAN BANCO', sign: ['#1d1b2e', '#e8c766'], front: 0x1d1b2e, awn: 0x3a2f55, uni: 0x1d1b2e, wall: '#efe6d2', trim: '#8a6a2a', floor: 'marble', counter: 'dark', W: 20, D: 14,
-    cash: [2200, 3500], pay: 11, clerks: 4, guards: 3, cust: [3, 5], alarm: 1, call: 1, arrive: 15, heat: 11, brave: 0, silent: true, bank: 3, cops: 4, hello: 'BIENVENIDO AL BANCO DEL PLATA' }
+    cash: [16000, 23000], pay: 28, clerks: 4, guards: 3, cust: [3, 5], alarm: 1, call: 1, arrive: 15, heat: 11, brave: 0, silent: true, bank: 3, cops: 4, hello: 'BIENVENIDO AL BANCO DEL PLATA' }
 };
 /* Three banks, always in the same place: a small one in the centre near where you start, a medium one on the tourist promenade and the big one in the financial district. */
 const BANKS = { '-1,-1': 'bancoC', '5,2': 'bancoM', '6,-5': 'bancoG' };
