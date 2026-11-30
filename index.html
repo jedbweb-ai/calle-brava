@@ -3510,6 +3510,51 @@ function noise(freq, dur, vol, kind = 'lowpass') {
   g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
   s.connect(f); f.connect(g); g.connect(ac.destination); s.start(t); s.stop(t + dur + 0.02);
 }
+/* ---------- ruido de motores: el auto propio y los 4 más cercanos (voces continuas que siguen la velocidad) ---------- */
+const MOTOR = { moto: [62, 1.3], motoDep: [70, 1.5], colectivo: [28, 0.7], camioneta: [34, 0.8], ambulancia: [36, 0.85], jeep: [36, 0.9], deportivo: [46, 1.4], superauto: [50, 1.6], descapotable: [44, 1.3], viejo: [32, 0.75], policia: [40, 1.1] };
+const motores = { voces: [], listo: false };
+function vozMotor() {
+  const o1 = ac.createOscillator(), o2 = ac.createOscillator(), f = ac.createBiquadFilter(), g = ac.createGain(), mix = ac.createGain();
+  const pan = ac.createStereoPanner ? ac.createStereoPanner() : null;
+  o1.type = 'sawtooth'; o2.type = 'square'; o2.detune.value = 9; mix.gain.value = 0.45;
+  f.type = 'lowpass'; f.frequency.value = 400; f.Q.value = 1.6; g.gain.value = 0;
+  o1.connect(f); o2.connect(mix); mix.connect(f);
+  const n = ac.createBufferSource(), nf = ac.createBiquadFilter(), ng = ac.createGain();   // un poco de ruido grave: el "rugido"
+  n.buffer = noiseBuf; n.loop = true; nf.type = 'lowpass'; nf.frequency.value = 160; ng.gain.value = 0.5; n.connect(nf); nf.connect(ng); ng.connect(f);
+  f.connect(g); if (pan) { g.connect(pan); pan.connect(ac.destination); } else g.connect(ac.destination);
+  o1.start(); o2.start(); n.start();
+  return { o1, o2, f, g, pan };
+}
+function updateMotores() {
+  if (!ac) return;
+  if (!motores.listo) { motores.listo = true; try { for (let k = 0; k < 5; k++) motores.voces.push(vozMotor()); } catch (e) { motores.voces.length = 0; } }
+  const t = ac.currentTime, suena = settings.sound && (state === 'play' || state === 'dialog' || state === 'result');
+  const pc = player.car && !player.car.wreck ? player.car : null, lista = [];
+  if (suena) {
+    const otros = [];
+    for (const c of cars) { if (c === pc || c.wreck || !c.driver) continue; const d = Math.hypot(c.x - player.x, c.z - player.z); if (d < 45) otros.push([d, c]); }
+    otros.sort((a, b) => a[0] - b[0]);
+    const elegidos = otros.slice(0, 4), libres = [];
+    lista.push(pc ? [0, pc] : null);
+    for (let k = 1; k < motores.voces.length; k++) { const e = elegidos.find(it => it[1] === motores.voces[k].car); lista[k] = e || null; if (e) e.ok = true; else libres.push(k); }   // cada auto conserva su voz
+    for (const e of elegidos) if (!e.ok && libres.length) lista[libres.shift()] = e;
+  }
+  const yaw = camYaw + camLook, rx = Math.cos(yaw), rz = -Math.sin(yaw);
+  motores.voces.forEach((v, k) => {
+    const it = lista[k];
+    if (!it) { v.g.gain.setTargetAtTime(0, t, 0.08); v.car = null; return; }
+    const nuevo = v.car !== it[1]; v.car = it[1];
+    const [d, c] = it, [base, brio] = MOTOR[c.type] || [40, 1], sp = Math.abs(c.speed), mio = c === pc;
+    const marcha = Math.min(4, Math.floor(sp / 7)), dentro = (sp - marcha * 7) / 7;   // sube de vueltas y "cambia" cada 7 m/s
+    const fr = base * (1 + dentro * 0.9 * brio + marcha * 0.22) * (mio && player.gas ? 1.08 : 1);
+    if (nuevo) { v.o1.frequency.setValueAtTime(fr, t); v.o2.frequency.setValueAtTime(fr * 0.5, t); v.g.gain.setValueAtTime(0, t); }   // voz nueva: arranca en su tono y sube despacio
+    v.o1.frequency.setTargetAtTime(fr, t, 0.06); v.o2.frequency.setTargetAtTime(fr * 0.5, t, 0.06);
+    v.f.frequency.setTargetAtTime(260 + sp * 28 + (mio && player.gas ? 220 : 0), t, 0.08);
+    const vol = mio ? 0.07 + (player.gas ? 0.04 : 0) + Math.min(0.03, sp * 0.002) : 0.085 * Math.pow(1 - d / 45, 2) * (sp > 0.5 ? 1 : 0.55);
+    v.g.gain.setTargetAtTime(vol, t, 0.08);
+    if (v.pan) { const ox = c.x - player.x, oz = c.z - player.z, L = Math.hypot(ox, oz) || 1; v.pan.pan.setTargetAtTime(mio ? 0 : clamp((ox * rx + oz * rz) / L, -1, 1) * 0.75, t, 0.1); }
+  });
+}
 function sfx(name) {
   if (!ac || !settings.sound) return;
   try {
@@ -6920,6 +6965,7 @@ function drawAim() {   // the crosshair sits where a shot (or a swing) straight 
 let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  try { updateMotores(); } catch (e) {}
   if (state === 'play') {
     elapsed += dt;
     spawnT -= dt;

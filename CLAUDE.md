@@ -94,6 +94,9 @@ aeropuerto/aviones → **negocios y robos** (`BIZ`, `bizOf`, `buildRoom`, `enter
   **Policía militar** (nivel 4+): jeep verde oliva con balizas (`c.military`, 240 de vida), bajan de a tres (`makeSoldier`, `soldierRig`, fusil, `p.military`, hp 9), disparan siempre y en ráfaga; sueltan fusil 35 %.
   Patrullas a pie: cada 24–40 s, máx. 2; desde nivel 3 cada 8–12 s, máx. 3; nivel 5 máx. 5. Si no te ven van al último lugar donde te vieron (`wanted.lx/lz`, `policeGoal`).
   Nadie dispara sin línea de vista (`losClear`), y el **humo** la corta. **Helicóptero** solo en nivel 5 y **apagado por defecto** (`settings.heli = false`; migración `settings.v5` lo apagó una vez para todos).
+- **Sonido de la ciudad (de a poco):** motores continuos (`updateMotores`, llamado en cada cuadro; 5 voces `vozMotor`: sierra + cuadrada + ruido grave por un pasabajos, con paneo).
+  Voz 0 = tu auto (sube de tono con la velocidad y "cambia de marcha" cada 7 m/s, más fuerte con el acelerador); voces 1–4 = los 4 autos con chofer más cercanos (< 45 m), volumen por distancia, cada auto conserva su voz.
+  Tono por tipo en `MOTOR` (motos agudas, colectivo/camioneta graves, deportivos con más brío). Se callan en pausa, menú, locales y armería, y con el sonido apagado. Próximos: ambiente, bocinas, gente, sirenas lejanas, pájaros en la sierra…
 - **Difusión:** se hizo una imagen promocional para historia de Instagram con ChatGPT (estilo póster de mundo abierto) a partir de capturas verticales sin HUD; para capturas nuevas, ocultar `#hud,#controls,#hint,#zone,#aim,#raceNav,#heist,#enter,.pop` y usar 540×960 con deviceScaleFactor 2.
 - Opciones guardadas en `localStorage['calle-brava-settings']`; récord en `localStorage['calle-brava-best']`.
 
