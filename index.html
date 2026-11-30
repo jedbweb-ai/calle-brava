@@ -265,7 +265,7 @@ body.menu-open #hud,body.menu-open #controls,body.menu-open #hint,body.menu-open
       <span class="chip c">GENTE</span><span>Si pegás, atropellás o disparás, algunos salen corriendo y otros se te vienen encima. Hay grupos de amigos charlando y caminando juntos</span>
       <span class="chip p">BANDAS</span><span>Los Rojos, los Azules y los Amarillos tienen una zona grande y otra chica (círculos del mapa) y grupos que dan vueltas por la ciudad; si se cruzan bandas distintas, se insultan y a veces se agarran a tiros. Si bajás a uno de una banda, te odian un poco más y las otras te quieren un poco más. El jefe del rombo amarillo te da misiones que pagan bien y suben tu reputación; si son amigos te cuidan, si son enemigos te tiran apenas te ven. Tu reputación se ve en la Pausa</span>
       <span class="chip k">POLICÍA</span><span>Hay patrullas caminando y tres comisarías (cuadrado azul en el mapa). Solo te persiguen si te ven delinquir o te reconocen poco después. Escondete en los callejones o tirá una granada de humo: no ven a través y van a donde te vieron por última vez. Hay 5 niveles: en el 1 te persigue un patrullero, en el 2 y el 3 más; en el 4 llega la policía militar con fusiles y en el 5 más de todo. El helicóptero (nivel 5) viene apagado: se activa en Opciones</span>
-      <span class="chip c">ROBO</span><span>Kioscos, almacenes, farmacias, joyerías, casas de cambio, minimercados, supers y tres bancos (el $ verde del mapa). Entrá, pegale a alguien o apuntá con el arma y te dan la plata: quedate cerca del mostrador hasta que te den todo. Unos se tiran al piso, otros huyen y otros pelean. Si suena la alarma llega la policía; en los bancos suena siempre y hay guardias armados. Atrás hay más: depósito con caja chica en los locales, bóveda en los bancos, oficinas y la caja fuerte del intendente en las municipalidades. También se entra al hospital, la iglesia, hoteles y oficinas del microcentro. Algunos (estación de servicio, súper, bancos, municipalidades, hospital, iglesia) tienen puerta de atrás: a veces está abierta y si no la podés forzar. Si te metés donde no tenés que estar te avisan, y si insistís llaman a la policía. Cuando hay tiros, pegate a una caja, un banco o un mostrador para cubrirte</span>
+      <span class="chip c">ROBO</span><span>Kioscos, almacenes, farmacias, joyerías, casas de cambio, minimercados, supers y tres bancos (el $ verde del mapa). Entrá, pegale a alguien o apuntá con el arma y te dan la plata: quedate cerca del mostrador hasta que te den todo. Unos se tiran al piso, otros huyen y otros pelean. Si suena la alarma llega la policía; en los bancos suena siempre y hay guardias armados. Atrás hay más: depósito con caja chica en los locales, bóveda en los bancos, oficinas y la caja fuerte del intendente en las municipalidades. También se entra al hospital, la iglesia, hoteles y oficinas del microcentro. En el puerto hay depósitos fiscales con armas, plata escondida y un auto especial blindado para llevarte; en la zona industrial se puede entrar a varias fábricas (planta, oficina con caja fuerte y depósito). Algunos (estación de servicio, súper, bancos, municipalidades, hospital, iglesia) tienen puerta de atrás: a veces está abierta y si no la podés forzar. Si te metés donde no tenés que estar te avisan, y si insistís llaman a la policía. Cuando hay tiros, pegate a una caja, un banco o un mostrador para cubrirte</span>
       <span class="chip m">PICADA</span><span>Quedate parado con el auto: si viene un buen auto o una moto, se te pone al lado y te desafía. Seguí las flechas hasta la meta; pasar raspando cosas también paga</span>
       <span class="chip k">POLICÍA</span><span>Podés entrar a las comisarías: tienen oficinas, calabozo (abrí las celdas y los presos salen a pelear con la policía), armería, vestuario con uniformes (con el uniforme, si te buscan poco, nadie te reconoce) y la caja fuerte del comisario. Si no te buscan, en la mesa de entradas (o subiéndote a un patrullero estacionado) te ofrecen trabajos turbios: bajar pandilleros, plantar paquetes, ponerle una bomba a un auto, perseguir o "arrestar" a alguien</span>
       <span class="chip c">TRABAJOS</span><span>Subite a un taxi o a una ambulancia (hay una en cada hospital) y te ofrecen un turno. Seguí la flecha y la luz amarilla, frená al lado de la persona para que suba y llevala a destino antes de que se acabe el tiempo. En el taxi, si llegás rápido y sin chocar, hay propina. Con el pasajero arriba, pasar raspando gente, autos, árboles o postes sin tocarlos te da plata extra (y combo). Si te persigue la policía, el viaje paga mucho más</span>
@@ -2440,20 +2440,29 @@ function shed(g, x, y0, z, w, h, d, col) {   // metal warehouse with a barrel ro
 function buildPortYard(g, x0, z0, rng) {
   const fl = tbox(28, 0.1, 28, quayMat, 6); fl.position.set(x0 + 14, 0.05, z0 + 14); g.add(fl);
   const half = rng() < 0.45, obs = [];
-  if (half) { shed(g, x0 + 14, 0, z0 + 7.5, 26, 7, 13, 0xb9c2cc); obs.push([x0 + 1, x0 + 27, z0 + 1, z0 + 14]); }
-  for (let a = 0; a < 3; a++) for (let b = half ? 3 : 0; b < 6; b++) { const n = (rng() * 4) | 0; if (n) containerStack(g, x0 + 4 + a * 10, z0 + 2.6 + b * 4.56, n, rng, false, obs); }
+  if (half) {
+    shed(g, x0 + 14, 0, z0 + 7.5, 26, 7, 13, 0xb9c2cc); obs.push([x0 + 1, x0 + 27, z0 + 1, z0 + 14]);
+    const sn = box(11, 1.4, 0.3, labelMat('DEPÓSITO FISCAL', '#2a2633', '#ffc93c')); sn.position.set(x0 + 14, 5.6, z0 + 14.2); g.add(sn);
+    const lp = box(0.5, 0.25, 0.4, lampHeadMat); lp.position.set(x0 + 14, 5.0, z0 + 14.3); g.add(lp);
+  }
+  for (let a = 0; a < 3; a++) for (let b = half ? 3 : 0; b < 6; b++) { const n = (rng() * 4) | 0; if (n && !(half && a === 1)) containerStack(g, x0 + 4 + a * 10, z0 + 2.6 + b * 4.56, n, rng, false, obs); }   // con galpón queda un pasillo libre hasta la puerta
   yardObs.set(yardKey(x0, z0), obs);
+  return half ? { kind: 'galpon', x: x0 + 14, z: z0 + 15.4, car: { x: x0 + 14, z: z0 + 22 } } : null;
 }
 function buildIndustrial(g, x0, z0, rng) {
   const fl = tbox(28, 0.08, 28, alleyMat, 5); fl.position.set(x0 + 14, 0.04, z0 + 14); g.add(fl);
   const obs = [[x0 + 1, x0 + 27, z0 + 1, z0 + 15]];
   shed(g, x0 + 14, 0, z0 + 8, 26, 8 + ((rng() * 3) | 0), 14, pick([0xc6cad2, 0xb5a58f, 0x9fb3a8, 0xc2a48f]));
-  const sn = box(12, 1.6, 0.3, labelMat(['FÁBRICA', 'DEPÓSITO', 'FRIGORÍFICO', 'METALÚRGICA', 'ASERRADERO', 'LOGÍSTICA'][(rng() * 6) | 0], '#2a2633', '#ffc93c')); sn.position.set(x0 + 14, 6.4, z0 + 15.2); g.add(sn);
+  const tipo = (rng() * 6) | 0, sn = box(12, 1.6, 0.3, labelMat(['FÁBRICA', 'DEPÓSITO', 'FRIGORÍFICO', 'METALÚRGICA', 'ASERRADERO', 'LOGÍSTICA'][tipo], '#2a2633', '#ffc93c')); sn.position.set(x0 + 14, 6.4, z0 + 15.2); g.add(sn);
   if (rng() < 0.6) { const ch = new THREE.Mesh(chimneyGeo, bandsMat); ch.position.set(x0 + 24, 11, z0 + 23); g.add(ch); obs.push([x0 + 22.8, x0 + 25.2, z0 + 21.8, z0 + 24.2]); }
   if (rng() < 0.6) for (const tx of [5, 12]) { const t = new THREE.Mesh(tankGeo, lam(metalCv, 0xd8dce2, 6, 1)); t.position.set(x0 + tx, 3, z0 + 22.5); g.add(t); obs.push([x0 + tx - 3, x0 + tx + 3, z0 + 19.5, z0 + 25.5]); }
   else for (let a = 0; a < 2; a++) containerStack(g, x0 + 5 + a * 8, z0 + 22, 1 + ((rng() * 2) | 0), rng, false, obs);
   for (const [w, d, x, z] of [[27.6, 0.15, 14, 0.2], [0.15, 27.6, 0.2, 14], [0.15, 27.6, 27.8, 14]]) { const fe = tbox(w, 1.6, d, lam(metalCv, 0x7a7f88, 1), 1); fe.position.set(x0 + x, 0.8, z0 + z); g.add(fe); obs.push([x0 + x - w / 2, x0 + x + w / 2, z0 + z - d / 2 - 0.05, z0 + z + d / 2 + 0.05]); }
   yardObs.set(yardKey(x0, z0), obs);
+  if (tipo === 1 || tipo === 5) return null;   // las de logística no tienen nada para robar
+  const ofi = box(2.6, 2.8, 0.2, bizDoorMat); ofi.position.set(x0 + 14, 1.4, z0 + 15.15); g.add(ofi);
+  const lb = box(2.4, 0.4, 0.06, labelMat('OFICINA', '#2a2633', '#ffffff')); lb.position.set(x0 + 14, 3.05, z0 + 15.2); g.add(lb);
+  return { kind: 'fabrica', x: x0 + 14, z: z0 + 16.4, car: { x: x0 + 20, z: z0 + 18 } };
 }
 function buildSpecial(g, x0, z0, kind, rng) {   // every one faces south (+z)
   const put = (m, x, y, z) => { m.position.set(x0 + x, y, z0 + z); g.add(m); return m; };
@@ -2544,10 +2553,10 @@ function makeBlock(i, j) {
     streetProps.push(...bprops); scene.add(g);
     return { g, shop: null, i, j, props: bprops };
   }
-  const alley = alleyOf(i, j), special = specialOf(i, j);
+  const alley = alleyOf(i, j), special = specialOf(i, j); let yardBiz = null;
   if (special) buildSpecial(g, x0, z0, special, rng);
-  else if (zone === 'puerto') buildPortYard(g, x0, z0, rng);
-  else if (zone === 'industrial') buildIndustrial(g, x0, z0, rng);
+  else if (zone === 'puerto') yardBiz = buildPortYard(g, x0, z0, rng);
+  else if (zone === 'industrial') yardBiz = buildIndustrial(g, x0, z0, rng);
   else if (zone === 'torres') buildTowers(g, x0, z0, rng, alley);
   else if (zone === 'barrio') buildHouses(g, x0, z0, rng);
   else if (zone === 'obrero') buildMonoblocks(g, x0, z0, rng);
@@ -2620,6 +2629,7 @@ function makeBlock(i, j) {
   if (special === 'super') bizHere.push(bizSpot('super', i, j, x0 + 14, z0 + 14.8, 0, 1, { x: x0 + 14, z: (j + 1) * P - CURB }));
   if (special === 'muni' || special === 'muniG') bizHere.push(bizSpot(special, i, j, x0 + 14, z0 + (special === 'muniG' ? 15.9 : 12.9), 0, 1, { x: x0 + 14, z: (j + 1) * P - CURB }));
   if (special && BIZ[special] && BIZ[special].bank) bizHere.push(bizSpot(special, i, j, x0 + 14, z0 + 24.4, 0, 1, { x: x0 + 14, z: (j + 1) * P - CURB }));
+  if (yardBiz) bizHere.push(bizSpot(yardBiz.kind, i, j, yardBiz.x, yardBiz.z, 0, 1, yardBiz.car));
   if (special === 'hospital') bizHere.push(bizSpot('hospital', i, j, x0 + 14, z0 + 19.2, 0, 1, { x: x0 + 14, z: (j + 1) * P - CURB }));
   if (special === 'iglesia') bizHere.push(bizSpot('iglesia', i, j, x0 + 14, z0 + 27.2, 0, 1, { x: x0 + 14, z: (j + 1) * P - CURB }));
   if (special && TRASERAS[special] !== undefined && bizHere.length) { const t = puertaTraseraLote(g, special, x0, z0, i, j, bizHere[bizHere.length - 1]); if (t) bizHere.push(t); }
@@ -5598,6 +5608,10 @@ const BIZ = {
     cash: [3000, 4400], pay: 16, clerks: 2, guards: 1, cust: [1, 3], alarm: 0.55, call: 0.5, arrive: 22, heat: 4, brave: 0, hello: 'BIENVENIDO AL HOTEL. ¿TIENE RESERVA?' },
   oficinas: { name: 'OFICINAS', enter: 'ENTRAR A LAS OFICINAS', sign: ['#2a2633', '#9fd0ff'], front: 0x2f3a4a, awn: 0x2f3a4a, uni: 0x2a2633, wall: '#e6e8ee', trim: '#2f3a4a', floor: 'vinyl', counter: 'white', W: 14, D: 10,
     cash: [3500, 5000], pay: 18, clerks: 2, guards: 1, cust: [1, 3], alarm: 0.7, call: 0.5, arrive: 20, heat: 5, brave: 0, hello: 'BUENAS. ¿TIENE UNA CITA?' },
+  galpon:   { name: 'DEPÓSITO DEL PUERTO', enter: 'ENTRAR AL DEPÓSITO', sign: ['#2a2633', '#ffc93c'], front: 0x6a7380, awn: 0x6a7380, uni: 0x3a5a7a, wall: '#c9ccd2', trim: '#e0a63f', floor: 'concreto', counter: 'wood', W: 18, D: 12,
+    cash: [2500, 3600], pay: 14, clerks: 1, guards: 2, cust: [1, 2], alarm: 0.45, call: 0.4, arrive: 26, heat: 5, brave: 0.3, hello: '¿Y VOS QUÉ BUSCÁS? ACÁ NO SE VENDE NADA... OFICIALMENTE' },
+  fabrica:  { name: 'FÁBRICA', enter: 'ENTRAR A LA FÁBRICA', sign: ['#2a2633', '#ffc93c'], front: 0x8a8f98, awn: 0x8a8f98, uni: 0x2f6f9a, wall: '#dcd7cf', trim: '#2f6f9a', floor: 'concreto', counter: 'white', W: 20, D: 11,
+    cash: [2800, 4000], pay: 15, clerks: 1, guards: 1, gArm: 'bate', cust: [0, 1], alarm: 0.4, call: 0.4, arrive: 26, heat: 4, brave: 0.3, hello: 'BUENAS. ¿VIENE A RETIRAR UN PEDIDO?' },
   bancoC:   { name: 'BANCO DE BARRIO', enter: 'ENTRAR AL BANCO', sign: ['#2f6a5a', '#ffc93c'], front: 0x2f6a5a, awn: 0x2f6a5a, uni: 0x2f6a5a, wall: '#ece4d4', trim: '#2f6a5a', floor: 'marble', counter: 'wood', W: 10, D: 8,
     cash: [5000, 7000], pay: 18, clerks: 1, guards: 1, cust: [1, 2], alarm: 0.9, call: 0.8, arrive: 22, heat: 6, brave: 0, silent: true, bank: 1, cops: 2, hello: 'BUENAS. ¿EN QUÉ LO PUEDO AYUDAR?' },
   bancoM:   { name: 'BANCO DEL SUR', enter: 'ENTRAR AL BANCO', sign: ['#24345c', '#ffc93c'], front: 0x24345c, awn: 0x24345c, uni: 0x24345c, wall: '#e9e2d2', trim: '#24345c', floor: 'marble', counter: 'wood', W: 14, D: 10,
@@ -5722,7 +5736,11 @@ function roomFloorMat(f) {
   const [c, g] = cv(256, 256);
   if (f === 'checker') for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { g.fillStyle = (x + y) % 2 ? '#2a2733' : '#ece6da'; g.fillRect(x * 64, y * 64, 64, 64); }
   else if (f === 'terra') { g.fillStyle = '#6a3424'; g.fillRect(0, 0, 256, 256); for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { g.fillStyle = lite('#c0603e', rand(-0.14, 0.08)); g.fillRect(x * 64 + 2, y * 64 + 2, 60, 60); } }
-  else if (f === 'vinyl') {
+  else if (f === 'concreto') {   // cemento alisado con manchas y líneas amarillas
+    g.fillStyle = '#9a9894'; g.fillRect(0, 0, 256, 256); blotch(g, 256, 256, 0.12, 1);
+    for (let k = 0; k < 6; k++) { g.fillStyle = 'rgba(40,36,44,.18)'; g.beginPath(); g.arc(rand(0, 256), rand(0, 256), rand(10, 30), 0, PI * 2); g.fill(); }
+    g.fillStyle = 'rgba(60,56,70,.35)'; g.fillRect(0, 0, 256, 2); g.fillRect(0, 0, 2, 256); g.fillStyle = '#e0b030'; g.fillRect(0, 124, 256, 6);
+  } else if (f === 'vinyl') {
     g.fillStyle = '#a9a49e'; g.fillRect(0, 0, 256, 256);
     for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { g.fillStyle = lite('#dcd7cf', rand(-0.05, 0.04)); g.fillRect(x * 64 + 1, y * 64 + 1, 62, 62); }
     for (let k = 0; k < 400; k++) { g.fillStyle = Math.random() < 0.5 ? 'rgba(60,56,70,.35)' : 'rgba(255,255,255,.35)'; g.fillRect(rand(0, 256), rand(0, 256), 2, 2); }
@@ -5842,6 +5860,12 @@ function planoDe(kind, W, D) {
       { id: 'cubiculos', nombre: 'OFICINAS', r: [-w2, w2 - 5, -d2 - 9.5, -d2 - 2.2], piso: 'vinyl' }, { id: 'gerencia', nombre: 'GERENCIA', r: [w2 - 5, w2, -d2 - 5.5, -d2 - 2.2], piso: 'marble' },
       { id: 'sala', nombre: 'SALA DE REUNIONES', r: [w2 - 5, w2, -d2 - 9.5, -d2 - 5.5], piso: 'vinyl', priv: '¡EY! ¡ESTAMOS EN REUNIÓN!' }],
     puertas: [[w2 - 0.75, -d2, 'h', 1.1], [-1.5, -d2 - 2.2, 'h', 1.4], [w2 - 2.5, -d2 - 2.2, 'h', 1.1], [w2 - 5, -d2 - 7.5, 'v', 1.1]] };
+  if (kind === 'galpon') return { b: [-w2, w2, -d2 - 10, d2], cuartos: [salon, { id: 'deposito', nombre: 'DEPÓSITO', r: [-w2, 2, -d2 - 10, -d2], piso: 'concreto' },
+      { id: 'armas', nombre: 'ARMAS', r: [2, w2, -d2 - 10, -d2 - 5], piso: 'concreto', priv: '¡EY! ¡DE ESO NO SE HABLA! >:(' }, { id: 'oficina', nombre: 'OFICINA', r: [2, w2, -d2 - 5, -d2], piso: 'vinyl', priv: '¡ESA ES LA OFICINA DEL JEFE!' }],
+    puertas: [[0.5, -d2, 'h', 1.6], [w2 - 0.75, -d2, 'h', 1.1], [2, -d2 - 7.5, 'v', 1.2]] };
+  if (kind === 'fabrica') return { b: [-w2, w2, -d2 - 12, d2], cuartos: [salon, { id: 'planta', nombre: 'PLANTA', r: [-w2, 4, -d2 - 12, -d2], piso: 'concreto', priv: '¡EY! ¡SIN CASCO NO SE PUEDE PASAR!' },
+      { id: 'oficina', nombre: 'OFICINA', r: [4, w2, -d2 - 6, -d2], piso: 'vinyl', priv: '¿QUÉ HACÉS EN LA OFICINA DEL DUEÑO?' }, { id: 'deposito', nombre: 'DEPÓSITO', r: [4, w2, -d2 - 12, -d2 - 6], piso: 'concreto' }],
+    puertas: [[-2, -d2, 'h', 1.8], [w2 - 0.75, -d2, 'h', 1.1], [4, -d2 - 9, 'v', 1.3]] };
   if (kind === 'comisaria') return { b: [-15, 14, -12.5, d2], cuartos: [salon,
       { id: 'oficinas', nombre: 'OFICINAS', r: [-15, -7, -4.5, 4.5], piso: 'vinyl' }, { id: 'despacho', nombre: 'COMISARIO', r: [-15, -7, -12.5, -4.5], piso: 'marble' },
       { id: 'pasillo', nombre: 'PASILLO', r: [-7, 7, -6.9, -4.5], piso: 'vinyl' }, { id: 'calabozo', nombre: 'CALABOZO', r: [-7, 3, -12.5, -6.9], piso: 'terra' },
@@ -5992,6 +6016,8 @@ const CHARLA = {
   comisaria: { cli: ['VENGO A HACER UNA DENUNCIA', 'ME ROBARON EL AUTO', '¿ALGUIEN VIO A MI PERRO?'], emp: ['SIÉNTESE Y ESPERE', 'LA DENUNCIA SE TOMA MAÑANA', 'COMPLETE EL FORMULARIO 27-B'] },
   hospital: { cli: ['¡ME DUELE TODO!', 'HACE CINCO HORAS QUE ESPERO', '¿ME ATIENDEN O NO?', 'CREO QUE ME QUEBRÉ'], emp: ['SAQUE NÚMERO Y ESPERE', 'EL DOCTOR ESTÁ ALMORZANDO xD', 'TOME ASIENTO', '¿TRAJO LA ORDEN?'] },
   iglesia: { cli: ['AMÉN', '¿A QUÉ HORA ES LA MISA?', 'PERDONAME, PADRE, PORQUE PEQUÉ xD'], emp: ['LA PAZ SEA CON USTEDES', 'LA LIMOSNA ES VOLUNTARIA... PERO OBLIGATORIA', 'NO SE OLVIDEN DE LA COLECTA', 'RECEN POR MÍ -_-'] },
+  galpon: { cli: ['¿LLEGÓ EL CONTENEDOR?', 'FIRMAME EL REMITO', '¿ESTO PASA POR LA ADUANA?'], emp: ['¿QUÉ CONTENEDOR? ACÁ NO HAY NADA ;)', 'NO PREGUNTES QUÉ HAY ADENTRO', 'LA ADUANA YA COBRÓ xD', 'CARGÁ RÁPIDO Y NO MIRES'] },
+  fabrica: { cli: ['VENGO A RETIRAR EL PEDIDO 304', '¿CUÁNDO ME PAGAN?', 'SE ROMPIÓ LA MÁQUINA OTRA VEZ'], emp: ['EL PEDIDO SALE MAÑANA', 'LOS SUELDOS SE PAGAN EL JUEVES... DEL AÑO QUE VIENE', 'FIRME EL REMITO, POR FAVOR', '¡PÓNGANSE EL CASCO! -_-'] },
   hotel: { cli: ['TENGO UNA RESERVA', '¿EL DESAYUNO ESTÁ INCLUIDO?', 'EN MI CUARTO NO ANDA LA TELE'], emp: ['BIENVENIDO AL HOTEL', 'EL DESAYUNO SE PAGA APARTE xD', 'SU HABITACIÓN ES LA 4', 'EL CHECK-OUT ES A LAS 10'] },
   oficinas: { cli: ['TENGO UNA REUNIÓN CON GERENCIA', 'VENGO POR LA ENTREVISTA', '¿DÓNDE ESTÁ EL BAÑO?'], emp: ['FIRME ACÁ, POR FAVOR', 'LA REUNIÓN SE PASÓ PARA EL LUNES', 'EL ASCENSOR NO ANDA -_-'] }
 };
@@ -6097,6 +6123,12 @@ function armarTrasera(R, put) {   // la puerta de atrás vista de adentro, con s
   accion(R, x, z + 0.9, 'SALIR POR ATRÁS', () => leaveBiz(true), () => R.spotT.abierta, 1.3);
   accion(R, x, z + 0.9, 'ABRIR LA PUERTA DE ATRÁS', () => { R.spotT.abierta = true; sfx('clank'); pop('¡ABIERTA!', x, 2.6, z + 1, 'got'); }, () => !R.spotT.abierta, 1.3);
 }
+function llevarseAuto(R, tipo, col) {   // te vas manejando el auto especial del depósito (blindado, aguanta mucho más)
+  R.autoUsado = true; if (!R.heist) startHeist('hit');
+  const s = R.spot; leaveBiz();
+  const c = makeCar(s.car.x, s.car.z, faceTo(s.nx, s.nz), 'parked', tipo, col); c.hp = c.maxHp = Math.round(c.maxHp * 2.5); c.blindado = true;
+  enterCar(c); setTimeout(() => showZone('¡TE LLEVASTE ' + (c.spec.moto ? 'UNA ' : 'UN ') + c.spec.name.toUpperCase() + (c.spec.moto ? ' BLINDADA!' : ' BLINDADO!')), 300);
+}
 function forzarTrasera(s) {
   s.abierta = true; s.forzada = true; sfx('clank'); shake = Math.max(shake, 0.15);
   pop(pick(['¡CRAC!', '¡LISTO, ABIERTA!', '¡ÁBRETE, SÉSAMO! xD']), s.x, 2.6, s.z, 'got');
@@ -6108,6 +6140,49 @@ function banco(R, put, x, z, w) { cobertura(R, put, x, z, w, 0.5, 0.48, woodMat)
 function amueblarNuevos(R, kind, put) {
   const B = R.B, W = R.W, D = R.D, w2 = W / 2, d2 = D / 2, ex = R.extras, cuarto = id => R.cuartos.find(c => c.id === id);
   const caja = (x, z, total, nombre, rot) => { cajaFuerteV(R, put, x, z, rot || 0); accion(R, x, z + 1, 'ABRIR LA ' + nombre, () => abrir(R, x, z + 0.2, 5, total, nombre, () => { R.cajaUsada = true; if (!R.heist) startHeist('hit'); }), () => !R.cajaUsada, 1.6); };
+  const operario = () => makePerson({ shirt: B.uni, skin: pick(SKINS), pants: 0x2a2633, hair: pick(HAIRS), hat: 0xffc93c });
+  if (kind === 'galpon') {
+    const dp = cuarto('deposito').r, ar = cuarto('armas').r, of = cuarto('oficina').r, dz = (dp[2] + dp[3]) / 2;
+    /* el auto especial que nadie declaró */
+    const tipo = pick(['superauto', 'deportivo', 'motoDep', 'jeep', 'descapotable']), col = pick([0xffc93c, 0x1d1b2e, 0xd8262c, 0xf2efe6, 0x2bb3a3]), cg = roomGroup(R, dp[0] + 2.2, dz, 0);
+    buildCar(cg, tipo, mat(col), carSkin(col)); roomRect(R, dp[0] + 2.2, dz, CAR_TYPES[tipo].hw * 2 + 0.2, CAR_TYPES[tipo].hl * 2 + 0.2, 0);
+    put(box(1.6, 0.3, 0.05, labelMat('NO TOCAR', '#d62828', '#ffffff')), dp[0] + 2.2, 2.6, dp[2] + 0.04);
+    accion(R, dp[0] + 3.9, dz, 'LLEVARTE ' + (CAR_TYPES[tipo].moto ? 'LA ' : 'EL ') + CAR_TYPES[tipo].name.toUpperCase(), () => llevarseAuto(R, tipo, col), () => !R.autoUsado, 1.6);
+    cajas(R, put, -2.2, dp[3] - 2.5); cajas(R, put, -0.6, dz - 0.5, true); cajas(R, put, -3, dp[2] + 1.2);
+    cobertura(R, put, -4.6, dp[2] + 0.9, 1.8, 1.2, 1.0, mat(0x3a5a2a)); for (let k = 0; k < 3; k++) put(box(0.5, 0.35, 0.35, bagMat), -5.2 + k * 0.55, 1.2, dp[2] + 0.9);
+    accion(R, -4.6, dp[2] + 2, 'AGARRAR LA PLATA ESCONDIDA', () => abrir(R, -4.6, dp[2] + 1.6, 3, Math.round(rand(2500, 4000) / 10) * 10, 'CAJA ESCONDIDA', () => { R.plataUsada = true; if (!R.heist) startHeist('hit'); }), () => !R.plataUsada, 1.5);
+    ex.push({ rol: 'oficinista', rig: operario, x: -1.5, z: dp[3] - 1.2, face: PI });
+    /* el cuarto de las armas */
+    for (let k = 0; k < 3; k++) { const x = ar[0] + 1.2 + k * 2; put(box(1.6, 1.8, 0.3, mat(0x3a3a44)), x, 1.1, ar[2] + 0.2); for (let j = 0; j < 3; j++) { const gm = makeGun(['fusil', 'ruso', 'metralleta'][(k + j) % 3]); gm.rotation.z = PI / 2; gm.scale.setScalar(1.3); gm.position.set(x - 0.1, 0.7 + j * 0.5, ar[2] + 0.4); R.scene.add(gm); } }
+    R.obs.push([ar[0], ar[1], ar[2], ar[2] + 0.4]);
+    cobertura(R, put, ar[0] + 1.6, ar[3] - 1.3, 1.6, 0.9, 0.9, mat(0x5a6a3a)); put(box(1.0, 0.25, 0.5, mat(0x2b2838)), ar[0] + 1.6, 1.0, ar[3] - 1.3);
+    accion(R, ar[0] + 3.4, ar[2] + 1.6, 'AGARRAR ARMAS', () => {
+      R.armasUsadas = true; equipGun('bazuca', false); player.guns.bazuca.reserve += 2; equipGun('granada', false); player.guns.granada.ammo = Math.max(player.guns.granada.ammo, 5);
+      equipGun('ruso', false); equipGun('fusil', false); for (const k of ['fusil', 'ruso']) player.guns[k].reserve += GUNS[k].ammo * 2;
+      updateShootBtn(); sfx('pick'); pop('¡FUSILES, BAZUCA Y GRANADAS! XD', R.px, 2.8, R.pz, 'got'); if (!R.heist) startHeist('hit');
+    }, () => !R.armasUsadas, 1.8);
+    ex.push({ rol: 'guard', rig: () => guardRig(false), x: ar[1] - 1, z: ar[3] - 1, face: faceTo(-1, 0) });
+    /* la oficina del jefe */
+    escritorio(R, put, (of[0] + of[1]) / 2, of[2] + 2.4, 0); caja(of[1] - 0.8, of[2] + 0.6, 6000, 'CAJA FUERTE');
+    ex.push({ rol: 'oficinista', rig: () => makePerson({ shirt: 0xf2efe6, skin: pick(SKINS), pants: 0x1d1b2e, hair: 0x1e1a22, wide: 1.2 }), x: (of[0] + of[1]) / 2, z: of[2] + 3.1, face: 0, frase: ['¡ESA MERCADERÍA NO EXISTE, ¿ENTENDISTE?!', '¡NO SABÉS DE QUIÉN ES ESTO!'] });
+  }
+  if (kind === 'fabrica') {
+    const pl = cuarto('planta').r, of = cuarto('oficina').r, dp = cuarto('deposito').r;
+    for (const z of [pl[2] + 3.2, pl[2] + 7.6]) {   // dos cintas transportadoras con máquinas (cubren bien)
+      const x0 = pl[0] + 1.6, x1 = pl[1] - 2.6, xc = (x0 + x1) / 2;
+      cobertura(R, put, xc, z, x1 - x0, 0.9, 0.85, mat(0x3a3a44)); put(box(x1 - x0, 0.05, 0.8, mat(0x1d1b2e)), xc, 0.88, z);
+      for (let x = x0 + 0.6; x < x1 - 0.4; x += 1.3) put(box(0.5, 0.4, 0.5, lam(woodCv, 0xc9a070)), x, 1.11, z);
+      cobertura(R, put, x0 + 1.5, z - 1.4, 1.4, 1.2, 1.9, mat(0x2f6f9a)); put(box(0.5, 0.3, 0.04, basic(0x5fd068)), x0 + 1.5, 1.4, z - 0.79);
+      ex.push({ rol: 'oficinista', rig: operario, x: xc + 1.5, z: z + 0.9, face: 0 });
+    }
+    put(new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 3, 12), lam(metalCv, 0xd8dce2, 6, 1)), pl[0] + 1, 1.5, pl[3] - 1.2); R.obs.push([pl[0], pl[0] + 2, pl[3] - 2.2, pl[3] - 0.2]);
+    ex.push({ rol: 'oficinista', rig: operario, x: pl[1] - 1.3, z: (pl[2] + pl[3]) / 2, face: faceTo(-1, 0) });
+    escritorio(R, put, (of[0] + of[1]) / 2, of[2] + 2.8, 0); caja(of[1] - 0.8, of[2] + 0.6, 4500, 'CAJA FUERTE');
+    ex.push({ rol: 'oficinista', rig: () => makePerson({ shirt: 0x5b6aa8, skin: pick(SKINS), pants: 0x1d1b2e, hair: 0x8a8494, wide: 1.25 }), x: (of[0] + of[1]) / 2, z: of[2] + 3.5, face: 0, frase: ['¡LOS SUELDOS SON DEL MES QUE VIENE!', '¡ESTOY EN QUIEBRA, NO TENGO NADA! ...BUENO, ALGO'] });
+    cajas(R, put, dp[0] + 1.4, dp[2] + 1.2); cajas(R, put, dp[0] + 3.6, dp[2] + 1.2, true);
+    cobertura(R, put, dp[1] - 1.2, dp[3] - 1.4, 1.4, 1.4, 1.2, lam(woodCv, 0x9a7048));
+    accion(R, dp[1] - 1.2, dp[3] - 2.5, 'ABRIR LA CAJA DE REPUESTOS', () => abrir(R, dp[1] - 1.2, dp[3] - 2.3, 3.5, Math.round(rand(1500, 2400) / 10) * 10, 'CAJA DE REPUESTOS', () => { R.repuestos = true; if (!R.heist) startHeist('hit'); }), () => !R.repuestos, 1.5);
+  }
   const medico = () => staffRig(0xf4f1ea), enfermera = () => staffRig(0x6ac3c9);
   if (kind === 'hospital') {
     const gu = cuarto('guardia').r, qu = cuarto('quirofano').r, ad = cuarto('admin').r, z0 = gu[2];
@@ -6378,6 +6453,16 @@ function buildRoom(kind, sp) {
     wallSign('RECEPCIÓN', '#2a2633', '#9fd0ff', 2.6);
     banco(R, put, -W / 2 + 2.2, 2.4, 2.8); roomPlant(R, -W / 2 + 0.6, D / 2 - 0.6); roomPlant(R, W / 2 - 0.6, D / 2 - 0.6);
     cajas(R, put, 3.4, 1.6); put(box(1.4, 0.04, 0.9, mat(0x9fd0ff)), -W / 2 + 2.2, 0.01, D / 2 - 1.6);
+  }
+  else if (kind === 'galpon') {   // playón de carga: pallets, un autoelevador y la oficinita del encargado
+    wallSign('CARGA Y DESCARGA', '#2a2633', '#ffc93c', 3.4, -W / 2 + 3); put(box(W - 0.4, 0.02, 0.4, hazardMat), 0, 0.01, D / 2 - 1.2);
+    cajas(R, put, -5.5, 1.2); cajas(R, put, 5.2, 1.4, true); cajas(R, put, -2, 3.2);
+    const fk = roomGroup(R, 2.2, 3.4, 0.4), add = (m, x, y, z) => { m.position.set(x, y, z); fk.add(m); };
+    add(box(1.2, 1, 1.8, mat(0xe0a63f)), 0, 0.7, 0); add(box(1.1, 0.1, 1.1, mat(0x2b2838)), 0, 2.3, 0.2); for (const sx of [-0.5, 0.5]) { add(box(0.08, 2.2, 0.08, mat(0x2b2838)), sx, 1.2, 0.85); add(box(0.12, 0.06, 1.0, mat(0x5a5f6a)), sx * 0.6, 0.15, 1.4); }
+    roomRect(R, 2.2, 3.6, 1.4, 2.4, 0.4);
+  } else if (kind === 'fabrica') {   // recepción de pedidos
+    wallSign('PEDIDOS', '#2f6f9a', '#ffffff', 2.4); put(box(1.8, 0.5, 0.04, labelMat('USAR CASCO', '#ffc93c', '#1d1b2e')), -W / 2 + 2, 2.4, -D / 2 + 0.04);
+    banco(R, put, -W / 2 + 2.4, 2.4, 3); cajas(R, put, 4.6, 1.8); cajas(R, put, 6.8, 1.8, true); roomPlant(R, -W / 2 + 0.6, D / 2 - 0.6);
   }
   if (kind === 'super') { cajas(R, put, -W / 2 + 1.6, D / 2 - 2.4); cajas(R, put, W / 2 - 3, D / 2 - 2.4, true); }
   if (B.guards > 0) R.guardSpots.push({ x: W / 2 - 1.0, z: D / 2 - 1.5, face: faceTo(-0.5, -1) });
