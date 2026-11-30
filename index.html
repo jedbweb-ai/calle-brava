@@ -265,9 +265,9 @@ body.menu-open #hud,body.menu-open #controls,body.menu-open #hint,body.menu-open
       <span class="chip c">GENTE</span><span>Si pegás, atropellás o disparás, algunos salen corriendo y otros se te vienen encima. Hay grupos de amigos charlando y caminando juntos</span>
       <span class="chip p">BANDAS</span><span>Los Rojos, los Azules y los Amarillos tienen una zona grande y otra chica (círculos del mapa) y grupos que dan vueltas por la ciudad; si se cruzan bandas distintas, se insultan y a veces se agarran a tiros. Si bajás a uno de una banda, te odian un poco más y las otras te quieren un poco más. El jefe del rombo amarillo te da misiones que pagan bien y suben tu reputación; si son amigos te cuidan, si son enemigos te tiran apenas te ven. Tu reputación se ve en la Pausa</span>
       <span class="chip k">POLICÍA</span><span>Hay patrullas caminando y tres comisarías (cuadrado azul en el mapa). Solo te persiguen si te ven delinquir o te reconocen poco después. Escondete en los callejones o tirá una granada de humo: no ven a través y van a donde te vieron por última vez. Hay 5 niveles: en el 1 te persigue un patrullero, en el 2 y el 3 más; en el 4 llega la policía militar con fusiles y en el 5 más de todo. El helicóptero (nivel 5) viene apagado: se activa en Opciones</span>
-      <span class="chip c">ROBO</span><span>Kioscos, almacenes, farmacias, joyerías, casas de cambio, minimercados, supers y tres bancos (el $ verde del mapa). Entrá, pegale a alguien o apuntá con el arma y te dan la plata: quedate cerca del mostrador hasta que te den todo. Unos se tiran al piso, otros huyen y otros pelean. Si suena la alarma llega la policía; en los bancos suena siempre y hay guardias armados</span>
+      <span class="chip c">ROBO</span><span>Kioscos, almacenes, farmacias, joyerías, casas de cambio, minimercados, supers y tres bancos (el $ verde del mapa). Entrá, pegale a alguien o apuntá con el arma y te dan la plata: quedate cerca del mostrador hasta que te den todo. Unos se tiran al piso, otros huyen y otros pelean. Si suena la alarma llega la policía; en los bancos suena siempre y hay guardias armados. Atrás hay más: depósito con caja chica en los locales, bóveda en los bancos, oficinas y la caja fuerte del intendente en las municipalidades</span>
       <span class="chip m">PICADA</span><span>Quedate parado con el auto: si viene un buen auto o una moto, se te pone al lado y te desafía. Seguí las flechas hasta la meta; pasar raspando cosas también paga</span>
-      <span class="chip k">POLICÍA</span><span>Si no te buscan, en la mesa de entradas de una comisaría (o subiéndote a un patrullero estacionado) te ofrecen trabajos turbios: bajar pandilleros, plantar paquetes, ponerle una bomba a un auto, perseguir o "arrestar" a alguien</span>
+      <span class="chip k">POLICÍA</span><span>Podés entrar a las comisarías: tienen oficinas, calabozo (abrí las celdas y los presos salen a pelear con la policía), armería, vestuario con uniformes (con el uniforme, si te buscan poco, nadie te reconoce) y la caja fuerte del comisario. Si no te buscan, en la mesa de entradas (o subiéndote a un patrullero estacionado) te ofrecen trabajos turbios: bajar pandilleros, plantar paquetes, ponerle una bomba a un auto, perseguir o "arrestar" a alguien</span>
       <span class="chip c">TRABAJOS</span><span>Subite a un taxi o a una ambulancia (hay una en cada hospital) y te ofrecen un turno. Seguí la flecha y la luz amarilla, frená al lado de la persona para que suba y llevala a destino antes de que se acabe el tiempo. En el taxi, si llegás rápido y sin chocar, hay propina. Con el pasajero arriba, pasar raspando gente, autos, árboles o postes sin tocarlos te da plata extra (y combo). Si te persigue la policía, el viaje paga mucho más</span>
     </div>
     <p>La ciudad: microcentro al este, paseo turístico y el puerto al sudeste, zona industrial más allá, barrios y aeropuerto al oeste, mansiones en la loma al norte, la playa al sur. Pasando la loma está la sierra: el Pueblo del Valle (con un almacén para robar), el lago, un bosque cerrado con senderos y un camping, y el Cerro Alto con el mirador. Su ruta es un circuito que sale y vuelve a la ciudad: ideal para picadas y para escaparte de la policía. Dos autopistas la cruzan. Tocá el minimapa (o la tecla M) para ver el mapa completo.</p>
@@ -3803,6 +3803,7 @@ function drawMap() {
     mg.beginPath(); mg.moveTo(x, y - 10); mg.lineTo(x + 8, y); mg.lineTo(x, y + 10); mg.lineTo(x - 8, y); mg.closePath(); mg.fill(); mg.stroke();
   }
   for (const s of bizSpots) {
+    if (s.kind === 'comisaria') continue;
     const x = (s.x - player.x) * sc + cx, y = (s.z - player.z) * sc + cy, big = BIZ[s.kind].bank ? 4 + BIZ[s.kind].bank * 2 : 0, h = 8 + big;
     mg.fillStyle = robbedAt.has(s.id) && elapsed - robbedAt.get(s.id) < 150 ? '#8a8494' : '#5fd068'; mg.strokeStyle = '#1d1b2e'; mg.lineWidth = 3;
     mg.fillRect(x - h, y - h, h * 2, h * 2); mg.strokeRect(x - h, y - h, h * 2, h * 2);
@@ -4791,18 +4792,20 @@ function generarMision(o) {
   return { ...base, tipo: 'arresto', destino: s, pago: 750, texto: `"Hay un tipo en ${s.name} que sabe demasiado. Traelo... o hacelo desaparecer. Vos elegís. $750." -_-` };
 }
 function ofrecerMision(o) {
-  if (mision || job || race || state !== 'play') return;
+  if (mision || job || race || (state !== 'play' && state !== 'inside')) return;
   const m = generarMision(o); if (!m) return;
-  ofertaM = { m, o };
+  ofertaM = { m, o, prev: state };
   document.getElementById('misTitle').textContent = m.policia ? '¿Un trabajito para la policía?' : 'Trabajo para ' + m.quien;
   document.getElementById('misText').textContent = (m.intro ? '"' + m.intro + '" ' : '') + m.texto + (m.origen === 'banda' ? ' (Reputación con ' + m.quien + ': ' + ACTITUD_TXT[actitud(m.banda)].toLowerCase() + ')' : '');
   input.l = input.r = input.brake = false; player.gas = false; bF.classList.remove('on'); player.walking = false;
   state = 'dialog'; misDlg.hidden = false; sfx(m.policia ? 'siren' : 'honk');
 }
 function responderMision(si) {
-  misDlg.hidden = true; if (state === 'dialog') state = 'play';
-  const O = ofertaM; ofertaM = null; if (!si || !O) return;
+  const O = ofertaM; ofertaM = null;
+  misDlg.hidden = true; if (state === 'dialog') state = O && O.prev === 'inside' ? 'inside' : 'play';
+  if (!si || !O) return;
   const m = O.m; mision = m; m.stage = 'ir'; m.cuenta = {}; m.t = 0;
+  if (room && m.policia) leaveBiz();   // aceptaste en la mesa de entradas: salís a buscar el patrullero
   if (m.policia && O.o.station && !player.car) {   // te dan un patrullero en la puerta
     const s = O.o.station, c = makeCar(s.x + 7, (s.j + 1) * P - CURB, faceTo(1, 0), 'parked', 'policia'); c.police = true; c.prestado = true; enterCar(c);
   }
@@ -4824,7 +4827,7 @@ function objetivoMision() {   // { x, z, texto } para la flecha y la luz
   const m = mision; if (!m) return null;
   const jefe = m.origen === 'banda' ? GANGS[m.banda].zonas[0] : null;
   if (m.tipo === 'matar') { const falta = Object.keys(m.obj).filter(k => (m.cuenta[k] || 0) < m.obj[k]); const k = falta[0]; if (!k) return null; const Z = zonaMasCerca(k); return { x: Z.x, z: Z.z, texto: falta.map(k => 'BAJÁ ' + GANGS[k].name.replace('LOS ', '') + ' ' + (m.cuenta[k] || 0) + '/' + m.obj[k]).join(' · '), sinLuz: true }; }
-  if (m.tipo === 'robar') { if (m.stage === 'volver') return { x: jefe.x + 7.5, z: jefe.z + 7.5, texto: 'VOLVÉ CON EL JEFE' }; let b = null, bd = 1e9; for (const s of bizSpots) { if (robbedAt.has(s.id) && elapsed - robbedAt.get(s.id) < 150) continue; const d = Math.hypot(s.x - player.x, s.z - player.z); if (d < bd) { bd = d; b = s; } } return b && { x: b.x, z: b.z, texto: 'ROBÁ UN LOCAL' }; }
+  if (m.tipo === 'robar') { if (m.stage === 'volver') return { x: jefe.x + 7.5, z: jefe.z + 7.5, texto: 'VOLVÉ CON EL JEFE' }; let b = null, bd = 1e9; for (const s of bizSpots) { if (s.kind === 'comisaria' || (robbedAt.has(s.id) && elapsed - robbedAt.get(s.id) < 150)) continue; const d = Math.hypot(s.x - player.x, s.z - player.z); if (d < bd) { bd = d; b = s; } } return b && { x: b.x, z: b.z, texto: 'ROBÁ UN LOCAL' }; }
   if (m.tipo === 'entrega') return { x: m.destino.sx, z: m.destino.sz, texto: 'ENTREGÁ EL PAQUETE EN ' + m.destino.name };
   if (m.tipo === 'buscar') return m.stage === 'volver' ? { x: jefe.x + 7.5, z: jefe.z + 7.5, texto: 'LLEVALO CON EL JEFE' } : { x: m.destino.sx, z: m.destino.sz, texto: 'BUSCÁ AL PRIMO EN ' + m.destino.name };
   if (m.tipo === 'persecucion') { if (m.stage === 'ir') return { x: m.destino.sx, z: m.destino.sz, texto: 'PATRULLÁ ' + m.destino.name }; const f = m.fugado; return f && { x: f.x, z: f.z, texto: '¡FRENALO COMO SEA!' }; }
@@ -5167,7 +5170,7 @@ function spawnPatrol() {   // one or two officers walking a beat along the pavem
 function manStations() {   // guards at the door and a patrol car at the kerb whenever you come near a station
   for (const s of STATIONS) {
     const d = Math.hypot(s.x - player.x, s.z - player.z); if (d > 70) continue;
-    if (!s.mesa) mesaComisaria(s);
+    if (!s.spot) { s.spot = bizSpot('comisaria', s.i, s.j, s.x, s.z, 0, 1); s.spot.station = s; bizSpots.push(s.spot); }   // se puede entrar
     if (d < 26) continue;
     if (!peds.some(p => p.station === s)) for (const sx of [-1, 1]) {
       const p = makeCop(s.x + sx * 2.4, s.z, 0, 1); p.station = s; p.post = { x: s.x + sx * 2.4, z: s.z, face: faceTo(0, 1) }; p.rig.g.rotation.y = p.post.face;
@@ -5572,6 +5575,8 @@ const BIZ = {
     cash: [1800, 2600], pay: 13, clerks: 1, guards: 0, cust: [0, 2], alarm: 0.35, call: 0.35, arrive: 26, heat: 3, brave: 0.15, hello: '¡HOLA! ¿CARGASTE NAFTA?' },
   super:    { name: 'SUPERMERCADO', enter: 'ENTRAR AL SUPER', sign: ['#d62828', '#ffffff'], front: 0xd62828, awn: 0xd62828, uni: 0xd62828, wall: '#f6f2ea', trim: '#d62828', floor: 'vinyl', counter: 'white', W: 15, D: 11,
     cash: [3000, 4300], pay: 16, clerks: 2, guards: 1, gArm: 'bate', cust: [2, 4], alarm: 0.5, call: 0.4, arrive: 24, heat: 4, brave: 0.1, hello: '¡BIENVENIDO! HOY HAY OFERTAS' },
+  comisaria: { name: 'COMISARÍA', enter: 'ENTRAR A LA COMISARÍA', sign: ['#24345c', '#ffffff'], front: 0x24345c, awn: 0x24345c, uni: 0x24345c, wall: '#e6e8ee', trim: '#24345c', floor: 'vinyl', counter: 'wood', W: 14, D: 9,
+    cash: [0, 0], pay: 1, clerks: 0, guards: 0, cust: [1, 2], alarm: 0, call: 0, arrive: 12, heat: 11, brave: 0, noRobo: true, hello: '¿VIENE A HACER UNA DENUNCIA? SAQUE NÚMERO -_-' },
   muni:     { name: 'MUNICIPALIDAD', enter: 'ENTRAR A LA MUNICIPALIDAD', sign: ['#2f4a7a', '#ffc93c'], front: 0x2f4a7a, awn: 0x2f4a7a, uni: 0x2f4a7a, wall: '#ece6d6', trim: '#2f4a7a', floor: 'marble', counter: 'wood', W: 16, D: 11,
     cash: [5000, 7500], pay: 20, clerks: 3, guards: 2, cust: [2, 4], alarm: 0.75, call: 0.6, arrive: 20, heat: 7, brave: 0, hello: '¡VUELVA MAÑANA! ...¿O TRAE ALGO PARA NOSOTROS? ;)' },
   muniG:    { name: 'MUNICIPALIDAD', enter: 'ENTRAR A LA MUNICIPALIDAD', sign: ['#2f4a7a', '#ffc93c'], front: 0x2f4a7a, awn: 0x2f4a7a, uni: 0x2f4a7a, wall: '#ece6d6', trim: '#2f4a7a', floor: 'marble', counter: 'dark', W: 20, D: 13,
@@ -5773,23 +5778,268 @@ function roomPlant(R, x, z) {
   const lf = new THREE.Mesh(topGeo, treeMats[1]); lf.scale.setScalar(0.5); lf.position.set(x, 1.0, z); R.scene.add(lf);
   R.obs.push([x - 0.35, x + 0.35, z - 0.35, z + 0.35]);
 }
+/* ---------- interiores con varias habitaciones ----------
+   Cada local es un salón (W x D, el del mostrador, con la puerta a la calle en z = D/2) y, según el tipo, más cuartos alrededor
+   (`planoDe`). Las paredes interiores salen solas de los bordes de los cuartos y se cortan donde hay puertas.
+   La gente pasa de un cuarto a otro por las puertas (`roomRoute`), las paredes frenan los tiros y la vista (`R.muros`)
+   y la cámara no las atraviesa. Cada cuarto puede tener acciones (`R.acciones`: abrir celdas, caja fuerte, uniforme…). */
+const TIENDAS = new Set(['kiosco', 'almacen', 'farmacia', 'joyeria', 'cambio', 'nafta', 'super']);
+function planoDe(kind, W, D) {
+  const w2 = W / 2, d2 = D / 2, salon = { id: 'salon', r: [-w2, w2, -d2, d2] };
+  if (TIENDAS.has(kind)) return { b: [-w2, w2, -d2 - 4.5, d2], cuartos: [salon, { id: 'deposito', nombre: 'DEPÓSITO', r: [-w2, w2, -d2 - 4.5, -d2], piso: 'terra' }], puertas: [[w2 - 0.75, -d2, 'h', 1.1]] };
+  if (BIZ[kind] && BIZ[kind].bank) return { b: [-w2, w2, -d2 - 6, d2], cuartos: [salon, { id: 'gerencia', nombre: 'GERENCIA', r: [-w2, 0, -d2 - 6, -d2], piso: 'marble' }, { id: 'boveda', nombre: 'BÓVEDA', r: [0, w2, -d2 - 6, -d2], piso: 'vinyl' }],
+    puertas: [[w2 - 0.75, -d2, 'h', 1.1], [0, -d2 - 3, 'v', 1.1]] };
+  if (kind === 'muni' || kind === 'muniG') {
+    const xa = -w2 - 2.4, xb = -w2 - 7, z0 = -d2 - 7, t = (d2 - z0) / 3;
+    return { b: [xb, w2, z0, d2], cuartos: [salon, { id: 'pasillo', nombre: 'PASILLO', r: [xa, -w2, z0, d2], piso: 'vinyl' },
+      { id: 'of1', nombre: 'MESA DE ENTRADAS', r: [xb, xa, d2 - t, d2], piso: 'vinyl' }, { id: 'of2', nombre: 'OBRAS PÚBLICAS', r: [xb, xa, d2 - 2 * t, d2 - t], piso: 'vinyl' }, { id: 'of3', nombre: 'TESORERÍA', r: [xb, xa, z0, d2 - 2 * t], piso: 'vinyl' },
+      { id: 'despacho', nombre: 'INTENDENCIA', r: [-w2, w2 - 5, z0, -d2], piso: 'marble' }, { id: 'archivo', nombre: 'ARCHIVO', r: [w2 - 5, w2, z0, -d2], piso: 'vinyl' }],
+      puertas: [[-w2, d2 - 2, 'v', 1.2], [xa, d2 - t / 2, 'v', 1.1], [xa, d2 - 1.5 * t, 'v', 1.1], [xa, d2 - 2.5 * t, 'v', 1.1], [-w2, z0 + 3.5, 'v', 1.2], [w2 - 5, z0 + 3.5, 'v', 1.1]] };
+  }
+  if (kind === 'comisaria') return { b: [-15, 14, -12.5, d2], cuartos: [salon,
+      { id: 'oficinas', nombre: 'OFICINAS', r: [-15, -7, -4.5, 4.5], piso: 'vinyl' }, { id: 'despacho', nombre: 'COMISARIO', r: [-15, -7, -12.5, -4.5], piso: 'marble' },
+      { id: 'pasillo', nombre: 'PASILLO', r: [-7, 7, -6.9, -4.5], piso: 'vinyl' }, { id: 'calabozo', nombre: 'CALABOZO', r: [-7, 3, -12.5, -6.9], piso: 'terra' },
+      { id: 'armeria', nombre: 'ARMERÍA', r: [3, 7, -12.5, -6.9], piso: 'vinyl' }, { id: 'vestuario', nombre: 'VESTUARIO', r: [7, 14, -4.5, 4.5], piso: 'checker' }, { id: 'descanso', nombre: 'DESCANSO', r: [7, 14, -12.5, -4.5], piso: 'vinyl' }],
+    puertas: [[5.6, -4.5, 'h', 1.2], [-7, -3.6, 'v', 1.1], [7, -3.6, 'v', 1.1], [-11, -4.5, 'h', 1.2], [-2, -6.9, 'h', 1.4], [5, -6.9, 'h', 1.1], [7, -5.7, 'v', 1.1]] };
+  return null;
+}
+function cuartoActor(R, a) {   // en el marco de una puerta sigue contando el cuarto de donde venía (si no, va y vuelve)
+  for (const c of R.cuartos) if (a.x >= c.r[0] + 0.35 && a.x <= c.r[1] - 0.35 && a.z >= c.r[2] + 0.35 && a.z <= c.r[3] - 0.35) { a.cuarto = c; return c; }
+  return a.cuarto || cuartoDe(R, a.x, a.z);
+}
+const cuartoDe = (R, x, z) => { for (const c of R.cuartos) if (x >= c.r[0] - 0.05 && x <= c.r[1] + 0.05 && z >= c.r[2] - 0.05 && z <= c.r[3] + 0.05) return c; return null; };
+function armarPlano(R, plano, put, wm) {
+  const H = R.H, [bx0, bx1, bz0, bz1] = plano.b;
+  R.cuartos = plano.cuartos; R.puertas = plano.puertas.map(([x, z, o, w]) => ({ x, z, o, w }));
+  for (const c of R.cuartos.slice(1)) { const [x0, x1, z0, z1] = c.r; put(tbox(x1 - x0, 0.1, z1 - z0, roomFloorMat(c.piso || 'vinyl'), 2.56), (x0 + x1) / 2, -0.05, (z0 + z1) / 2); }
+  /* paredes: bordes de cuartos que no son la fachada, juntados por línea y cortados por las puertas */
+  const lineas = new Map(), sumar = (k, a, b) => { let l = lineas.get(k); if (!l) lineas.set(k, l = []); l.push([Math.min(a, b), Math.max(a, b)]); };
+  for (const c of R.cuartos) {
+    const [x0, x1, z0, z1] = c.r;
+    if (Math.abs(z0 - bz0) > 0.01) sumar('h' + z0, x0, x1); if (Math.abs(z1 - bz1) > 0.01) sumar('h' + z1, x0, x1);
+    if (Math.abs(x0 - bx0) > 0.01) sumar('v' + x0, z0, z1); if (Math.abs(x1 - bx1) > 0.01) sumar('v' + x1, z0, z1);
+  }
+  const marco = mat(0x3a3048);
+  for (const [k, l] of lineas) {
+    const o = k[0], c = +k.slice(1); l.sort((p, q) => p[0] - q[0]);
+    const m = []; for (const s of l) { const u = m[m.length - 1]; if (u && s[0] <= u[1] + 0.01) u[1] = Math.max(u[1], s[1]); else m.push(s.slice()); }
+    let piezas = m;
+    for (const p of R.puertas) if (p.o === o && Math.abs((o === 'h' ? p.z : p.x) - c) < 0.01) {
+      const pc = o === 'h' ? p.x : p.z, a = pc - p.w / 2, b = pc + p.w / 2, nuevas = [];
+      for (const [s, e] of piezas) { if (b <= s || a >= e) { nuevas.push([s, e]); continue; } if (a > s) nuevas.push([s, a]); if (b < e) nuevas.push([b, e]); }
+      piezas = nuevas;
+      R.dinteles.push(o === 'h' ? [p.x - p.w / 2, p.x + p.w / 2, p.z - 0.15, p.z + 0.15] : [p.x - 0.15, p.x + 0.15, p.z - p.w / 2, p.z + p.w / 2]);   // la cámara (que va alta) no pasa por arriba de la puerta
+      if (o === 'h') { put(box(p.w + 0.1, H - 2.5, 0.22, wm), p.x, (H + 2.5) / 2, p.z); for (const s of [-1, 1]) put(box(0.1, 2.5, 0.26, marco), p.x + s * p.w / 2, 1.25, p.z); }
+      else { put(box(0.22, H - 2.5, p.w + 0.1, wm), p.x, (H + 2.5) / 2, p.z); for (const s of [-1, 1]) put(box(0.26, 2.5, 0.1, marco), p.x, 1.25, p.z + s * p.w / 2); }
+    }
+    for (const [s, e] of piezas) {
+      if (e - s < 0.05) continue;
+      const b = o === 'h' ? [s, e, c - 0.1, c + 0.1] : [c - 0.1, c + 0.1, s, e];
+      if (o === 'h') put(tbox(e - s, H, 0.2, wm, H), (s + e) / 2, H / 2, c); else put(tbox(0.2, H, e - s, wm, H), c, H / 2, (s + e) / 2);
+      R.obs.push(b); R.muros.push(b);
+    }
+  }
+  /* las puertas unen cuartos; arriba de cada una, un cartel con el nombre del cuarto al que lleva */
+  for (const p of R.puertas) {
+    const [ax, az, bx, bz] = p.o === 'h' ? [p.x, p.z - 0.6, p.x, p.z + 0.6] : [p.x - 0.6, p.z, p.x + 0.6, p.z];
+    p.a = cuartoDe(R, ax, az); p.b = cuartoDe(R, bx, bz);
+    for (const [desde, hacia, sx, sz] of [[p.a, p.b, ax, az], [p.b, p.a, bx, bz]]) {
+      if (!hacia || !hacia.nombre || !desde) continue;
+      const lb = box(Math.max(1.6, hacia.nombre.length * 0.16), 0.32, 0.04, labelMat(hacia.nombre, '#2a2633', '#fff4e2'));
+      const dx = sx - p.x, dz = sz - p.z; put(lb, p.x + dx * 0.2, 2.82, p.z + dz * 0.2); lb.rotation.y = Math.atan2(dx, dz);
+    }
+  }
+}
+function siguientePuerta(R, de, a) {   // la primera puerta del camino más corto de un cuarto a otro
+  const k = de.id + '>' + a.id; R.rutas = R.rutas || {}; if (k in R.rutas) return R.rutas[k];
+  const prev = new Map([[de, null]]), cola = [de];
+  while (cola.length) { const c = cola.shift(); if (c === a) break; for (const p of R.puertas) { const o = p.a === c ? p.b : p.b === c ? p.a : null; if (o && !prev.has(o)) { prev.set(o, [c, p]); cola.push(o); } } }
+  let c = a, pta = null; while (prev.get(c)) { const [pc, p] = prev.get(c); pta = p; c = pc; }
+  return (R.rutas[k] = prev.has(a) ? pta : null);
+}
+function rayoMuros(R, x0, z0, dx, dz, conDinteles) {   // distancia (en múltiplos de (dx,dz)) hasta la primera pared
+  let best = Infinity;
+  for (const b of conDinteles ? R.muros.concat(R.dinteles) : R.muros) {
+    let t0 = -Infinity, t1 = Infinity;
+    if (Math.abs(dx) < 1e-9) { if (x0 < b[0] || x0 > b[1]) continue; } else { let a = (b[0] - x0) / dx, c = (b[1] - x0) / dx; if (a > c) [a, c] = [c, a]; t0 = Math.max(t0, a); t1 = Math.min(t1, c); }
+    if (Math.abs(dz) < 1e-9) { if (z0 < b[2] || z0 > b[3]) continue; } else { let a = (b[2] - z0) / dz, c = (b[3] - z0) / dz; if (a > c) [a, c] = [c, a]; t0 = Math.max(t0, a); t1 = Math.min(t1, c); }
+    if (t1 >= Math.max(0, t0) && t1 > 0) best = Math.min(best, Math.max(0, t0));
+  }
+  return best;
+}
+const muroEntre = (R, x0, z0, x1, z1) => rayoMuros(R, x0, z0, x1 - x0, z1 - z0) < 1;
+function cercano(R, a, filtro) { let b = null, bd = 1e9; for (const o of R.actors) { if (o === a || o.st === 'ko' || !filtro(o)) continue; const d = Math.hypot(o.x - a.x, o.z - a.z); if (d < bd) { bd = d; b = o; } } return b; }
+
+/* muebles */
+function escritorio(R, put, x, z, rot, compu = true) {
+  const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = rot || 0; R.scene.add(g);
+  const add = (m, px, py, pz) => { m.position.set(px, py, pz); g.add(m); };
+  add(box(1.6, 0.08, 0.8, woodMat), 0, 0.76, 0); for (const s of [-1, 1]) add(box(0.08, 0.76, 0.7, woodMat), s * 0.74, 0.38, 0);
+  if (compu) { add(box(0.55, 0.38, 0.05, mat(0x2b2838)), 0, 1.0, -0.2); add(box(0.48, 0.3, 0.02, basic(0x5b8bd9)), 0, 1.0, -0.17); add(box(0.45, 0.03, 0.18, mat(0x3a3a44)), 0, 0.81, 0.12); }
+  add(box(0.3, 0.06, 0.22, mat(0xf4f1ea)), 0.5, 0.82, 0.05);
+  add(box(0.5, 0.08, 0.5, mat(0x2b2838)), 0, 0.45, 0.65); add(box(0.5, 0.6, 0.08, mat(0x2b2838)), 0, 0.75, 0.88);   // silla
+  roomRect(R, x, z, 1.7, 0.85, rot);
+}
+function armario(R, put, x, z, w, rot, col) { const m = put(box(w, 2, 0.5, mat(col || 0x9aa3ad)), x, 1, z, rot); roomRect(R, x, z, w, 0.5, rot); for (let k = 1; k < w / 0.45; k++) { const l = box(0.02, 1.9, 0.02, mat(0x3a3a44)); l.position.set(-w / 2 + k * 0.45, 0, 0.26); m.add(l); } return m; }
+function cajaFuerteV(R, put, x, z, rot) { put(box(1.1, 1.3, 0.8, mat(0x5a5f6a)), x, 0.65, z, rot); put(new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.06, 16), mat(0xc9ccd2)), x, 0.75, z + 0.42).rotation.x = PI / 2; roomRect(R, x, z, 1.1, 0.8, rot); }
+function accion(R, x, z, label, fn, cond, r = 1.6) { R.acciones.push({ x, z, r, label, fn, cond }); }
+/* abrir algo que tarda (caja fuerte, bóveda): hay que quedarse cerca */
+function abrir(R, x, z, seg, total, nombre, alAbrir) {
+  if (R.abriendo) return;
+  R.abriendo = { x, z, t: seg, seg, total, nombre, alAbrir }; sfx('click');
+}
+function updateAbriendo(dt) {
+  const R = room, A = R && R.abriendo; if (!A) return;
+  if (Math.hypot(R.px - A.x, R.pz - A.z) > 2.4) { R.abriendo = null; pop('¡LO DEJASTE A MEDIAS!', R.px, 2.6, R.pz, 'got'); return; }
+  A.t -= dt; A.tick = (A.tick || 0) - dt; if (A.tick <= 0) { sfx('click'); A.tick = 0.45; }
+  if (A.t <= 0) {
+    R.abriendo = null; sfx('ding'); if (A.alAbrir) A.alAbrir();
+    const n = 4; for (let k = 0; k < n; k++) { const x = A.x + rand(-1, 1), z = A.z + rand(0.6, 1.4), m = box(0.5, 0.36, 0.36, bagMat); m.position.set(x, 0.18, z); R.scene.add(m); R.botin.push({ m, x, z, amt: Math.round(A.total / n / 10) * 10 }); }
+    pop('¡' + A.nombre + ' ABIERTA!', A.x, 2.4, A.z, 'got');
+  }
+}
+/* disfraz: el uniforme del vestuario de la comisaría */
+function ponerUniforme(si) {
+  const r = player.rig; r.uniformeOrig = r.uniformeOrig || [r.mats[0].color.getHex(), r.mats[1].color.getHex()];
+  const c = si ? 0x24345c : null; r.mats[0].color.setHex(si ? c : r.uniformeOrig[0]); r.mats[1].color.setHex(si ? c : r.uniformeOrig[1]);
+  player.disfraz = si;
+  if (si && wanted.level <= 2) { wanted.heat = 0; wanted.pending = 0; wanted.unseen = 0; setWantedLevel(); drawWanted(); showZone('CON EL UNIFORME NADIE TE RECONOCE ;)'); }
+  else showZone(si ? 'TE PUSISTE EL UNIFORME' : 'TE SACASTE EL UNIFORME');
+}
+function comisariaHostil(R, frases) {
+  if (R.hostil) return; R.hostil = true;
+  for (const a of R.actors) {
+    if (a.st === 'ko') continue;
+    if (a.role === 'cop') { setSt(a, 'shoot'); a.speed = 2; a.cd = rand(0.4, 1.4); }
+    else if (a.role === 'customer') setSt(a, Math.random() < 0.5 ? 'down' : 'flee');
+  }
+  const c = R.actors.find(a => a.role === 'cop' && a.st !== 'ko'); if (c) roomSay(c, frases || ['¡ALERTA! ¡ADENTRO!', '¡QUE NO SALGA VIVO! >:(', '¡AL SUELO!']);
+  if (settings.police) forceWanted(Math.max(wanted.heat, 11));
+  updateShootBtn();
+}
+function presoRig() { const r = makePerson({ shirt: 0xef7a2c, skin: pick(SKINS), pants: 0xef7a2c, hair: pick(HAIRS) }); r.tough = true; return r; }
+function abrirCeldas(R) {
+  if (R.celdasAbiertas) return; R.celdasAbiertas = true;
+  for (const c of R.celdas) { R.obs.splice(R.obs.indexOf(c.obs), 1); c.puerta.rotation.y = 1.4; c.puerta.position.x += 0.55; c.puerta.position.z += 0.5; }
+  sfx('clank'); pop('¡LAS CELDAS ESTÁN ABIERTAS!', R.px, 2.8, R.pz, 'got');
+  const cops = R.actors.filter(a => a.role === 'cop' && a.st !== 'ko');
+  R.actors.filter(a => a.role === 'preso').forEach((a, i) => {
+    a.libre = true; a.speed = 1.8;
+    if (Math.random() < 0.45) { const g = makeGun('pistola'); g.position.y = -0.66; a.rig.armR.add(g); setSt(a, 'shoot'); } else { if (Math.random() < 0.5) hold(a.rig, pick(['bate', 'cano'])); setSt(a, 'fight'); }
+    a.foe = cops.length ? pick(cops) : null;
+    if (i < 3) setTimeout(() => { if (room === R) roomSay(a, ['¡LIBERTAD!', '¡VAMOS, MUCHACHOS!', '¡AHORA LES TOCA A USTEDES! >:(', '¡GRACIAS, HERMANO! XD']); }, 300 + i * 400);
+  });
+  comisariaHostil(R, ['¡SE ESCAPAN LOS PRESOS!', '¡TODOS A LOS CALABOZOS!']);
+  for (const a of cops) if (Math.random() < 0.5) { const p = cercano(R, a, o => o.role === 'preso'); if (p) a.foe = p; }
+}
+/* lo que hay en cada cuarto (y quién) */
+function amueblarPlano(R, kind, put) {
+  const B = R.B, W = R.W, D = R.D, w2 = W / 2, d2 = D / 2, ex = R.extras;
+  const cuarto = id => R.cuartos.find(c => c.id === id);
+  if (TIENDAS.has(kind)) {   // depósito: cajas apiladas, estanterías y la caja chica
+    const z0 = -d2 - 4.5;
+    for (let k = 0; k < 5; k++) { const x = -w2 + 0.7 + k * 1.1, h = 1 + (k % 3) * 0.5; if (x > w2 - 1.6) break; put(box(0.9, h, 0.9, lam(woodCv, 0xc9a070)), x, h / 2, z0 + 0.6); R.obs.push([x - 0.45, x + 0.45, z0 + 0.15, z0 + 1.05]); }
+    roomShelf(R, -w2 + 0.4, -d2 - 2.4, 2.4, 0.5, 2, PI / 2, GOODS[kind] || GOODS.kiosco);
+    cajaFuerteV(R, put, w2 - 0.9, z0 + 0.7, 0);
+    accion(R, w2 - 0.9, z0 + 1.6, 'ABRIR LA CAJA CHICA', () => abrir(R, w2 - 0.9, z0 + 0.9, 3.5, Math.round(rand(500, 900)), 'CAJA CHICA', () => { R.cajaUsada = true; if (!R.heist && !R.B.noRobo) startHeist('hit'); }), () => !R.cajaUsada, 1.5);
+  }
+  if (B.bank) {
+    const z0 = -d2 - 6, bov = cuarto('boveda');
+    put(box(2.4, 2.4, 0.3, mat(0x9aa3ad)), w2 / 2, 1.3, z0 + 0.16); put(new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 0.12, 20), mat(0xc9ccd2)), w2 / 2, 1.3, z0 + 0.36).rotation.x = PI / 2;
+    for (let k = 0; k < 3; k++) { put(box(0.9, 0.5, 0.5, bagMat), 0.9 + k * 1.0, 0.25, z0 + 1.4); }
+    R.obs.push([0.4, 3.4, z0 + 1.1, z0 + 1.7]); armario(R, put, w2 - 0.35, -d2 - 3, 2.4, PI / 2, 0x7a808c);
+    accion(R, w2 / 2, z0 + 1.9, 'ABRIR LA BÓVEDA', () => { abrir(R, w2 / 2, z0 + 0.7, 6, { 1: 4000, 2: 8000, 3: 15000 }[B.bank], 'BÓVEDA', () => { R.cajaUsada = true; if (!R.heist) startHeist('hit'); triggerAlarm(R, 8); }); }, () => !R.cajaUsada, 1.8);
+    escritorio(R, put, -w2 / 2, z0 + 2.2, PI); armario(R, put, -w2 + 0.35, -d2 - 3, 2, PI / 2, 0x6b4a32);
+    ex.push({ rol: 'oficinista', rig: () => staffRig(B.uni), x: -w2 / 2, z: z0 + 1.2, face: 0 });
+    void bov;
+  }
+  if (kind === 'muni' || kind === 'muniG') {
+    const G = kind === 'muniG', z0 = -d2 - 7;
+    for (const id of ['of1', 'of2', 'of3']) {   // tres oficinas con su empleado
+      const c = cuarto(id), [x0, x1, za, zb] = c.r, cx = (x0 + x1) / 2, cz = (za + zb) / 2;
+      escritorio(R, put, cx - 0.2, cz, -PI / 2); armario(R, put, cx - 0.6, za + 0.3, 2.2, 0, 0x7a808c); roomPlant(R, x1 - 0.5, zb - 0.5);
+      ex.push({ rol: 'oficinista', rig: () => staffRig(pick([0x5b6aa8, 0x8a8494, 0xd9cfbd])), x: cx - 1.4, z: cz, face: faceTo(1, 0) });
+    }
+    const dsp = cuarto('despacho'), [dx0, dx1] = dsp.r, dcx = (dx0 + dx1) / 2;   // el despacho del intendente
+    escritorio(R, put, dcx, z0 + 3, PI, false); put(box(2.6, 0.06, 1.2, mat(0x3a2a20)), dcx, 0.8, z0 + 3);
+    put(box(1.6, 1.1, 0.06, labelMat('EL INTENDENTE', '#2f4a7a', '#ffc93c')), dcx, 2.4, z0 + 0.04);
+    for (let k = 0; k < 5; k++) put(box(0.6, 0.4, 0.4, bagMat), dx1 - 0.6 - k * 0.65, 0.2, z0 + 0.4);
+    roomBench(R, dcx, -d2 - 0.6, 2.4, 0); cajaFuerteV(R, put, dx0 + 1, z0 + 0.6, 0);
+    accion(R, dx0 + 1, z0 + 1.6, 'ABRIR LA CAJA FUERTE', () => abrir(R, dx0 + 1, z0 + 0.8, 5, G ? 7000 : 3000, 'CAJA FUERTE', () => { R.cajaUsada = true; if (!R.heist) startHeist('hit'); }), () => !R.cajaUsada, 1.6);
+    ex.push({ rol: 'oficinista', rig: () => makePerson({ shirt: 0x1d1b2e, skin: pick(SKINS), pants: 0x1d1b2e, hair: 0x8a8494, wide: 1.2 }), x: dcx, z: z0 + 1.8, face: 0, intendente: true });
+    const arc = cuarto('archivo'), [ax0, ax1] = arc.r;
+    for (let k = 0; k < 3; k++) roomShelf(R, ax0 + 0.9 + k * 1.4, z0 + 3.5, 4, 0.45, 2.2, PI / 2, [0xe8dcb5, 0xc9b27a, 0xf4f1ea, 0x8a6a44]);
+    void ax1;
+  }
+  if (kind === 'comisaria') {
+    accion(R, 0, R.cz + 1.1, 'TRABAJAR PARA LA POLICÍA', () => ofrecerMision({ tipo: 'policia', station: R.spot.station }), () => !R.hostil && wanted.level === 0 && !mision && !job, 1.4);
+    ex.push({ rol: 'cop', rig: copRig, x: 0, z: R.cz - 0.95, face: PI });
+    for (const [x, z] of [[-13, 2], [-9.5, 2], [-13, -1.6], [-9.5, -1.6]]) escritorio(R, put, x, z, PI);   // oficinas
+    ex.push({ rol: 'cop', rig: copRig, x: -13, z: 2.7, face: PI }, { rol: 'cop', rig: copRig, x: -9.5, z: -0.9, face: PI });
+    armario(R, put, -14.7, -2.8, 2.4, PI / 2, 0x7a808c);
+    escritorio(R, put, -11, -9.5, PI, false); put(box(2.4, 0.06, 1.1, mat(0x3a2a20)), -11, 0.8, -9.5);   // el comisario
+    put(box(1.8, 1.1, 0.06, labelMat('COMISARIO', '#24345c', '#ffc93c')), -11, 2.4, -12.45);
+    cajaFuerteV(R, put, -14.3, -11.8, PI / 2);
+    accion(R, -13.4, -11.8, 'ABRIR LA CAJA FUERTE', () => abrir(R, -14, -11.8, 5, 3500, 'CAJA FUERTE', () => { R.cajaUsada = true; comisariaHostil(R, ['¡LA PLATA DE LOS ALLANAMIENTOS!', '¡ESO ES NUESTRO! >:(']); }), () => !R.cajaUsada, 1.6);
+    ex.push({ rol: 'cop', rig: () => { const r = copRig(); r.body.scale.multiplyScalar(1.1); return r; }, x: -11, z: -10.6, face: 0, hp: 9 });
+    /* calabozo: tres celdas con rejas y presos */
+    R.celdas = [];
+    const barra = mat(0x5a5f6a), zc = -10.2;
+    for (const [x0, x1] of [[-7, -3.6], [-3.6, -0.2], [-0.2, 3]]) {
+      const cx = (x0 + x1) / 2, w = x1 - x0;
+      for (let x = x0 + 0.15; x < x1 - 0.1; x += 0.22) if (Math.abs(x - (x0 + 0.95)) > 0.55) put(box(0.05, 2.6, 0.05, barra), x, 1.3, zc);
+      put(box(w, 0.08, 0.08, barra), cx, 2.6, zc); put(box(w, 0.08, 0.08, barra), cx, 0.1, zc);
+      const puerta = new THREE.Group(); puerta.position.set(x0 + 0.95, 0, zc); for (let k = -2; k <= 2; k++) { const b = box(0.05, 2.5, 0.05, barra); b.position.set(k * 0.2, 1.25, 0); puerta.add(b); } R.scene.add(puerta);
+      const ob = [x0, x1, zc - 0.08, zc + 0.08]; R.obs.push(ob); R.celdas.push({ obs: ob, puerta });
+      put(box(w - 0.4, 0.4, 0.6, mat(0x8a8494)), cx, 0.2, -12.1); R.obs.push([x0 + 0.2, x1 - 0.2, -12.5, -11.8]);
+      if (x1 < 3) { put(box(0.15, 3.6, 2.3, mat(0xb8bcc4)), x1, 1.8, -11.35); const m = [x1 - 0.08, x1 + 0.08, -12.5, zc]; R.obs.push(m); R.muros.push(m); }
+      const n = Math.random() < 0.5 ? 1 : 2; for (let k = 0; k < n; k++) ex.push({ rol: 'preso', rig: presoRig, x: cx + (k ? 0.7 : -0.5), z: -11.2, face: 0 });
+    }
+    put(box(0.6, 0.8, 0.12, mat(0x3a3a44)), 2.4, 1.4, -6.98); put(box(0.12, 0.3, 0.12, basic(0xd62828)), 2.4, 1.5, -7.06);
+    accion(R, 2.4, -7.6, 'ABRIR LAS CELDAS', () => abrirCeldas(R), () => !R.celdasAbiertas, 1.3);
+    /* armería */
+    for (let k = 0; k < 3; k++) { const x = 3.7 + k * 1.2; put(box(1, 1.8, 0.3, mat(0x3a3a44)), x, 1.1, -12.3); for (let j = 0; j < 3; j++) { const gm = makeGun(j % 2 ? 'fusil' : 'metralleta'); gm.rotation.z = PI / 2; gm.scale.setScalar(1.3); gm.position.set(x - 0.1, 0.7 + j * 0.5, -12.1); R.scene.add(gm); } }
+    R.obs.push([3, 7, -12.5, -12.05]); put(box(1, 0.6, 0.6, mat(0x5a6a3a)), 6.3, 0.3, -8); R.obs.push([5.8, 6.8, -8.3, -7.7]);
+    accion(R, 5, -11.2, 'AGARRAR ARMAS', () => {
+      R.armasUsadas = true; equipGun('metralleta', false); equipGun('granada', false); player.guns.granada.ammo = Math.max(player.guns.granada.ammo, 4); equipGun('fusil', false);
+      for (const k of ['fusil', 'metralleta']) player.guns[k].reserve += GUNS[k].ammo * 2;
+      updateShootBtn(); sfx('pick'); pop('¡ARSENAL COMPLETO! XD', R.px, 2.8, R.pz, 'got');
+      if (R.actors.some(a => a.role === 'cop' && a.st !== 'ko')) comisariaHostil(R, ['¡ESTÁ VACIANDO LA ARMERÍA!', '¡ESE NO ES DE LOS NUESTROS!']);
+    }, () => !R.armasUsadas, 1.6);
+    /* vestuario */
+    for (let k = 0; k < 6; k++) armario(R, put, 8 + k * 1.0, 4.2, 0.9, PI, 0x5b6aa8);
+    roomBench(R, 10.5, 1.5, 3, 0); roomBench(R, 10.5, -1.5, 3, 0);
+    accion(R, 10.5, 3.2, 'PONERTE EL UNIFORME', () => ponerUniforme(true), () => !player.disfraz, 1.6);
+    accion(R, 10.5, 3.2, 'SACARTE EL UNIFORME', () => ponerUniforme(false), () => player.disfraz, 1.6);
+    /* descanso */
+    put(new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 0.06, 16), woodMat), 10.5, 0.78, -8.5); put(box(0.12, 0.76, 0.12, woodMat), 10.5, 0.38, -8.5); R.obs.push([9.7, 11.3, -9.3, -7.7]);
+    put(box(0.7, 1.6, 0.6, mat(0x2b2838)), 13.5, 0.8, -12); put(box(0.4, 0.2, 0.05, basic(0xd62828)), 13.5, 1.2, -11.68); R.obs.push([13.1, 13.9, -12.4, -11.6]);
+    roomBench(R, 8, -10.5, 2.6, PI / 2); put(box(1.2, 0.8, 0.06, labelMat('NO ROBAR LAS DONAS', '#f4f1ea', '#24345c')), 10.5, 2.3, -12.45);
+    ex.push({ rol: 'cop', rig: copRig, x: 11.5, z: -8.5, face: faceTo(-1, 0) });
+    if (Math.random() < 0.6) ex.push({ rol: 'cop', rig: copRig, x: 12.5, z: 0, face: faceTo(-1, 0) });
+  }
+}
+
 function buildRoom(kind) {
   const B = BIZ[kind], W = B.W, D = B.D, H = 3.6, rs = new THREE.Scene();
   rs.background = new THREE.Color(0x1d1b2e);
   rs.add(new THREE.HemisphereLight(0xfff6e6, 0x6a6070, 1.0));
   const dl = new THREE.DirectionalLight(0xfff0d8, 0.4); dl.position.set(3, 8, 5); rs.add(dl);
   const R = { scene: rs, kind, B, W, D, H, obs: [], clerkSpots: [], guardSpots: [], browse: [], actors: [], bags: [], fx: [], heist: null,
-    alarmT: null, copsIn: false, chaseT: null, px: 0, pz: D / 2 - 2.0, bellT: 0, talkT: 0, spot: null };
+    alarmT: null, copsIn: false, chaseT: null, px: 0, pz: D / 2 - 2.0, bellT: 0, talkT: 0, spot: null, muros: [], dinteles: [], acciones: [], botin: [], extras: [], cuartos: null, abriendo: null };
   const put = (m, x, y, z, ry) => { m.position.set(x, y, z); if (ry) m.rotation.y = ry; rs.add(m); return m; };
   const wm = roomWallMat(kind), cz = -D / 2 + 2.1, cw = W - 1.3, ccx = -0.65, G = GOODS[kind] || GOODS.kiosco;
   R.cz = cz; R.gapX = W / 2 - 0.65;
+  const plano = planoDe(kind, W, D), [bx0, bx1, bz0] = R.b = plano ? plano.b : [-W / 2, W / 2, -D / 2, D / 2];
   put(tbox(W, 0.1, D, roomFloorMat(B.floor), 2.56), 0, -0.05, 0);
-  const ce = new THREE.Mesh(onceGeo(new THREE.PlaneGeometry(W, D)), mat(0xf2eee6)); ce.rotation.x = PI / 2; put(ce, 0, H, 0);
-  for (let x = -W / 2 + 1.6; x < W / 2 - 0.8; x += 2.8) for (let z = -D / 2 + 1.4; z < D / 2 - 0.5; z += 2.4) put(box(1.3, 0.06, 0.34, lampHeadMat), x, H - 0.04, z);
-  put(tbox(W + 0.4, H, 0.2, wm, H), 0, H / 2, -D / 2 - 0.1);
-  for (const sx of [-1, 1]) put(tbox(0.2, H, D, wm, H), sx * (W / 2 + 0.1), H / 2, 0);
+  const ce = new THREE.Mesh(onceGeo(new THREE.PlaneGeometry(bx1 - bx0, D / 2 - bz0)), mat(0xf2eee6)); ce.rotation.x = PI / 2; put(ce, (bx0 + bx1) / 2, H, (bz0 + D / 2) / 2);
+  for (let x = bx0 + 1.6; x < bx1 - 0.8; x += 2.8) for (let z = bz0 + 1.4; z < D / 2 - 0.5; z += 2.4) put(box(1.3, 0.06, 0.34, lampHeadMat), x, H - 0.04, z);
+  put(tbox(bx1 - bx0 + 0.4, H, 0.2, wm, H), (bx0 + bx1) / 2, H / 2, bz0 - 0.1);
+  for (const x of [bx0 - 0.1, bx1 + 0.1]) put(tbox(0.2, H, D / 2 - bz0, wm, H), x, H / 2, (bz0 + D / 2) / 2);
+  R.muros.push([bx0 - 0.3, bx1 + 0.3, bz0 - 0.3, bz0], [bx0 - 0.3, bx0, bz0 - 0.3, D / 2 + 0.3], [bx1, bx1 + 0.3, bz0 - 0.3, D / 2 + 0.3], [bx0 - 0.3, bx1 + 0.3, D / 2, D / 2 + 0.3]);
   const seg = W / 2 + 0.2 - 0.9;   // front wall: a door in the middle and a window either side
-  for (const sx of [-1, 1]) { put(tbox(seg, H, 0.2, wm, H), sx * (0.9 + seg / 2), H / 2, D / 2 + 0.1); put(box(Math.min(2.6, seg - 0.7), 1.7, 0.04, nightWinMat), sx * (0.9 + seg / 2), 1.65, D / 2 - 0.02); }
+  for (const sx of [-1, 1]) { const L = seg + (sx < 0 ? -W / 2 - bx0 : bx1 - W / 2); put(tbox(L, H, 0.2, wm, H), sx * (0.9 + L / 2), H / 2, D / 2 + 0.1); put(box(Math.min(2.6, seg - 0.7), 1.7, 0.04, nightWinMat), sx * (0.9 + seg / 2), 1.65, D / 2 - 0.02); }
+  if (plano) armarPlano(R, plano, put, wm);
   put(box(1.8, H - 2.7, 0.2, mat(0x2a2633)), 0, (H + 2.7) / 2, D / 2 + 0.1);
   put(box(1.7, 2.7, 0.04, bizDoorMat), 0, 1.35, D / 2 + 0.02);
   put(box(1.1, 0.32, 0.05, labelMat('SALIDA', '#2f9a5a', '#ffffff')), 0, 3.0, D / 2 - 0.03);
@@ -5869,6 +6119,7 @@ function buildRoom(kind) {
   if (B.guards > 2) R.guardSpots.push({ x: W / 2 - 1.0, z: cz + 1.4, face: faceTo(-1, 0) });
   for (let x = -W / 2 + 0.8; x <= W / 2 - 0.8; x += 1.1) for (let z = cz + 1.1; z <= D / 2 - 1.3; z += 0.9)
     if (!R.obs.some(b => x > b[0] - 0.45 && x < b[1] + 0.45 && z > b[2] - 0.45 && z < b[3] + 0.45)) R.browse.push({ x, z });
+  if (plano) amueblarPlano(R, kind, put);
   return R;
 }
 
@@ -5889,10 +6140,26 @@ function roomActor(R, rig, role, x, z, face) {
 }
 const setSt = (a, st) => { a.st = st; a.t = 0; };
 function roomClamp(R, o, half) {
-  o.x = clamp(o.x, -R.W / 2 + half, R.W / 2 - half); o.z = clamp(o.z, -R.D / 2 + half, R.D / 2 - half);
+  o.x = clamp(o.x, R.b[0] + half, R.b[1] - half); o.z = clamp(o.z, R.b[2] + half, R.D / 2 - half);
   for (const b of R.obs) pushOut(o, b, half);
 }
-function roomRoute(R, a, tx, tz) {   // go round the end of the counter when you are on the other side of it
+function roomRoute(R, a, tx, tz) {   // de cuarto en cuarto por las puertas; en el salón, rodeando el mostrador
+  if (R.cuartos) {
+    const ca = cuartoActor(R, a), ct = cuartoDe(R, tx, tz);
+    if (ca && ct && ca !== ct) {
+      const p = siguientePuerta(R, ca, ct);
+      if (p) {
+        const h = p.o === 'h', otro = p.a === ca ? p.b : p.a, sg = h ? Math.sign((otro.r[2] + otro.r[3]) - (ca.r[2] + ca.r[3])) || 1 : Math.sign((otro.r[0] + otro.r[1]) - (ca.r[0] + ca.r[1])) || 1;   // para qué lado se cruza
+        const en = h ? Math.abs(a.x - p.x) < p.w / 2 - 0.2 && Math.abs(a.z - p.z) < 0.75 : Math.abs(a.z - p.z) < p.w / 2 - 0.2 && Math.abs(a.x - p.x) < 0.75;
+        const w = en ? (h ? [p.x, p.z + sg * 1.1] : [p.x + sg * 1.1, p.z]) : (h ? [p.x, p.z - sg * 0.6] : [p.x - sg * 0.6, p.z]);
+        return ca === R.cuartos[0] && !en ? rodearMostrador(R, a, w[0], w[1]) : w;
+      }
+    }
+    if (ca && ca !== R.cuartos[0]) return [tx, tz];
+  }
+  return rodearMostrador(R, a, tx, tz);
+}
+function rodearMostrador(R, a, tx, tz) {   // go round the end of the counter when you are on the other side of it
   const ab = a.z < R.cz, tb = tz < R.cz;
   if (ab === tb) return [tx, tz];
   if (Math.abs(a.x - R.gapX) > 0.35) return [R.gapX, ab ? R.cz - 0.85 : R.cz + 0.85];
@@ -5903,10 +6170,15 @@ function roomStep(R, a, tx, tz, sp, dt, run) {
   if (d < 0.05) { walkPose(a.rig, 0, 0); return 0; }
   const st = Math.min(d, sp * dt), bx = a.x, bz = a.z;
   a.x += ex / d * st; a.z += ez / d * st; roomClamp(R, a, 0.3);
-  if (Math.hypot(a.x - bx, a.z - bz) < st * 0.3) {   // blocked: sidestep along the obstacle
-    const s = a.side || 1; a.x += -ez / d * st * s; a.z += ex / d * st * s; roomClamp(R, a, 0.3);
-    a.stuckT = (a.stuckT || 0) + dt; if (a.stuckT > 1.2) { a.side = -s; a.stuckT = 0; }
-  }
+  if (d - Math.hypot(tx - a.x, tz - a.z) < st * 0.4) {   // trabado (casi no se acercó): prueba ir en otras direcciones alrededor del obstáculo y se queda con la que más avanza
+    const s = a.side || 1; let best = null;
+    for (const ang of [0.5, 1.0, 1.5, 2.2, -0.5, -1.0, -1.5, -2.2].map(v => v * s)) {   // siempre primero para el mismo lado, así no tiembla
+      const c = Math.cos(ang), sn = Math.sin(ang), vx = (ex * c - ez * sn) / d, vz = (ex * sn + ez * c) / d, o = { x: bx + vx * st, z: bz + vz * st }; roomClamp(R, o, 0.3);
+      if (Math.hypot(o.x - bx, o.z - bz) >= st * 0.6) { best = o; if (ang * s < 0) a.side = -s; break; }
+    }
+    if (best) { a.x = best.x; a.z = best.z; } else { a.x = bx; a.z = bz; }
+    a.stuckT = (a.stuckT || 0) + dt; if (a.stuckT > 2.5) { a.side = -s; a.stuckT = 0; }
+  } else a.stuckT = 0;
   a.phase += dt * sp * (run ? 3.2 : 4.2);
   walkPose(a.rig, a.phase, run ? 0.85 : 0.55);
   a.rig.g.rotation.y = faceTo(ex / d, ez / d);
@@ -5930,9 +6202,11 @@ function enterBiz(s) {
   R.guardSpots.forEach(c => roomActor(R, guardRig(!!B.gArm), 'guard', c.x, c.z, c.face));
   const n = Math.round(rand(B.cust[0], B.cust[1])), spots = R.browse.slice().sort(() => Math.random() - 0.5);
   for (let k = 0; k < n && k < spots.length; k++) { const p = spots[k], a = roomActor(R, randomRig(Math.random() < 0.15), 'customer', p.x, p.z, rand(0, 6.28)); a.tx = p.x; a.tz = p.z; }
+  for (const e of R.extras) { const a = roomActor(R, e.rig(), e.rol, e.x, e.z, e.face); if (e.hp) a.hp = e.hp; if (e.intendente) a.intendente = true; }
+  if (B.noRobo && wanted.level > 0) setTimeout(() => { if (room === R) comisariaHostil(R, ['¡ES EL QUE BUSCAMOS!', '¡SE METIÓ SOLO! JAJA']); }, 900);
   state = 'inside'; setCtx(null); showZone(B.name); sfx('door'); updateShootBtn();
   const c0 = R.actors[0]; setTimeout(() => { if (room === R && !R.heist && state === 'inside') roomSay(c0, B.hello); }, 700);
-  if (settings.police && wanted.level > 0 && wanted.seen) R.chaseT = 6;   // they saw you go in
+  if (settings.police && wanted.level > 0 && wanted.seen && !B.noRobo) R.chaseT = 6;   // they saw you go in
 }
 function closeRoom() {
   const R = room; if (!R) return;
@@ -5989,6 +6263,7 @@ function triggerAlarm(R, t) {
 }
 function startHeist(cause) {
   const R = room; if (!R || R.heist) return;
+  if (R.B.noRobo) { comisariaHostil(R); return; }
   const B = R.B, total = Math.round(rand(B.cash[0], B.cash[1]) / 10) * 10, aimed = cause !== 'hit';
   R.heist = { total, left: total, paid: 0, extra: 0, payT: 0.7, done: false, far: false };
   pop(pick(aimed ? ['¡ARRIBA LAS MANOS!', '¡QUIETOS TODOS!', '¡ESTO ES UN ASALTO!'] : ['¡ESTO ES UN ASALTO!', '¡LA PLATA, YA!', '¡NADIE SE MUEVE!']), R.px, 2.8, R.pz, 'talk');
@@ -6002,6 +6277,7 @@ function startHeist(cause) {
       if (!guarded && Math.random() < B.brave * (aimed ? 0.3 : 1)) { hold(a.rig, 'bate'); setSt(a, 'fight'); a.speed = 1.5; say(a, ['¡ACÁ NO, CHORRO!', '¡ANDATE DE MI NEGOCIO!']); }
       else { setSt(a, 'handsup'); say(a, ['¡NO ME HAGAS NADA!', '¡TOMÁ, LLEVATE TODO!', '¡TRANQUILO, TRANQUILO!']); }
     } else if (a.role === 'guard') { setSt(a, B.gArm ? 'fight' : 'shoot'); a.speed = 1.6; say(a, ['¡ALTO! ¡SEGURIDAD!', '¡TIRÁ EL ARMA!']); }
+    else if (a.role === 'oficinista') { if (a.intendente) say(a, ['¡ESA PLATA ES DEL PUEBLO! ...BAH, MÍA xD', '¡NO SABE CON QUIÉN SE METE!']); setSt(a, Math.random() < 0.6 ? 'down' : 'flee'); a.exitX = rand(-0.5, 0.5); }
     else if (a.role === 'customer') {
       const m = Math.random();
       if (a.rig.tough && (!aimed || m < 0.4)) { setSt(a, 'fight'); a.speed = 1.6; say(a, TAUNTS); }
@@ -6033,12 +6309,13 @@ function dropTill(R, a) {   // the cashier is out cold: the till is on the count
   R.bags.push({ m, x, z: R.cz, amt });
   pop('¡LA CAJA QUEDÓ LIBRE!', x, 2.2, R.cz, 'got');
 }
-function roomKO(R, a, kb, fx, fz) {
+function roomKO(R, a, kb, fx, fz, porVos = true) {
   setSt(a, 'ko'); a.koT = 0; a.kbx = fx * kb; a.kbz = fz * kb; a.rig.g.rotation.y = faceTo(-fx, -fz);
   if (a.rig.held) hold(a.rig, null);
-  kos++; koEl.textContent = kos;
+  if (porVos) { kos++; koEl.textContent = kos; }
   setTimeout(() => sfx('ko'), 90); pop('¡DESMAYADO!', a.x, 2.9, a.z, 'ko');
-  if (a.cash) { const c = a.cash, x = a.x, z = a.z; setTimeout(() => { if (room === R) { addMoney(c); sfx('cash'); pop('+$' + c, x, 1.6, z, 'cash'); } }, 380); }
+  if (porVos && a.role === 'cop' && R.B.noRobo) comisariaHostil(R);
+  if (a.cash && porVos) { const c = a.cash, x = a.x, z = a.z; setTimeout(() => { if (room === R) { addMoney(c); sfx('cash'); pop('+$' + c, x, 1.6, z, 'cash'); } }, 380); }
   if (R.heist) R.heist.extra += a.role === 'cop' ? 2 : a.role === 'guard' ? 1.2 : 0.5;
   const st = new THREE.Group();
   for (let k = 0; k < 3; k++) { const m = new THREE.Mesh(starGeo, basic(0xffd23c)), an = k / 3 * PI * 2; m.position.set(Math.cos(an) * 0.32, 0, Math.sin(an) * 0.32); st.add(m); }
@@ -6072,7 +6349,7 @@ function roomHit(kind) {
       if (a.role === 'clerk' && (a.st === 'pay' || a.st === 'handsup') && Math.random() < 0.5) roomSay(a, ['¡YA VA, YA VA!', '¡NO ME PEGUES!', '¡TOMÁ, TOMÁ!']);
     }
   }
-  R.heist.extra += 0.15;
+  if (R.heist) R.heist.extra += 0.15;
   if (W) {
     player.uses--;
     if (player.uses <= 0) { sfx('break'); pop('¡SE ROMPIÓ ' + (player.weapon === 'sarten' || player.weapon === 'espada' || player.weapon === 'katana' ? 'LA ' : 'EL ') + W.name.toUpperCase() + '!', R.px, 2.6, R.pz, 'got'); equip(null); }
@@ -6091,21 +6368,28 @@ function roomFire(R, a, dist) {   // guards and police shoot back
   sfx('shot');
   if (hit) hurtPlayer(1); else burst(ex, rand(0.6, 1.8), ez, 0xb8a99a, 2, 1.2);
 }
+function roomFireA(R, a, f) {   // un NPC le tira a otro NPC (adentro)
+  const ex = f.x - a.x, ez = f.z - a.z, d = Math.hypot(ex, ez) || 1, hit = Math.random() < clamp(0.62 - d * 0.035, 0.3, 0.6);
+  roomTracer(R, a.x + ex / d * 0.6, 1.45, a.z + ez / d * 0.6, f.x + (hit ? 0 : rand(-1, 1)), hit ? 1.3 : rand(0.8, 2), f.z + (hit ? 0 : rand(-1, 1))); sfx('shot');
+  if (hit) { f.hp -= 3; f.flashT = 0.12; flash(f.rig, true); if (f.hp <= 0) roomKO(R, f, 3, ex / d, ez / d, false); }
+}
 function roomShoot() {
   const R = room, pg = player.gun;
   if (!R || !pg || player.down || shootCd > 0 || pg.reload > 0) return;
-  if (!R.heist) { startHeist('aim'); shootCd = 0.5; shootHeld = false; sfx('click'); return; }   // first press: you only point it
+  if (!R.heist && !R.B.noRobo) { startHeist('aim'); shootCd = 0.5; shootHeld = false; sfx('click'); return; }   // first press: you only point it
+  if (R.B.noRobo) comisariaHostil(R);
   const G = GUNS[pg.key];
   if (pg.ammo <= 0) { if (pg.reserve > 0) startReload(); else { sfx('click'); pop('¡SIN BALAS!', R.px, 2.6, R.pz, 'got'); shootCd = 0.8; } return; }
-  pg.ammo--; shootCd = G.rate; shootPose = 0.3; R.heist.extra += 0.2;
+  pg.ammo--; shootCd = G.rate; shootPose = 0.3; if (R.heist) R.heist.extra += 0.2;
   const [fx, fz] = fwd(), rx = -fz, rz = fx, sx = R.px + fx * 0.6 - rx * 0.37, sz = R.pz + fz * 0.6 - rz * 0.37;
   let hit = null, best = 1e9;
-  for (const a of R.actors) { if (a.st === 'ko') continue; const ox = a.x - sx, oz = a.z - sz, ah = ox * fx + oz * fz, sd = ox * rx + oz * rz; if (ah > 0 && ah < best && Math.abs(sd) < 0.5) { best = ah; hit = a; } }
-  const wall = Math.min(Math.abs(fx) > 1e-3 ? ((fx > 0 ? R.W / 2 : -R.W / 2) - sx) / fx : 99, Math.abs(fz) > 1e-3 ? ((fz > 0 ? R.D / 2 : -R.D / 2) - sz) / fz : 99), L = hit ? best : wall;
+  const wall = Math.min(40, rayoMuros(R, sx, sz, fx, fz));   // las paredes frenan el tiro
+  for (const a of R.actors) { if (a.st === 'ko') continue; const ox = a.x - sx, oz = a.z - sz, ah = ox * fx + oz * fz, sd = ox * rx + oz * rz; if (ah > 0 && ah < best && ah < wall && Math.abs(sd) < 0.5) { best = ah; hit = a; } }
+  const L = hit ? best : wall;
   roomTracer(R, sx, 1.5, sz, sx + fx * L, 1.4, sz + fz * L);
   sfx('shot'); shake = Math.max(shake, 0.05);
   if (hit) { pop('¡BANG!', hit.x, 2.2, hit.z); roomKO(R, hit, 3.5, fx, fz); } else burst(sx + fx * L, 1.4, sz + fz * L, 0xb8a99a, 3, 1.5);
-  if (Math.random() < 0.25) triggerAlarm(R, R.B.arrive * 0.8);   // the neighbours heard the shot
+  if (Math.random() < 0.25 && !R.B.noRobo) triggerAlarm(R, R.B.arrive * 0.8);   // the neighbours heard the shot
   for (const a of R.actors) if (a.role === 'customer' && a.st === 'browse') setSt(a, Math.random() < 0.5 ? 'down' : 'flee');
   if (pg.ammo <= 0 && pg.reserve > 0) startReload();
   updateShootBtn();
@@ -6136,8 +6420,9 @@ function updateRoomPlayer(dt) {
   if (player.flashT > 0) { player.flashT -= dt; if (player.flashT <= 0) flash(r, false); }
   player.h = cardinal(player.aim); player.yaw = angLerp(player.yaw, player.aim, Math.min(1, dt * 18));
   r.g.rotation.y = player.yaw; r.g.position.set(R.px, 0, R.pz);
-  setCtx(Math.hypot(R.px, R.pz - (R.D / 2 - 0.6)) < 1.2 ? 'SALIR A LA CALLE' : null, leaveBiz);
-  const hint = R.heist ? '' : player.gun ? 'APUNTÁ O PEGÁ PARA ROBAR' : 'PEGALE A ALGUIEN PARA ROBAR';
+  if (Math.hypot(R.px, R.pz - (R.D / 2 - 0.6)) < 1.2) setCtx('SALIR A LA CALLE', leaveBiz);
+  else { let ac = null, ad = 99; for (const k of R.acciones) { const d = Math.hypot(R.px - k.x, R.pz - k.z); if (d < k.r && d < ad && !R.abriendo && (!k.cond || k.cond())) { ad = d; ac = k; } } setCtx(ac ? ac.label : null, ac ? ac.fn : null); }
+  const hint = R.heist || R.B.noRobo ? '' : player.gun ? 'APUNTÁ O PEGÁ PARA ROBAR' : 'PEGALE A ALGUIEN PARA ROBAR';
   hintEl.hidden = !hint; if (hint && hintEl.textContent !== hint) hintEl.textContent = hint;
 }
 function updateRoomActors(dt) {
@@ -6145,7 +6430,7 @@ function updateRoomActors(dt) {
   for (let i = R.actors.length - 1; i >= 0; i--) {
     const a = R.actors[i], r = a.rig;
     if (a.flashT > 0) { a.flashT -= dt; if (a.flashT <= 0) flash(r, false); }
-    const tx = R.px - a.x, tz = R.pz - a.z, dist = Math.hypot(tx, tz);
+    let tx = R.px - a.x, tz = R.pz - a.z, dist = Math.hypot(tx, tz);
     if (a.st === 'ko') {
       a.koT += dt; const k = Math.min(1, a.koT / 0.45);
       r.body.rotation.set((PI / 2) * k * k, 0, 0); r.body.position.y = 0.14 * k * r.s;
@@ -6162,9 +6447,13 @@ function updateRoomActors(dt) {
       r.g.position.set(a.x, 0, a.z); continue;
     }
     if (dist < 0.6 && dist > 1e-3) { a.x -= tx / dist * (0.6 - dist); a.z -= tz / dist * (0.6 - dist); roomClamp(R, a, 0.3); }
+    let gx = R.px, gz = R.pz;   // a quién va: a vos, o a otro (presos contra policías)
+    if (a.foe && (a.foe.st === 'ko' || R.actors.indexOf(a.foe) < 0)) a.foe = null;
+    if (a.role === 'preso' && a.libre && !a.foe && a.st !== 'flee') { const c = cercano(R, a, o => o.role === 'cop'); if (c) a.foe = c; else { setSt(a, 'flee'); a.exitX = rand(-0.5, 0.5); roomSay(a, ['¡GRACIAS, HERMANO!', '¡LIBRES! xD', '¡NOS VEMOS AFUERA!']); } }
+    if (a.foe) { gx = a.foe.x; gz = a.foe.z; tx = gx - a.x; tz = gz - a.z; dist = Math.hypot(tx, tz); }
     const faceP = () => { if (dist > 1e-3) r.g.rotation.y = faceTo(tx / dist, tz / dist); };
     if (a.st === 'idle') {
-      if (Math.hypot(a.home.x - a.x, a.home.z - a.z) > 0.3) roomStep(R, a, a.home.x, a.home.z, 1.4, dt);
+      if (Math.hypot(a.home.x - a.x, a.home.z - a.z) > 0.3) { const [hx, hz] = roomRoute(R, a, a.home.x, a.home.z); roomStep(R, a, hx, hz, 1.4, dt); }
       else { walkPose(r, 0, 0); r.body.rotation.y = Math.sin(a.t * 0.7 + a.phase) * 0.25; if (dist < 5) faceP(); else r.g.rotation.y = a.face; }
       if (r.held) r.armR.rotation.x = 0.3;
     } else if (a.st === 'browse') {
@@ -6182,28 +6471,28 @@ function updateRoomActors(dt) {
       r.legL.rotation.x = r.legR.rotation.x = 1.5 * k;
       r.armL.rotation.set(-2.5 * k, 0, 0.9 * k); r.armR.rotation.set(-2.5 * k, 0, -0.9 * k);
     } else if (a.st === 'flee') {
-      const d = roomStep(R, a, a.exitX || 0, R.D / 2 - 0.3, 3.4, dt, true);
+      const [fx2, fz2] = roomRoute(R, a, a.exitX || 0, R.D / 2 - 0.3); roomStep(R, a, fx2, fz2, 3.4, dt, true); const d = Math.hypot(a.x - (a.exitX || 0), a.z - (R.D / 2 - 0.3));
       r.armL.rotation.x = r.armR.rotation.x = -2.6 + Math.sin(a.phase) * 0.3; r.armL.rotation.z = 0.35; r.armR.rotation.z = -0.35;
-      if (d < 0.6 || a.t > 9) { R.scene.remove(r.g); R.actors.splice(i, 1); witnessFled(R); continue; }
+      if (d < 0.6 || a.t > 25) { R.scene.remove(r.g); R.actors.splice(i, 1); if (a.role !== 'preso') witnessFled(R); continue; }
     } else if (a.st === 'fight') {
-      const [wx, wz] = roomRoute(R, a, R.px, R.pz), direct = wx === R.px && wz === R.pz;
+      const [wx, wz] = roomRoute(R, a, gx, gz), direct = wx === gx && wz === gz;
       if (!direct || dist > 1.15) roomStep(R, a, wx, wz, a.speed * 1.7, dt, true);
-      else { faceP(); walkPose(r, 0, 0.05); r.armL.rotation.x = 0.9; if (!r.held) r.armR.rotation.x = 0.9; if (a.cd <= 0 && !player.down) { setSt(a, 'atk'); a.hitDone = false; } }
+      else { faceP(); walkPose(r, 0, 0.05); r.armL.rotation.x = 0.9; if (!r.held) r.armR.rotation.x = 0.9; if (a.cd <= 0 && (a.foe || !player.down)) { setSt(a, 'atk'); a.hitDone = false; } }
     } else if (a.st === 'atk') {
       faceP(); const arm = r.armR;
       if (a.t < 0.38) { arm.rotation.x = (r.held ? -2.4 : -0.9) * (a.t / 0.38); r.body.rotation.y = 0.3 * a.t / 0.38; }
       else { arm.rotation.x = r.held ? 0.9 : 1.6; r.body.rotation.y = -0.25; }
       r.armL.rotation.x = 0.9;
-      if (!a.hitDone && a.t >= 0.38) { a.hitDone = true; if (dist < 1.7) hurtPlayer(a.dmg + (r.held ? 1 : 0)); }
+      if (!a.hitDone && a.t >= 0.38) { a.hitDone = true; if (dist < 1.7) { if (a.foe) { const f = a.foe; f.hp -= a.dmg + (r.held ? 1 : 0); f.flashT = 0.12; flash(f.rig, true); pop('¡PUM!', f.x, 2.2, f.z); if (f.hp <= 0) roomKO(R, f, 3, tx / (dist || 1), tz / (dist || 1), false); } else hurtPlayer(a.dmg + (r.held ? 1 : 0)); } }
       if (a.t >= 0.6) { a.st = 'fight'; a.cd = rand(0.9, 1.5); }
     } else if (a.st === 'shoot') {
-      const [wx, wz] = roomRoute(R, a, R.px, R.pz), direct = wx === R.px && wz === R.pz;
+      const [wx, wz] = roomRoute(R, a, gx, gz), direct = wx === gx && wz === gz, ve = !muroEntre(R, a.x, a.z, gx, gz);
       if (!direct) roomStep(R, a, wx, wz, 2.2, dt, true);
-      else if (dist > 6.5) roomStep(R, a, R.px, R.pz, 2.2, dt, true);
+      else if (dist > 6.5 || !ve) roomStep(R, a, gx, gz, 2.2, dt, true);
       else if (dist < 2.2) roomStep(R, a, a.x - tx, a.z - tz, 1.6, dt);
       else walkPose(r, 0, 0);
       faceP();
-      if (a.cd <= 0 && dist < 13 && !player.down && state === 'inside') { roomFire(R, a, dist); a.cd = rand(1.3, 2.3) * (a.role === 'cop' ? 0.85 : 1); a.shootT = 0.3; }
+      if (a.cd <= 0 && dist < 13 && ve && (a.foe || !player.down) && state === 'inside') { if (a.foe) roomFireA(R, a, a.foe); else roomFire(R, a, dist); a.cd = rand(1.3, 2.3) * (a.role === 'cop' ? 0.85 : 1); a.shootT = 0.3; }
       if (a.shootT > 0) { a.shootT -= dt; r.armR.rotation.x = PI / 2; } else r.armR.rotation.x = 0.8;
     }
     r.g.position.set(a.x, 0, a.z);
@@ -6221,6 +6510,11 @@ function updateRoomHeist(dt) {
     const f = R.fx[i]; f.t += dt; const u = Math.min(1, f.t / 0.4);
     f.m.position.set(f.x + (R.px - f.x) * u, 1.4 + Math.sin(u * PI) * 0.6 - 0.2 * u, f.z + (R.pz - f.z) * u); f.m.rotation.y += dt * 12;
     if (u >= 1) { R.scene.remove(f.m); R.fx.splice(i, 1); addMoney(f.amt); if (H) H.paid += f.amt; sfx('cash'); pop('+$' + f.amt, R.px, 2.2, R.pz, 'cash'); }
+  }
+  updateAbriendo(dt);
+  for (let i = R.botin.length - 1; i >= 0; i--) {   // bolsos de una caja fuerte o la bóveda
+    const b = R.botin[i]; b.m.rotation.y += dt * 1.5;
+    if (Math.hypot(b.x - R.px, b.z - R.pz) < 1.15) { R.scene.remove(b.m); R.botin.splice(i, 1); addMoney(b.amt); sfx('cash'); pop('¡BOLSO! +$' + b.amt, R.px, 2.3, R.pz, 'cash'); }
   }
   for (let i = R.bags.length - 1; i >= 0; i--) {
     const b = R.bags[i]; b.m.rotation.y += dt * 1.5;
@@ -6241,10 +6535,12 @@ function updateRoomHeist(dt) {
   }
 }
 function drawHeist() {
-  const R = room, H = R && R.heist, show = !!(R && (H || R.alarmT !== null || R.copsIn || R.chaseT !== null));
+  const R = room, H = R && R.heist, show = !!(R && (H || R.alarmT !== null || R.copsIn || R.chaseT !== null || R.abriendo || R.hostil));
   heistEl.hidden = !show; if (!show) return;
   let sub = '';
-  if (R.copsIn) sub = '¡LLEGÓ LA POLICÍA! SALÍ COMO PUEDAS';
+  if (R.abriendo) sub = 'ABRIENDO ' + R.abriendo.nombre + '... ' + Math.ceil(R.abriendo.t) + 's · NO TE ALEJES';
+  else if (R.hostil) sub = '¡TE TIRA TODA LA COMISARÍA!';
+  else if (R.copsIn) sub = '¡LLEGÓ LA POLICÍA! SALÍ COMO PUEDAS';
   else if (R.chaseT !== null) sub = '¡TE VIERON ENTRAR! LA POLICÍA VIENE';
   else if (R.alarmT !== null) sub = (R.B.silent ? 'ALARMA SILENCIOSA' : '¡ALARMA!') + ' · POLICÍA EN ' + Math.max(0, Math.ceil(R.alarmT)) + 's';
   else if (H && H.done) sub = '¡LISTO! RAJÁ ANTES DE QUE LLAMEN';
@@ -6255,13 +6551,13 @@ function drawHeist() {
   const title = H ? 'ASALTO · $' + H.paid + ' DE $' + H.total : R.B.name;
   if (heistTxt.textContent !== title) heistTxt.textContent = title;
   if (heistSub.textContent !== sub) heistSub.textContent = sub;
-  heistBar.style.width = (H ? H.paid / H.total * 100 : 0) + '%';
+  heistBar.style.width = (R.abriendo ? (1 - R.abriendo.t / R.abriendo.seg) * 100 : H ? H.paid / H.total * 100 : 0) + '%';
   heistEl.classList.toggle('alarm', R.copsIn || R.alarmT !== null || R.chaseT !== null);
 }
 function updateRoom(dt) { updateRoomPlayer(dt); updateRoomActors(dt); updateRoomHeist(dt); drawHeist(); }
 function roomCamera() {
-  const R = room, viewYaw = camYaw + camLook, cfx = -Math.sin(viewYaw), cfz = -Math.cos(viewYaw), m = 0.25;
-  const cx = clamp(R.px - cfx * 3.8, -R.W / 2 + m, R.W / 2 - m), cz = clamp(R.pz - cfz * 3.8, -R.D / 2 + m, R.D / 2 - m), close = 1 - clamp(Math.hypot(cx - R.px, cz - R.pz) / 3, 0, 1);
+  const R = room, viewYaw = camYaw + camLook, cfx = -Math.sin(viewYaw), cfz = -Math.cos(viewYaw), m = 0.25, back = clamp(rayoMuros(R, R.px, R.pz, -cfx, -cfz, true) - 0.3, 0.7, 3.8);
+  const cx = clamp(R.px - cfx * back, R.b[0] + m, R.b[1] - m), cz = clamp(R.pz - cfz * back, R.b[2] + m, R.D / 2 - m), close = 1 - clamp(Math.hypot(cx - R.px, cz - R.pz) / 3, 0, 1);
   camera.position.set(cx + (Math.random() - 0.5) * shake, 3.0 + close * 0.3 + (Math.random() - 0.5) * shake, cz);
   camera.lookAt(R.px + cfx * (3.5 + close * 2.5), 0.9, R.pz + cfz * (3.5 + close * 2.5));
 }
