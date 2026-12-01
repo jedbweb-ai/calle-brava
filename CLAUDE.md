@@ -5,6 +5,11 @@ Juego 3D de calle en el navegador. Todo el juego vive en **un solo archivo: `ind
 - Online: https://jedbweb-ai.github.io/calle-brava/ (GitHub Pages, rama `main`, carpeta raíz; se actualiza solo con cada push)
 - Copia vieja en claude.ai: https://claude.ai/artifact/WxgbWgphkHETYPxrqa8x9j — quedó congelada; no actualizarla salvo que la persona lo pida.
 - `.nojekyll` existe para que Pages sirva el HTML tal cual.
+- **Calle Brava 2** (cooperativo de 2 en la misma compu, cámara compartida, control de Xbox): copia aparte en `calle-brava-2/index.html`,
+  online en https://jedbweb-ai.github.io/calle-brava/calle-brava-2/. Todo lo nuevo del cooperativo va **solo ahí**; el `index.html` de la raíz (Calle Brava 1) no se toca salvo que la persona lo pida.
+  Usa sus propias claves de `localStorage` (`calle-brava-2-settings`, `calle-brava-2-best`). Respaldo del juego original antes de empezar: rama `respaldo-calle-brava-1` (commit 01a11ce).
+  Plan: 1) control de Xbox (Gamepad API) para un jugador, 2) jugador 2 con cámara compartida (punto medio, más alta y de arriba, se aleja según la distancia) y correa de ~80–100 m, a pie,
+  3) jugador 2 de acompañante en tu auto disparando por la ventana, 4) su propio auto, locales, etc.
 
 ## Reglas fijas
 
