@@ -16,7 +16,13 @@ Juego 3D de calle en el navegador. Todo el juego vive en **un solo archivo: `ind
   Enemigos: `blancoDe(p)`/`blancoActual` en `updatePeds` y `shooterLogic` van contra el más cercano; balas enemigas, autos y explosiones también lastiman al 2. Carteles J1/J2 (`etiquetaCabeza`, tamaño fijo en pantalla), mira `#aim2`, panel `#p2hud`, flecha celeste en el minimapa.
   Si el 1 entra a un local, armería o avión, el 2 queda escondido y reaparece al salir. Jugando solo (`JUGAR`) todo sigue igual que en Calle Brava 1.
   Para probar sin control: en Playwright reemplazar `navigator.getGamepads` con un objeto falso (axes y buttons) desde `addInitScript`.
-  Falta: control de Xbox para un solo jugador, que el 2 maneje su propio auto, que entre a los locales, que la policía lo reconozca a él (hoy la búsqueda mira solo al 1).
+  **Locales de a dos:** cuando el 1 entra, el 2 entra con él (`entrarP2Sala`/`sacarP2Sala` desde `closeRoom`, `p2.dentro`, `updateP2Sala`, `roomHitP2`, `roomShootP2`); se esconden el techo y las lámparas y la cámara va de arriba (`camaraSalaCoop`, `coopCam.salaYaw`); correa adentro 9 m.
+  Los de adentro van contra el más cercano (`blancoSala`, `roomFire(R, a, dist, TS)`); el cajero le paga a cualquiera de los dos y el 2 también junta bolsos y la caja (`cercaP2Sala`). Si el 2 estaba desmayado, espera afuera.
+  **Auto propio del 2:** `manejarP2(c)` (Y al lado de un auto; si tiene chofer lo baja), `c.state = 'p2'`, controles en `p2.ci` (RT acelera, LT o B frena, stick izq. dobla, A dispara por la ventana, Y se baja). `esJug(c)` = auto de cualquiera de los dos (choques, daño, atropellos, búsqueda).
+  El 1 no puede subirse al auto del 2. Si el 2 se aleja más de 75 m manejando, deja el auto y vuelve con el 1. Cámara: sigue al auto del 1, o al del 2 si el 1 va a pie; hasta 80 m de separación.
+  **Policía de a dos:** `jugadoresCalle()`/`jugadorCercano(o)`: `copWitness` y `updatePolice` miran a los dos, `policeDrive` persigue al más cercano, `wanted.lx/lz` = el último que vieron. La búsqueda es compartida. El helicóptero sigue mirando solo al 1.
+  **Tránsito (solo en CB2):** `spawnCar` usa también calles a 1–2 cuadras (no aparecen a menos de 42 m), tope de autos andando 14 en compu / 9 en celular (45 % en paseo y casitas), hasta 9 estacionados, uno nuevo cada 0,5–1,1 s; `setupCars` arranca con 10.
+  Falta: control de Xbox para un solo jugador, que el 2 use la armería y los aviones.
 
 ## Reglas fijas
 
