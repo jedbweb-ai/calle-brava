@@ -10,6 +10,13 @@ Juego 3D de calle en el navegador. Todo el juego vive en **un solo archivo: `ind
   Usa sus propias claves de `localStorage` (`calle-brava-2-settings`, `calle-brava-2-best`). Respaldo del juego original antes de empezar: rama `respaldo-calle-brava-1` (commit 01a11ce).
   Plan: 1) control de Xbox (Gamepad API) para un jugador, 2) jugador 2 con cámara compartida (punto medio, más alta y de arriba, se aleja según la distancia) y correa de ~80–100 m, a pie,
   3) jugador 2 de acompañante en tu auto disparando por la ventana, 4) su propio auto, locales, etc.
+  **Hecho (pasos 1–3 en versión inicial)**, sección "de a dos" del `<script>` (antes de `frame()`): `coop`, `p2` (rig celeste, `p2.enAuto`, `p2.oculto`, `p2.gun`), `leerPad`/`padGlobal` (START o A en el menú arranca de a dos; START pausa),
+  `updateP2` (stick izq. camina según la cámara, stick der. apunta, RT dispara, A piña, B patada, X recarga, Y sube/baja del auto del 1, LB/RB giran la cámara), `golpeP2`, `disparoP2`, `hurtP2` (desmayado vuelve a los 8 s al lado del 1),
+  `subirP2`/`bajarP2` (si el 1 sube a un auto, el 2 se sube solo; si se aleja > 45 m manejando, se sube de nuevo), `camaraCoop` (punto medio, `back = 9 + d·0,62`, `alto = 10,5 + d·0,72`, mira un poco detrás del medio; manejando gira de a poco detrás del auto), correa `COOP_CORREA = 40`.
+  Enemigos: `blancoDe(p)`/`blancoActual` en `updatePeds` y `shooterLogic` van contra el más cercano; balas enemigas, autos y explosiones también lastiman al 2. Carteles J1/J2 (`etiquetaCabeza`, tamaño fijo en pantalla), mira `#aim2`, panel `#p2hud`, flecha celeste en el minimapa.
+  Si el 1 entra a un local, armería o avión, el 2 queda escondido y reaparece al salir. Jugando solo (`JUGAR`) todo sigue igual que en Calle Brava 1.
+  Para probar sin control: en Playwright reemplazar `navigator.getGamepads` con un objeto falso (axes y buttons) desde `addInitScript`.
+  Falta: control de Xbox para un solo jugador, que el 2 maneje su propio auto, que entre a los locales, que la policía lo reconozca a él (hoy la búsqueda mira solo al 1).
 
 ## Reglas fijas
 
