@@ -423,7 +423,7 @@ function nivelEntidad(o, half) {
   }
   o.y = 0; return null;
 }
-const yDe = o => o.nivel ? o.y : hgt(o.x, o.z);
+const yDe = o => o.nivel ? o.y : hgt(o.x, o.z) + hRampa(o.x, o.z) + (o.ySalto || 0);   // ySalto: el auto del jugador en el aire
 const CERROS = [[430, -862, 36, 120], [520, -760, 30, 110], [-505, -860, 26, 170], [-560, -930, 20, 120]];   // Cerro Alto, su falda y las lomas del bosque
 function sierraAlto(x, z) {   // lo que la sierra le suma a la loma
   const t = clamp((ZN - HALF - z) / 90, 0, 1); if (t <= 0) return 0;
@@ -442,8 +442,35 @@ function hwySide(i, j, s) {   // does this face of the block look onto a motorwa
   const col = j >= -7 && j <= 5;
   return s === 0 ? i * P === HWX && col : s === 1 ? (i + 1) * P === HWX && col : s === 2 ? j * P === HWZ : (j + 1) * P === HWZ;
 }
-const AP = { x0: -9 * P, x1: -5 * P, z0: -6 * P, z1: 2 * P }, RWX = -400;
-const AP_OBS = [[-263, -249, -205, -75], [-264.5, -259.5, -257.5, -252.5], [-274, -250, 5, 35], [-312, -288, 45, 75]];   // terminal, torre, hangares
+const AP = { x0: -9 * P, x1: -5 * P, z0: -7 * P + HALF + 3, z1: 3 * P }, RWX = -400;   // agrandado: al norte hasta la autopista, al sur una cuadra más
+const AP_OBS = [[-263, -249, -205, -75], [-264.5, -259.5, -257.5, -252.5], [-274, -250, 5, 35], [-312, -288, 45, 75],   // terminal, torre, hangares
+  [-282, -246, 92, 134], [-259, -251, 51, 59], [-259, -251, 66, 74],   // hangar de carga y tanques de combustible
+  [-283, -273, -316, -262], [-373, -371, -226, -224],   // tribuna del parque de saltos, radar
+  [-305, -301, -146, -134], [-325, -319, -121, -115], [-296, -284, -162, -158]];   // escalera, camión de combustible, carritos de valijas
+/* parque de saltos (al norte del aeropuerto): rampas con perfil [distancia, altura] a lo largo de (dx, dz) desde (x, z) */
+const PARQUE = { x0: -380, x1: -284, z0: -320, z1: -257 };
+const RAMPAS = [
+  { x: -372, z: -306, dx: 1, dz: 0, w: 7, prof: [[0, 0], [9, 2.6], [9.6, 2.6], [12, 0]] },               // salto chico
+  { x: -346, z: -306, dx: 1, dz: 0, w: 8, prof: [[0, 0], [2, 2.2], [14, 0]] },                           // su bajada
+  { x: -372, z: -290, dx: 1, dz: 0, w: 7, prof: [[0, 0], [8, 2.4], [18, 2.4], [26, 0]] },                // mesa
+  { x: -332, z: -290, dx: 1, dz: 0, w: 7, prof: [[0, 0], [5, 1.1], [10, 0], [15, 1.1], [20, 0]] },        // lomitas
+  { x: -376, z: -273, dx: 1, dz: 0, w: 9, prof: [[0, 0], [20, 5.2], [21, 5.2], [24, 0]] },               // megarrampa
+  { x: -331, z: -273, dx: 1, dz: 0, w: 10, prof: [[0, 0], [3, 3.4], [24, 0]] },                          // su bajada larga (pozo de 21 m: hay que llegar a fondo, arrancando del otro lado de la pista)
+  { x: -310, z: -306, dx: -1, dz: 0, w: 7, prof: [[0, 0], [9, 2.6], [9.6, 2.6], [12, 0]] },              // salto chico de vuelta
+  { x: -300, z: -290, dx: -1, dz: 0, w: 7, prof: [[0, 0], [7, 2], [7.6, 2], [10, 0]] }
+];
+for (const r of RAMPAS) r.len = r.prof[r.prof.length - 1][0];
+function hRampa(x, z) {   // altura de las rampas en (x, z) (0 fuera del parque)
+  if (x < PARQUE.x0 || x > PARQUE.x1 || z < PARQUE.z0 || z > PARQUE.z1) return 0;
+  let h = 0;
+  for (const r of RAMPAS) {
+    const ox = x - r.x, oz = z - r.z, a = ox * r.dx + oz * r.dz, b = -ox * r.dz + oz * r.dx;
+    if (a < 0 || a > r.len || Math.abs(b) > r.w / 2) continue;
+    const Q = r.prof; for (let k = 1; k < Q.length; k++) if (a <= Q[k][0]) { const t = (a - Q[k - 1][0]) / ((Q[k][0] - Q[k - 1][0]) || 1); h = Math.max(h, Q[k - 1][1] + (Q[k][1] - Q[k - 1][1]) * t); break; }
+  }
+  return h;
+}
+const enParque = (x, z) => x > PARQUE.x0 && x < PARQUE.x1 && z > PARQUE.z0 && z < PARQUE.z1;
 function hgt(x, z) {
   if (z < ZN - HALF && SIERRA_H) { const v = hgtGrid(x, z); if (v !== null) return v; }   // la sierra: grilla precalculada (rutas aplanadas)
   return hgtBase(x, z);
@@ -457,7 +484,7 @@ function districtOf(i, j) {
   if (j * P < ZN) return 'sierra';
   if (j === 3 && i * P >= XW && i * P < XE) return 'bajoau';   // la fila de manzanas debajo de la autopista elevada
   if (j >= 6 || i * P < XW || i * P >= XE) return 'playa';
-  if (i >= -9 && i <= -6 && j >= -6 && j <= 1) return 'aeropuerto';
+  if (i >= -9 && i <= -6 && j >= -7 && j <= 2) return 'aeropuerto';
   if (j <= -8) return 'colina';
   if (i >= 6 && i <= 11 && j >= 4) return 'puerto';
   if (i >= 8) return 'industrial';
@@ -2973,7 +3000,7 @@ const LANE = 2.25, CURB = 3.4;
 const carF = c => [-Math.sin(c.th), -Math.cos(c.th)];
 const cardinal = th => ((Math.round(-th / (PI / 2)) % 4) + 4) % 4;
 let carHintT = 0;
-const ZONE_NAMES = { bajoau: 'BAJO AUTOPISTA', autopistaSur: 'AUTOPISTA DEL SUR', sierra: 'LA SIERRA', lago: 'EL LAGO', pueblo: 'PUEBLO DEL VALLE', mirador: 'EL MIRADOR', camping: 'CAMPING DEL BOSQUE', bosque: 'EL BOSQUE', cerro: 'CERRO ALTO', obrero: 'VILLA OBRERA', puerto: 'EL PUERTO', industrial: 'ZONA INDUSTRIAL', autopista: 'AUTOPISTA', aeropuerto: 'AEROPUERTO', paseo: 'PASEO TURÍSTICO', casitas: 'BARRIO DE CASITAS', centro: 'EL CENTRO', torres: 'MICROCENTRO', barrio: 'BARRIO RESIDENCIAL', colina: 'LA LOMA', playa: 'LA COSTA', plaza: 'PLAZA' };
+const ZONE_NAMES = { saltos: 'PARQUE DE SALTOS', bajoau: 'BAJO AUTOPISTA', autopistaSur: 'AUTOPISTA DEL SUR', sierra: 'LA SIERRA', lago: 'EL LAGO', pueblo: 'PUEBLO DEL VALLE', mirador: 'EL MIRADOR', camping: 'CAMPING DEL BOSQUE', bosque: 'EL BOSQUE', cerro: 'CERRO ALTO', obrero: 'VILLA OBRERA', puerto: 'EL PUERTO', industrial: 'ZONA INDUSTRIAL', autopista: 'AUTOPISTA', aeropuerto: 'AEROPUERTO', paseo: 'PASEO TURÍSTICO', casitas: 'BARRIO DE CASITAS', centro: 'EL CENTRO', torres: 'MICROCENTRO', barrio: 'BARRIO RESIDENCIAL', colina: 'LA LOMA', playa: 'LA COSTA', plaza: 'PLAZA' };
 let curZone = null, curTurf = null;
 function placeName() {
   const i = Math.floor(player.x / P), j = Math.floor(player.z / P);
@@ -2984,6 +3011,7 @@ function placeName() {
   const ox = player.x - nearest(player.x), oz = player.z - nearest(player.z);
   if (player.nivel || enAutopista(player.x, player.z)) return 'autopistaSur';
   if (onHwy(player.x, player.z)) return 'autopista';
+  if (enParque(player.x, player.z)) return 'saltos';
   if (player.z > COAST + HALF && inPortX(player.x)) return 'puerto';
   if (Math.abs(ox) > HALF && Math.abs(oz) > HALF && zoneOf(i, j) === 'plaza') return 'plaza';
   return districtOf(i, j);
@@ -3201,10 +3229,12 @@ function driverOut(c, angry) {
 function spawnCar(parked) {
   if (!parked && !settings.traffic) return;
   const [fx, fz] = DIRS[player.h];
-  const own = Math.random() < 0.7;
-  const alongZ = own ? fx === 0 : fx !== 0;
-  const center = alongZ ? nearest(player.x + (own ? 0 : fx * 30)) : nearest(player.z + (own ? 0 : fz * 30));
-  const along = (alongZ ? player.z : player.x) + (Math.random() < 0.5 ? -1 : 1) * rand(parked ? 20 : 45, parked ? 50 : 65);
+  const own = Math.random() < 0.5, lejos = !own && Math.random() < 0.6;   // tu calle, la que cruza, o otra de alrededor
+  const alongZ = own ? fx === 0 : lejos ? Math.random() < 0.5 : fx !== 0;
+  const k = lejos ? pick([-2, -1, 1, 2]) * P : 0;
+  const center = alongZ ? nearest(player.x + (own ? 0 : lejos ? k : fx * 30)) : nearest(player.z + (own ? 0 : lejos ? k : fz * 30));
+  const along = (alongZ ? player.z : player.x) + (Math.random() < 0.5 ? -1 : 1) * rand(parked ? 20 : lejos ? 0 : 45, parked ? 50 : lejos ? 80 : 70);
+  if (!parked && Math.hypot((alongZ ? center : along) - player.x, (alongZ ? along : center) - player.z) < 42) return;   // que no aparezca de golpe a la vista
   const d = Math.random() < 0.5 ? 1 : -1, dx = alongZ ? 0 : d, dz = alongZ ? d : 0;
   const off = parked ? CURB : LANE;
   const x = alongZ ? center - dz * off : along, z = alongZ ? along : center + dx * off;
@@ -3254,7 +3284,8 @@ function spawnAutoAU() {   // un auto arriba de la autopista, adelante o atrás 
 function setupCars() {
   const [rx, rz] = right(), s = streetSpot(15, (rx || rz) * CURB);
   makeCar(s.x, s.z, faceTo(...DIRS[player.h]), 'parked');
-  spawnCar(false); spawnCar(false);
+  for (let k = 0; k < 6; k++) spawnCar(false);   // la ciudad arranca con algo de tránsito
+  for (let k = 0; k < 2; k++) spawnCar(true);
 }
 function enterCar(c) {
   if (state !== 'play' || player.car || player.down || c.wreck || cars.indexOf(c) < 0) return;
@@ -3274,10 +3305,29 @@ function exitCar() {
   if (race && race.phase !== 'done') endRace(false, 'Te bajaste del auto en plena picada.');
   if (challenge) declineRace();
   const out = unseat(c);
-  c.state = 'parked'; player.car = null; player.gas = false; input.brake = false; bF.classList.remove('on');
+  c.state = 'parked'; player.car = null; player.gas = false; input.brake = false; bF.classList.remove('on'); player.ySalto = 0;
   player.nivel = c.nivel || 0; player.y = c.y; player.x = out.x; player.z = out.z; clampWalk(player); nivelEntidad(player, 0.4);
   player.h = cardinal(c.th); player.yaw = player.aim = c.th; player.rig.g.rotation.y = c.th;
   updateAttackBtn(); updateShootBtn(); kLab.textContent = 'PATADA'; carHintT = 0; sfx('door');
+}
+/* saltos: en el parque, un auto que sale de una rampa queda en el aire (c.aire, c.yv, c.vy) hasta que vuelve a tocar el piso */
+function saltoAuto(c, piso, dt) {
+  if (c.nivel) { c.aire = false; c.yv = piso; c.vy = 0; return; }
+  if (c.yv === undefined) { c.yv = piso; c.vy = 0; }
+  const enRampa = c.enRampa; c.enRampa = hRampa(c.x, c.z) > 0.02;
+  if (c.aire || (enRampa && c.yv > piso + 0.15)) {   // despegó o sigue volando
+    if (!c.aire) { c.aire = true; c.aireT = 0; }
+    c.vy -= 22 * dt; c.yv += c.vy * dt; c.aireT += dt;
+    if (c.yv <= piso) {   // aterrizó
+      const golpe = -c.vy; c.aire = false; c.yv = piso; c.vy = 0;
+      if (golpe > 7) { sfx('crash'); burst(c.x, 0.4, c.z, 0x8a8a8a, 6, 2.5); if (c.state === 'player') shake = Math.max(shake, Math.min(0.5, golpe * 0.03)); }
+      if (golpe > 13) damageCar(c, (golpe - 13) * 3, c.state === 'player');
+      if (c.state === 'player' && c.aireT > 0.5 && state === 'play') {   // los saltos pagan
+        const mega = c.aireT > 1.4, plata = Math.round(c.aireT * 45 * (mega ? 2 : 1));
+        addMoney(plata); sfx('cash'); pop((mega ? '¡MEGASALTO! ' : '¡SALTO! ') + c.aireT.toFixed(1).replace('.', ',') + ' S +$' + plata, c.x, 3.2, c.z, 'cash');
+      }
+    }
+  } else { c.vy = clamp((piso - c.yv) / Math.max(dt, 1e-3), -12, 14); c.yv = piso; }
 }
 function updateCars(dt) {
   for (let i = cars.length - 1; i >= 0; i--) {
@@ -3434,8 +3484,10 @@ function updateCars(dt) {
     wallCollide(c);
     if (c.state === 'player') { player.x = c.x; player.z = c.z; }
     if (player.car === c) { player.x = c.x; player.z = c.z; }
-    const alt = (x, z) => { if (!c.nivel) return hgt(x, z); const e = auElev(x); return e === null ? c.y : e; };
+    const alt = (x, z) => { if (!c.nivel) return hgt(x, z) + hRampa(x, z); const e = auElev(x); return e === null ? c.y : e; };
     const hf = alt(c.x + fx * c.hl, c.z + fz * c.hl), hb = alt(c.x - fx * c.hl, c.z - fz * c.hl);
+    const piso = (hf + hb) / 2; let cab = Math.atan2(hf - hb, 2 * c.hl);
+    saltoAuto(c, piso, dt); if (c.aire) cab = clamp(Math.atan2(c.vy, Math.max(6, Math.abs(c.speed))) * 0.7, -0.5, 0.5);
     let rollT = 0;
     if (c.spec.moto) {
       if (c.state === 'player') rollT = -(input.r - input.l) * 0.42 * clamp(c.speed / 8, 0, 1);
@@ -3443,7 +3495,8 @@ function updateCars(dt) {
       rollT += clamp(c.w * 0.25, -0.3, 0.3);
     } else rollT = clamp(-c.w * 0.05, -0.08, 0.08);
     c.roll += (rollT - c.roll) * Math.min(1, dt * 6);
-    c.g.position.set(c.x, (hf + hb) / 2, c.z); c.g.rotation.set(Math.atan2(hf - hb, 2 * c.hl), c.th + c.vis, c.roll);
+    c.g.position.set(c.x, c.aire ? c.yv : piso, c.z); c.g.rotation.set(cab, c.th + c.vis, c.roll);
+    if (player.car === c) player.ySalto = c.aire ? c.yv - piso : 0;
     if (c.state !== 'player' && c.state !== 'race' && c.state !== 'escort' && c.state !== 'police' && !c.bombaM && !c.prestado && (Math.hypot(c.x - player.x, c.z - player.z) > 100 || c.borrar || (c.driver && fuera(c.x, c.z, 9)))) { scene.remove(c.g); cars.splice(i, 1); }
   }
   for (let a = 0; a < cars.length; a++) for (let b = a + 1; b < cars.length; b++) collideCars(cars[a], cars[b]);
@@ -3890,12 +3943,13 @@ function drawBigMap() {
   g.fillStyle = '#a7a3ad'; g.fillRect(X(PORT.x0), Y(COAST + HALF), X(PORT.x1) - X(PORT.x0), Y(SHORE + PORT.reach) - Y(COAST + HALF));
   g.fillStyle = '#3a3a44'; for (const dx of [-60, 62]) g.fillRect(X((PORT.x0 + PORT.x1) / 2 + dx - 26), Y(SHORE + PORT.reach + 3), 52 / P * c, 11 / P * c);
   g.fillStyle = '#8f8b96'; g.fillRect(X(AP.x0), Y(AP.z0), X(AP.x1) - X(AP.x0), Y(AP.z1) - Y(AP.z0)); g.fillStyle = '#3a3842'; g.fillRect(X(RWX - 11), Y(AP.z0 + 8), 22 / P * c, Y(AP.z1 - 8) - Y(AP.z0 + 8));
+  g.fillStyle = '#e0802a'; for (const r of RAMPAS) { const x0 = Math.min(r.x, r.x + r.dx * r.len), z0 = Math.min(r.z, r.z + r.dz * r.len) - r.w / 2; g.fillRect(X(x0), Y(z0), (Math.abs(r.dx) * r.len + Math.abs(r.dz) * r.w) / P * c, (Math.abs(r.dz) * r.len + Math.abs(r.dx) * r.w) / P * c); }   // las rampas
   g.fillStyle = '#e8a23c'; g.fillRect(X(XW - HALF), Y(HWZ - 7), X(XE + HALF) - X(XW - HALF), 14 / P * c);
   g.fillStyle = '#d98a2c'; g.fillRect(X(-AU.x1), Y(AU.z - 7), X(AU.x1) - X(-AU.x1), 14 / P * c); g.fillRect(X(HWX - 7), Y(HWZ), 14 / P * c, Y(COAST + HALF) - Y(HWZ));
   for (const k in GANGS) for (const Z of GANGS[k].zonas) { g.fillStyle = GANGS[k].css + '66'; g.beginPath(); g.arc(X(Z.x), Y(Z.z), Z.r / P * c, 0, PI * 2); g.fill(); }
   for (const s of STATIONS) { g.fillStyle = '#3b6aff'; g.strokeStyle = '#fff4e2'; g.lineWidth = 2; g.fillRect(X(s.x) - 7, Y(s.z) - 9, 14, 12); g.strokeRect(X(s.x) - 7, Y(s.z) - 9, 14, 12); }
   g.font = '900 15px "Arial Black", Impact, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
-  for (const [t, bi, bj] of [['LA LOMA', 0.5, -9.5], ['EL CENTRO', 0.5, -1.5], ['PARQUE', 0, 4], ['MICROCENTRO', 6, -4.5], ['PASEO', 5, 3], ['EL PUERTO', 8, 6.45], ['ZONA INDUSTRIAL', 11, -1], ['BARRIO RESIDENCIAL', -8.4, -5.5], ['CASITAS', -8, 4], ['AEROPUERTO', -7, -2.2], ['LA COSTA', -4, 6.5], ['PLAYA OESTE', -12.3, 0.5], ['AUTOPISTA DEL SUR', -8, 3.15], ['EL LAGO', -2.5, -16.2], ['PUEBLO DEL VALLE', 2.9, -14.6], ['MIRADOR', 8.1, -17.9], ['EL BOSQUE', -9.5, -15.6], ['CAMPING', -10.7, -19], ['CERRO ALTO', 9.6, -16.6], ['VILLA OBRERA', -11.5, -2.6], ['RAMBLA', 12.6, 0.5], ['AUTOPISTA NORTE', -7, -7], ['ROJOS', -2, 2], ['AZULES', 2, -3], ['AMARILLOS', 9, -2], ['ROJOS', -11, -2], ['AZULES', -6, 4], ['AMARILLOS', 3, -9]]) {
+  for (const [t, bi, bj] of [['LA LOMA', 0.5, -9.5], ['EL CENTRO', 0.5, -1.5], ['PARQUE', 0, 4], ['MICROCENTRO', 6, -4.5], ['PASEO', 5, 3], ['EL PUERTO', 8, 6.45], ['ZONA INDUSTRIAL', 11, -1], ['BARRIO RESIDENCIAL', -4.6, -6.4], ['SALTOS', -6.9, -6.25], ['CASITAS', -8, 4], ['AEROPUERTO', -7, -2.2], ['LA COSTA', -4, 6.5], ['PLAYA OESTE', -12.3, 0.5], ['AUTOPISTA DEL SUR', -8, 3.15], ['EL LAGO', -2.5, -16.2], ['PUEBLO DEL VALLE', 2.9, -14.6], ['MIRADOR', 8.1, -17.9], ['EL BOSQUE', -9.5, -15.6], ['CAMPING', -10.7, -19], ['CERRO ALTO', 9.6, -16.6], ['VILLA OBRERA', -11.5, -2.6], ['RAMBLA', 12.6, 0.5], ['AUTOPISTA NORTE', -7, -7], ['ROJOS', -2, 2], ['AZULES', 2, -3], ['AMARILLOS', 9, -2], ['ROJOS', -11, -2], ['AZULES', -6, 4], ['AMARILLOS', 3, -9]]) {
     const kb = { ROJOS: 'rojo', AZULES: 'azul', AMARILLOS: 'amarillo' }[t], tt = kb ? t + ' · ' + { enemigo: 'ENEMIGOS', neutral: 'NEUTRALES', amigo: 'AMIGOS' }[actitud(kb)] : t;
     g.lineWidth = 4; g.strokeStyle = '#1d1b2e'; g.strokeText(tt, X(bi * P), Y(bj * P)); g.fillStyle = kb ? GANGS[kb].css : '#fff4e2'; g.fillText(tt, X(bi * P), Y(bj * P));
   }
@@ -5417,8 +5471,51 @@ function updateHeli(dt) {
 const AIR = {
   avioneta: { name: 'Avioneta',    max: 34, acc: 7,  takeoff: 15, turn: 0.8, back: 15, nose: 3.6, seat: { x: 0, y: 0.7, z: -1.0, s: 0.85 } },
   jet:      { name: 'Jet privado', max: 52, acc: 11, takeoff: 22, turn: 0.6, back: 19, nose: 6, seat: { x: 0, y: 0.95, z: -4.2, s: 0.85 } },
-  heli:     { name: 'Helicóptero', max: 22, acc: 9,  back: 13, nose: 2.6, lift: 1.45, seat: { x: -0.45, y: -1.3, z: -1.8, s: 0.85 } }
+  heli:     { name: 'Helicóptero', max: 22, acc: 9,  back: 13, nose: 2.6, lift: 1.45, seat: { x: -0.45, y: -1.3, z: -1.8, s: 0.85 } },
+  linea:    { name: 'Avión de línea', max: 58, acc: 5.5, takeoff: 30, turn: 0.42, back: 38, alto: 10, nose: 16, salida: 7, seat: { x: -0.6, y: 2.6, z: -14, s: 1 } },
+  carga:    { name: 'Avión de carga', max: 44, acc: 6, takeoff: 22, turn: 0.5, back: 32, alto: 10, nose: 13, salida: 7, seat: { x: -0.6, y: 2.7, z: -10.5, s: 1 } },
+  biplano:  { name: 'Biplano acrobático', max: 40, acc: 10, takeoff: 13, turn: 1.45, back: 13, nose: 3.3, seat: { x: 0, y: 1.05, z: 0.35, s: 0.85 } }
 };
+/* aviones nuevos: las piezas fijas se juntan por material (fusionarGrupo) y las hélices quedan aparte para girar */
+function avionBase() {
+  const g = new THREE.Group(), st = new THREE.Group(); g.add(st);
+  const add = (w, h, d, m, x, y, z) => { const b = box(w, h, d, m); b.position.set(x, y, z); st.add(b); return b; };
+  const dark = mat(0x1d1b2e);
+  const rueda = (x, z, alto) => { const w = new THREE.Mesh(wheelGeo, dark); w.scale.set(1, 0.6, 1); w.rotation.z = PI / 2; w.position.set(x, 0.36, z); st.add(w); add(0.18, alto, 0.18, dark, x, 0.36 + alto / 2, z); };
+  const helice = (x, y, z, largo) => { const pr = new THREE.Group(); pr.position.set(x, y, z); g.add(pr); pr.add(box(0.14, largo, 0.08, dark)); pr.add(box(largo, 0.14, 0.08, dark)); return pr; };
+  return { g, st, add, rueda, helice, dark };
+}
+function makeLinea() {   // avión de línea: largo, dos turbinas bajo las alas
+  const { g, st, add, rueda } = avionBase(), W = whiteMat, azul = mat(0x24508c), gris = mat(0xc9ccd2), negro = mat(0x2b2838);
+  add(3.6, 3.8, 30, W, 0, 3.4, 0); add(3.62, 0.55, 30.02, azul, 0, 2.0, 0); add(3.64, 0.5, 24, jetWinMat, 0, 4.1, 0.5);
+  add(3.0, 3.0, 2.6, W, 0, 3.2, -16.2); add(2.6, 0.8, 1.2, glassMat, 0, 4.1, -16.6); add(2.6, 2.8, 3.2, W, 0, 3.9, 16.4);
+  add(28, 0.35, 5.5, W, 0, 2.6, 1); for (const sx of [-1, 1]) { add(1.2, 0.37, 5.52, azul, sx * 13.4, 2.6, 1); add(1.7, 1.7, 3.6, gris, sx * 6, 1.55, -0.6); add(1.3, 1.3, 0.1, negro, sx * 6, 1.55, -2.45); }
+  add(0.35, 5.5, 4.2, azul, 0, 7.8, 14.6); add(10, 0.25, 2.8, W, 0, 4.7, 15.6);
+  rueda(-2.4, 2.5, 1.3); rueda(2.4, 2.5, 1.3); rueda(0, -12.5, 1.3);
+  fusionarGrupo(st); return { g, prop: null };
+}
+function makeCarga() {   // avión de carga: ala alta, cuatro hélices, cola en T
+  const { g, st, add, rueda, helice } = avionBase(), gr = mat(0x7d8790), gr2 = mat(0x5f6872), naranja = mat(0xe0802a);
+  add(4.2, 4.2, 22, gr, 0, 3.4, 0); add(3.6, 3.4, 2.6, gr, 0, 3.2, -12.2); add(3.0, 0.9, 1.2, glassMat, 0, 4.3, -12.9); add(3.4, 3.2, 5, gr, 0, 4.4, 13.2);
+  add(30, 0.45, 4.2, gr2, 0, 5.75, -1); add(1, 0.47, 4.22, naranja, -14.5, 5.75, -1); add(1, 0.47, 4.22, naranja, 14.5, 5.75, -1);
+  const props = [];
+  for (const sx of [-10, -5, 5, 10]) { add(1.2, 1.2, 3.2, gr2, sx, 5.2, -2.6); props.push(helice(sx, 5.2, -4.3, 3.2)); }
+  add(0.4, 6, 4.2, gr2, 0, 8.4, 12.8); add(11, 0.3, 2.8, gr, 0, 11.3, 13.6); add(4.24, 0.5, 22.02, naranja, 0, 2.0, 0);
+  for (const sx of [-1, 1]) { add(1.2, 1.4, 6, gr2, sx * 2.4, 1.4, 1); rueda(sx * 2.4, 0, 0.8); rueda(sx * 2.4, 2.2, 0.8); }
+  rueda(0, -10.5, 1.2);
+  fusionarGrupo(st); return { g, prop: null, props };
+}
+function makeBiplano() {   // biplano acrobático: dos alas, cabina abierta
+  const { g, st, add, rueda, helice, dark } = avionBase(), rojo = mat(0xd62828), ama = mat(0xffc93c);
+  add(1.1, 1.1, 5.6, rojo, 0, 1.5, 0); add(1.15, 1.15, 1, ama, 0, 1.5, -2.75);
+  add(8, 0.12, 1.3, ama, 0, 1.05, -0.8); add(8, 0.12, 1.3, ama, 0, 2.6, -1.0);
+  for (const sx of [-3, 3]) for (const sz of [-1.3, -0.4]) add(0.08, 1.5, 0.08, dark, sx, 1.83, sz);
+  add(3, 0.1, 0.9, ama, 0, 1.7, 2.6); add(0.1, 1.1, 0.9, rojo, 0, 2.2, 2.75); add(0.8, 0.1, 0.9, dark, 0, 2.06, 0.3);
+  rueda(-0.8, -1.2, 0.7); rueda(0.8, -1.2, 0.7); rueda(0, 2.6, 0.3);
+  const prop = helice(0, 1.5, -3.3, 2.2);
+  fusionarGrupo(st); return { g, prop };
+}
+const AVIONES = { linea: makeLinea, carga: makeCarga, biplano: makeBiplano };
 const aircraft = [];
 function makePlane(kind) {
   const g = new THREE.Group(), jet = kind === 'jet', W = whiteMat, acc = mat(jet ? 0x24345c : 0xef5a3c), dark = mat(0x1d1b2e);
@@ -5459,7 +5556,7 @@ function makeCivilHeli() {
 }
 function placeAir(a) { a.g.position.set(a.x, a.y + (AIR[a.type].lift || 0), a.z); a.g.rotation.set(a.pitch, a.yaw, a.roll); }
 function addAircraft(type, x, z, yaw) {
-  const m = type === 'heli' ? makeCivilHeli() : makePlane(type);
+  const m = type === 'heli' ? makeCivilHeli() : AVIONES[type] ? AVIONES[type]() : makePlane(type);
   m.g.rotation.order = 'YXZ'; scene.add(m.g);
   const a = Object.assign({ type, x, z, y: hgt(x, z), yaw, pitch: 0, roll: 0, speed: 0, vy: 0, spin: 0, sndT: 0, home: { x, z, yaw } }, m);
   aircraft.push(a); placeAir(a); return a;
@@ -5499,9 +5596,55 @@ function initAirport() {   // pista larga al oeste, terminal grande al este, tor
   }
   const sp = new THREE.Mesh(poleGeo, mat(0x2b2838)); sp.position.set(-372, 2.1, -250); g.add(sp);
   const sock = new THREE.Mesh(new THREE.ConeGeometry(0.4, 2.2, 8, 1, true), mat(0xff7a2a)); sock.rotation.z = PI / 2; sock.position.set(-371, 4, -250); g.add(sock);
+  armarAeropuertoNuevo(g);
   scene.add(g);
-  addAircraft('avioneta', -300, -200, 0); addAircraft('jet', -300, -140, 0); addAircraft('jet', -300, -80, 0);
+  addAircraft('linea', -298, -185, -PI / 2); addAircraft('linea', -298, -95, -PI / 2);   // en las mangas, con la trompa hacia la terminal
+  addAircraft('avioneta', -350, 100, 0); addAircraft('avioneta', -330, -230, PI / 2);
+  addAircraft('jet', -350, 126, 0); addAircraft('jet', -372, 128, 0);
+  addAircraft('biplano', -372, 104, 0); addAircraft('biplano', -366, -248, 0);
+  addAircraft('carga', -320, 113, PI / 2);
   addAircraft('heli', -300, 22, 0); addAircraft('heli', -318, 22, 0);
+}
+/* lo que se sumó al agrandar: luces de pista, hangar de carga, tanques, radar, vehículos de pista y el parque de saltos */
+function armarAeropuertoNuevo(g) {
+  const st = new THREE.Group(); g.add(st);
+  const put = (m, x, y, z, ry) => { m.position.set(x, y, z); if (ry) m.rotation.y = ry; st.add(m); return m; };
+  const flat = (w, d, m, x, z, y) => { const f = new THREE.Mesh(new THREE.PlaneGeometry(w, d), m); f.rotation.x = -PI / 2; f.position.set(x, y, z); st.add(f); return f; };
+  const luz = basic(0xffd23c), luzR = basic(0xff3030), luzV = basic(0x3cff6a), oscuro = mat(0x2b2838), gris = mat(0x9aa0a8);
+  for (let z = AP.z0 + 14; z < AP.z1 - 12; z += 24) for (const dx of [-12.5, 12.5]) put(box(0.5, 0.4, 0.5, luz), RWX + dx, 0.2, z);   // luces de los bordes de la pista
+  for (let k = -4; k <= 4; k++) { put(box(0.6, 0.4, 0.6, luzV), RWX + k * 2.4, 0.2, AP.z1 - 11); put(box(0.6, 0.4, 0.6, luzR), RWX + k * 2.4, 0.2, AP.z0 + 11); }
+  // hangar de carga (sur), con la puerta mirando a la pista
+  put(tbox(36, 14, 42, lam(metalCv, 0xb8bec8, 1), 3), -264, 7, 113);
+  const hr = put(new THREE.Mesh(new THREE.CylinderGeometry(21, 21, 42, 16, 1, false, 0, PI), lam(metalCv, 0xa0a6b0, 1, 12)), -264, 14, 113); hr.rotation.set(PI / 2, 0, PI / 2); hr.scale.set(1, 1, 0.25);
+  put(box(0.2, 12, 34, lam(metalCv, 0x5a5a66, 12, 1)), -282.15, 6, 113);
+  const sc = new THREE.Mesh(new THREE.PlaneGeometry(22, 2.6), new THREE.MeshBasicMaterial({ map: signTexture('CARGAS') })); sc.rotation.y = -PI / 2; sc.position.set(-282.3, 12.6, 113); g.add(sc);
+  flat(70, 46, mat(0x6f6b76), -318, 113, 0.05);   // plataforma de carga
+  for (const z of [55, 70]) { put(new THREE.Mesh(new THREE.CylinderGeometry(4, 4, 6, 16), mat(0xe8e6e0)), -255, 3, z); put(new THREE.Mesh(new THREE.CylinderGeometry(4.05, 4.05, 0.6, 16), mat(0xd62828)), -255, 4.6, z); }
+  // radar que gira
+  put(new THREE.Mesh(poleGeo, oscuro), -372, 2.1, -225); put(box(0.4, 4, 0.4, oscuro), -372, 2, -225);
+  const radar = new THREE.Group(); radar.position.set(-372, 4.6, -225); g.add(radar); radar.add(box(5, 1.4, 0.3, gris)); radar.add(box(0.4, 0.4, 1.2, oscuro)); spinners.push(radar);
+  // vehículos de pista: escalera, camión de combustible, tractor con carritos de valijas
+  put(box(3, 0.9, 8, mat(0xf2efe6)), -303, 0.8, -140); put(box(2.6, 1.6, 2.4, mat(0xf2efe6)), -303, 1.6, -135.5);
+  for (let k = 0; k < 6; k++) put(box(2.4, 0.25, 0.9, gris), -303, 1.5 + k * 0.6, -143.8 + k * 0.9);
+  put(box(2.6, 2.4, 3, mat(0xffc93c)), -322, 1.4, -120); put(new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.3, 5, 12), mat(0xe8e6e0)), -322, 1.7, -116).rotation.x = PI / 2;
+  put(box(1.6, 1.2, 2.2, mat(0x2f7a4a)), -295, 0.9, -160);
+  for (let k = 0; k < 3; k++) { put(box(1.8, 0.8, 2.4, mat(0x7d8790)), -291 + k * 3, 0.7, -160); put(box(1.6, 0.6, 1.8, mat([0xe0802a, 0x5b8bd9, 0x8a3b2a][k])), -291 + k * 3, 1.4, -160); }
+  // parque de saltos: piso de tierra, rampas, conos, tribuna y cartel
+  flat(PARQUE.x1 - PARQUE.x0, PARQUE.z1 - PARQUE.z0, mat(0xb89a72), (PARQUE.x0 + PARQUE.x1) / 2, (PARQUE.z0 + PARQUE.z1) / 2, 0.055);
+  const rampaTop = mat(0xe0802a), rampaLado = mat(0x5a5560), raya = mat(0xf4f1ea);
+  for (const r of RAMPAS) {
+    const sh = new THREE.Shape(); sh.moveTo(0, 0); for (const [a, h] of r.prof) sh.lineTo(a, h); if (r.prof[r.prof.length - 1][1] > 0) sh.lineTo(r.len, 0); sh.closePath();
+    const geo = new THREE.ExtrudeGeometry(sh, { depth: r.w, bevelEnabled: false }); geo.translate(0, 0, -r.w / 2);
+    const m = new THREE.Mesh(geo, [rampaLado, rampaTop]), grp = new THREE.Group(); grp.position.set(r.x, 0.06, r.z); grp.rotation.y = Math.atan2(-r.dz, r.dx); grp.add(m); g.add(grp);
+    for (const lado of [-1, 1]) { const b = box(r.len, 0.08, 0.25, raya); b.position.set(r.len / 2, 0.1, lado * (r.w / 2 + 0.4)); grp.add(b); }
+  }
+  const conoGeo = new THREE.ConeGeometry(0.35, 0.9, 8), conoMat = mat(0xff7a2a);
+  for (let x = PARQUE.x0 + 2; x < PARQUE.x1; x += 6) for (const z of [PARQUE.z0 + 1, PARQUE.z1 - 1]) put(new THREE.Mesh(conoGeo, conoMat), x, 0.45, z);
+  for (let k = 0; k < 4; k++) put(box(10 - k * 2.2, 0.9, 54, mat(k % 2 ? 0x8a8494 : 0x9a94a4)), -278 + k * 1.1, 0.45 + k * 0.9, -289);   // tribuna escalonada
+  for (const [x, z] of [[-276, -312], [-276, -298], [-276, -284], [-276, -270]]) put(box(0.5, 0.5, 0.5, mat(0x5b8bd9)), x, 3.9, z);
+  const sp = new THREE.Mesh(new THREE.PlaneGeometry(30, 3.4), new THREE.MeshBasicMaterial({ map: signTexture('PARQUE DE SALTOS') })); sp.rotation.y = -PI / 2; sp.position.set(-283.6, 6.2, -289); g.add(sp);
+  for (const z of [-305, -273]) put(box(0.4, 6, 0.4, oscuro), -283.6, 3, z);
+  fusionarGrupo(st);
 }
 function enterAir(a) {
   if (state !== 'play' || player.car || player.air || player.down) return;
@@ -5519,7 +5662,7 @@ function exitAir() {
   const a = player.air; if (!a) return;
   const r = player.rig; a.g.remove(r.g); scene.add(r.g); r.g.scale.setScalar(1); r.shadow.visible = true;
   player.air = null; player.gas = false; input.up = input.down = false; bF.classList.remove('on');
-  player.x = a.x - Math.cos(a.yaw) * 4; player.z = a.z + Math.sin(a.yaw) * 4; clampWalk(player);
+  const sal = AIR[a.type].salida || 4; player.x = a.x - Math.cos(a.yaw) * sal; player.z = a.z + Math.sin(a.yaw) * sal; clampWalk(player);
   player.h = cardinal(a.yaw); player.yaw = player.aim = a.yaw; r.g.rotation.y = a.yaw;
   updateAttackBtn(); updateShootBtn(); kLab.textContent = 'PATADA'; carHintT = 0; sfx('door');
 }
@@ -5528,11 +5671,12 @@ function updateAir(dt) {
     const active = a === player.air;
     a.spin = clamp(a.spin + (active && (a.type === 'heli' || player.gas || a.speed > 1) ? dt : -dt * 0.4), 0, 1);
     if (a.prop) a.prop.rotation.z += dt * 40 * a.spin;
+    if (a.props) for (const pr of a.props) pr.rotation.z += dt * 34 * a.spin;
     if (a.rotor) { a.rotor.rotation.y += dt * 26 * a.spin; a.tail.rotation.x += dt * 30 * a.spin; }
   }
   const a = player.air; if (!a || state !== 'play') return;
   const S = AIR[a.type], turn = input.r - input.l, px = a.x, pz = a.z, pyaw = a.yaw;
-  let ground = hgt(a.x, a.z), alt = a.y - ground;
+  let ground = hgt(a.x, a.z) + hRampa(a.x, a.z), alt = a.y - ground;
   if (a.type === 'heli') {
     const tgt = player.gas && alt > 0.5 ? S.max : 0;
     a.speed += clamp(tgt - a.speed, -S.acc * dt, S.acc * dt);
@@ -5560,7 +5704,7 @@ function updateAir(dt) {
     }
   }
   a.x += -Math.sin(a.yaw) * a.speed * dt; a.z += -Math.cos(a.yaw) * a.speed * dt; a.y += a.vy * dt;
-  ground = hgt(a.x, a.z);
+  ground = hgt(a.x, a.z) + hRampa(a.x, a.z);
   if (a.y < ground) {
     if (a.vy < -9) { pop('¡ATERRIZAJE FORZOSO!', a.x, 3, a.z, 'got'); sfx('crash'); shake = 0.45; burst(a.x, 0.5, a.z, 0x8a7a6a, 10, 4); a.speed *= 0.2; }
     a.y = ground; a.vy = 0;
@@ -7742,7 +7886,7 @@ function updatePeds(dt) {
         r.g.rotation.y = faceTo(mx, mz);
       }
     }
-    r.g.position.set(p.x, hgt(p.x, p.z), p.z);
+    r.g.position.set(p.x, hgt(p.x, p.z) + hRampa(p.x, p.z), p.z);
     if (dist > 75) removePed(i);
   }
 }
@@ -7779,7 +7923,7 @@ function frame(now) {
     spawnT -= dt;
     const alive = peds.filter(p => p.state !== 'ko').length;
     const busy = curZone === 'paseo';
-    if (spawnT <= 0 && alive < (busy ? 20 : 11)) { if (enSierra(player.x, player.z)) spawnAldeanos(); else if (Math.random() < 0.14) spawnChat(); else spawnPed(); spawnT = Math.max(1.0, 3.0 - elapsed * 0.012) * rand(0.7, 1.3) * (busy ? 0.3 : 1); }
+    if (spawnT <= 0 && alive < (busy ? 26 : 16)) { if (enSierra(player.x, player.z)) spawnAldeanos(); else if (Math.random() < 0.16) spawnChat(); else spawnPed(); spawnT = Math.max(0.8, 2.2 - elapsed * 0.01) * rand(0.7, 1.3) * (busy ? 0.3 : 1); }   // más gente en la calle
     itemT -= dt * (player.walking ? 1 : 0.3);
     if (itemT <= 0 && pickups.length < 4) { spawnPickup(); itemT = rand(9, 16); }
     const zt = zonaDe(player.x, player.z), turfNow = zt ? zt[0] : null;
@@ -7788,10 +7932,11 @@ function frame(now) {
     carT -= dt;
     if (carT <= 0) {
       const moving = cars.filter(c => c.state !== 'parked' && c.state !== 'player').length, parked = cars.length - moving;
+      const tope = (DESKTOP ? 10 : 7) * (curZone === 'paseo' || curZone === 'casitas' ? 0.45 : 1);   // más tránsito (en el celular, menos, para que no se trabe)
       if (player.nivel && cars.filter(c => c.state === 'au').length < 4) spawnAutoAU();
-      else if (moving < (curZone === 'paseo' || curZone === 'casitas' ? 2 : 5)) spawnCar(false);
-      if (parked < 4 && Math.random() < 0.4) spawnCar(true);
-      carT = rand(1.5, 3);
+      else if (moving < tope) spawnCar(false);
+      if (parked < (DESKTOP ? 6 : 5) && Math.random() < 0.45) spawnCar(true);
+      carT = rand(0.8, 1.6);
     }
   } else if (state === 'inside') {
     elapsed += dt;
@@ -7818,7 +7963,7 @@ function frame(now) {
   if (room) roomCamera();
   else if (air) {
     const ay = air.y + (AIR[air.type].lift || 0);
-    camera.position.set(player.x - cfx * back + (Math.random() - 0.5) * shake, ay + 5.5, player.z - cfz * back);
+    camera.position.set(player.x - cfx * back + (Math.random() - 0.5) * shake, ay + (AIR[air.type].alto || 5.5), player.z - cfz * back);
     camera.lookAt(player.x + cfx * 10, ay + 1.5, player.z + cfz * 10);
   } else {
     camera.position.set(player.x - cfx * back + (Math.random() - 0.5) * shake, (drive ? 5.8 : 5.2) + (Math.random() - 0.5) * shake, player.z - cfz * back);

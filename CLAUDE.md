@@ -172,7 +172,13 @@ aeropuerto/aviones → **negocios y robos** (`BIZ`, `bizOf`, `buildRoom`, `enter
 - **Autopista del Sur elevada** (`AU`, `auElev`, `deckAt`, `nivelEntidad`, `armarAutopistaSur`): por el medio de la fila j = 3 (zona `bajoau`, estacionamientos debajo),
   a 5 m, con bajadas en las dos costas y en el cruce a nivel con la calle x = 0. Autos y jugador tienen `nivel`/`y`; arriba circulan autos `state 'au'` (`spawnAutoAU`).
   Ojo: todo choque con cosas de la calle (postes/árboles `streetProps`, postes que caen en `propImpact`, peatones, minijuego de casi) tiene que ignorar a los autos con `nivel` (si no, hay choques fantasma arriba).
-- **Aeropuerto** más grande (`AP`: i −9..−6, j −6..1, pista en `RWX = -400`, terminal con mangas, torre, dos hangares) y **puerto** más ancho (`PORT` hasta 12P, 4 grúas, 3 buques).
+- **Aeropuerto** (agrandado otra vez: `AP` z de `-7P + HALF + 3` —pegado a la autopista norte `HWZ = -7P`, no se puede subir más— hasta `3P`; `districtOf` i −9..−6, j −7..2; pista en `RWX = -400`, terminal con mangas, torre, dos hangares).
+  Aviones (`AIR`, constructores en `AVIONES`): avioneta, jet, helicóptero y nuevos **avión de línea** (`linea`, 2 en las mangas), **avión de carga** (`carga`, 4 hélices en `a.props`, frente al hangar de carga) y **biplano acrobático** (`biplano`, muy ágil). `AIR[t].alto` = altura de cámara, `salida` = dónde te deja al bajarte. Piezas fijas fusionadas con `fusionarGrupo`.
+  `armarAeropuertoNuevo`: luces de pista, hangar "CARGAS" con plataforma, tanques de combustible, radar que gira (`spinners`), escalera, camión de combustible y carritos de valijas (obstáculos en `AP_OBS`).
+  **Parque de saltos** (`PARQUE`, `RAMPAS` con perfil `[distancia, altura]`, `hRampa(x, z)`, zona "PARQUE DE SALTOS", rampas naranjas en el mapa grande): salto chico + bajada, mesa, lomitas, **megarrampa** con pozo de 21 m (hay que llegar a fondo arrancando del otro lado de la pista) y dos de vuelta; tribuna y cartel al este.
+  `hRampa` se suma a la altura de autos (`alt` en `updateCars`), peatones, aviones y `yDe`. Saltos: `saltoAuto(c, piso, dt)` (`c.aire`, `c.yv`, `c.vy`, gravedad 22; despega solo saliendo de una rampa); al aterrizar, golpe > 13 daña; si es tu auto y volaste > 0,5 s paga `aireT·45` ($ doble en MEGASALTO > 1,4 s). `player.ySalto` levanta la cámara.
+- **Tránsito y gente (más vivo):** `spawnCar` usa también calles a 1–2 cuadras (no aparecen a menos de 42 m); hasta 10 autos andando en compu / 7 en celular (45 % en paseo y casitas), hasta 6 estacionados, uno cada 0,8–1,6 s; `setupCars` arranca con 6. Peatones: hasta 16 (26 en el paseo), aparecen más seguido.
+- **Puerto** más ancho (`PORT` hasta 12P, 4 grúas, 3 buques).
 
 ## Intento de mapa nuevo "San Aurelio" (descartado)
 
