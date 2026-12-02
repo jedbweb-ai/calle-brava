@@ -1885,7 +1885,7 @@ function armarAutopistaSur() {
 }
 function armarRampasAU(g, cem) {   // las rampas laterales: carril, barandas, muro contra el tablero mientras sube, pilares
   const top = [], uv = [], lado = [];
-  const mt = lam(asphaltCv, 0xc9c5cf, 1, 1); mt.map.wrapS = mt.map.wrapT = THREE.RepeatWrapping; mt.polygonOffset = true; mt.polygonOffsetFactor = -1; mt.polygonOffsetUnits = -2;
+  const mt = lam(asphaltCv, 0xc9c5cf, 1, 1); mt.map.wrapS = mt.map.wrapT = THREE.RepeatWrapping; mt.side = THREE.DoubleSide; mt.polygonOffset = true;   // de los dos lados: en las rampas del norte los triángulos quedan al revés mt.polygonOffsetFactor = -1; mt.polygonOffsetUnits = -2;
   const pinta = mat(0xf2efe6), flechas = [];
   for (const r of AU_RAMPAS) {
     const zb = AU.z + r.lado * AU.hw, Z = (x, d) => zb + r.lado * d, H = x => hRampaAU(r, x) + 0.08;
@@ -4468,8 +4468,9 @@ function tryShoot() {
   const x = c ? c.x + fx * (c.hw + 0.9) : player.x + fx * 0.9 - rx * 0.37, z = c ? c.z + fz * (c.hw + 0.9) : player.z + fz * 0.9 - rz * 0.37;
   if (G.throw) { tirarGranada(x, z, fx, fz, G.throw); shootPose = 0.35; updateShootBtn(); if (player.gun.ammo <= 0) { const k = player.gun.key; setTimeout(() => { if (player.guns[k] && player.guns[k].ammo <= 0) quitarArma(k); }, 300); } return; }
   if (G.rocket) { lanzarCohete(x, z, fx, fz, c); shake = Math.max(shake, 0.15); if (player.gun.ammo <= 0 && player.gun.reserve > 0) startReload(); updateShootBtn(); return; }
-  const m = new THREE.Mesh(bulletGeo, bulletMat); m.position.set(x, 1.5 + hgt(x, z), z); m.rotation.y = faceTo(fx, fz); scene.add(m);
-  bullets.push({ m, x, z, fx, fz, life: 1.2, dmg: G.dmg || 12 });
+  const ya = player.nivel ? player.y + 1.5 : null;   // arriba de la autopista el tiro sale a la altura del tablero
+  const m = new THREE.Mesh(bulletGeo, bulletMat); m.position.set(x, ya !== null ? ya : 1.5 + hgt(x, z), z); m.rotation.y = faceTo(fx, fz); scene.add(m);
+  bullets.push({ m, x, z, fx, fz, life: 1.2, dmg: G.dmg || 12, ya });
   const fl = new THREE.Mesh(debrisGeo, flashMat); fl.scale.setScalar(2.2); fl.position.copy(m.position); scene.add(fl); setTimeout(() => scene.remove(fl), 50);
   sfx('shot'); shake = Math.max(shake, 0.05);
   if (player.gun.ammo <= 0 && player.gun.reserve > 0) startReload();
@@ -4494,6 +4495,12 @@ function updateBullets(dt) {
     if (b.npc) {   // tiros de una pelea entre NPCs: le pegan al primero que se cruce (menos al que tiró)
       let hit = null; for (const p of peds) { if (p === b.npc || p.state === 'ko') continue; if (segDist(p.x, p.z, b.x, b.z, nx, nz) < 0.55) { hit = p; break; } }
       if (hit) { pop('¡BANG!', hit.x, 2.2, hit.z); hit.hp -= 3; if (hit.hp <= 0 || !hit.foe) knockOut(hit, 3.2, b.fx, b.fz, false); else { hit.flashT = 0.15; flash(hit.rig, true); } kill(); continue; }
+      /* una bala perdida de una pelea entre NPCs: rompe autos o pega en la pared, pero nunca se le cuenta al jugador (antes caía en la lógica de tus tiros y te sumaba búsqueda) */
+      let ch = null; for (const c of cars) { if (c.nivel) continue; const [cfx, cfz] = carF(c), ox = nx - c.x, oz = nz - c.z; if (Math.abs(ox * cfx + oz * cfz) < c.hl && Math.abs(ox * -cfz + oz * cfx) < c.hw) { ch = c; break; } }
+      if (ch) { sfx('clank'); burst(nx, 1.2, nz, 0xffd23c, 2, 1.5); damageCar(ch, 4, false); kill(); continue; }
+      if (solidAt(nx, nz)) { burst(nx, 1.4, nz, 0xb8a99a, 2, 1.2); kill(); continue; }
+      b.x = nx; b.z = nz; b.m.position.set(nx, 1.45 + hgt(nx, nz), nz); b.life -= dt; if (b.life <= 0) kill();
+      continue;
     }
     if (b.enemy) {
       if (!player.car && !player.air && !player.down && segDist(player.x, player.z, b.x, b.z, nx, nz) < 0.55) { hurtPlayer(1); kill(); continue; }
@@ -4503,14 +4510,15 @@ function updateBullets(dt) {
       continue;
     }
     let hit = null, best = 1e9;
+    const alto = b.ya != null;   // tiro disparado arriba de la autopista: pasa por encima de la gente y los autos de abajo
     for (const p of peds) {
-      if (p.state === 'ko' || segDist(p.x, p.z, b.x, b.z, nx, nz) > 0.55) continue;
+      if (alto || p.state === 'ko' || segDist(p.x, p.z, b.x, b.z, nx, nz) > 0.55) continue;
       const along = (p.x - b.x) * b.fx + (p.z - b.z) * b.fz; if (along < best) { best = along; hit = p; }
     }
     if (hit) { pop('¡BANG!', hit.x, 2.2, hit.z); knockOut(hit, 3.5, b.fx, b.fz, true); kill(); continue; }
     let carHit = null;
     for (const c of cars) {
-      if (c === player.car) continue;
+      if (c === player.car || !!c.nivel !== alto) continue;   // cada tiro solo le pega a los autos de su mismo piso
       const [fx, fz] = carF(c), ox = nx - c.x, oz = nz - c.z;
       if (Math.abs(ox * fx + oz * fz) < c.hl && Math.abs(ox * -fz + oz * fx) < c.hw) { carHit = c; break; }
     }
@@ -4520,7 +4528,7 @@ function updateBullets(dt) {
       kill(); continue;
     }
     if (solidAt(nx, nz)) { burst(nx, 1.4, nz, 0xb8a99a, 3, 1.5); kill(); continue; }
-    b.x = nx; b.z = nz; b.m.position.set(nx, 1.5 + hgt(nx, nz), nz);
+    b.x = nx; b.z = nz; b.m.position.set(nx, alto ? b.ya : 1.5 + hgt(nx, nz), nz);
     b.life -= dt; if (b.life <= 0) kill();
   }
 }
@@ -4538,8 +4546,9 @@ const granadaGeo = new THREE.SphereGeometry(0.14, 8, 6), humoGeo = new THREE.Sph
 function lanzarCohete(x, z, fx, fz, car) {
   const g = new THREE.Group(), body = new THREE.Mesh(coheteGeo, coheteMat); body.rotation.x = PI / 2; g.add(body);
   const f = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.6, 6), fuegoMat); f.rotation.x = -PI / 2; f.position.z = 0.7; g.add(f);
-  g.position.set(x, 1.5 + hgt(x, z), z); g.rotation.y = faceTo(fx, fz); scene.add(g);
-  cohetes.push({ g, x, z, fx, fz, life: 1.6, car, humoT: 0 });
+  const ya = player.nivel ? player.y + 1.5 : null;   // desde arriba de la autopista sale a esa altura
+  g.position.set(x, ya !== null ? ya : 1.5 + hgt(x, z), z); g.rotation.y = faceTo(fx, fz); scene.add(g);
+  cohetes.push({ g, x, z, fx, fz, life: 1.6, car, humoT: 0, ya });
   sfx('shot'); sfx('turn'); alarm(x, z, 30, true); addHeat(0.3);
 }
 function tirarGranada(x, z, fx, fz, kind) {
@@ -4564,10 +4573,11 @@ function updateExplosivos(dt) {
     k.life -= dt; k.humoT -= dt;
     if (k.humoT <= 0) { burst(k.x, 1.5, k.z, 0xbcbcbc, 1, 0.6); k.humoT = 0.04; }
     let pega = k.life <= 0 || solidAt(nx, nz);
-    if (!pega) for (const p of peds) if (p.state !== 'ko' && segDist(p.x, p.z, k.x, k.z, nx, nz) < 0.8) { pega = true; break; }
-    if (!pega) for (const c of cars) { if (c === k.car || c.wreck) continue; const [fx, fz] = carF(c), ox = nx - c.x, oz = nz - c.z; if (Math.abs(ox * fx + oz * fz) < c.hl + 0.3 && Math.abs(ox * -fz + oz * fx) < c.hw + 0.3) { pega = true; damageCar(c, 400, true); break; } }
+    const altoK = k.ya != null;
+    if (!pega && !altoK) for (const p of peds) if (p.state !== 'ko' && segDist(p.x, p.z, k.x, k.z, nx, nz) < 0.8) { pega = true; break; }
+    if (!pega) for (const c of cars) { if (c === k.car || c.wreck || !!c.nivel !== altoK) continue; const [fx, fz] = carF(c), ox = nx - c.x, oz = nz - c.z; if (Math.abs(ox * fx + oz * fz) < c.hl + 0.3 && Math.abs(ox * -fz + oz * fx) < c.hw + 0.3) { pega = true; damageCar(c, 400, true); break; } }
     if (pega) { scene.remove(k.g); cohetes.splice(i, 1); explosion(nx, nz, 7, true, null); continue; }
-    k.x = nx; k.z = nz; k.g.position.set(nx, 1.5 + hgt(nx, nz), nz);
+    k.x = nx; k.z = nz; k.g.position.set(nx, altoK ? k.ya : 1.5 + hgt(nx, nz), nz);
   }
   for (let i = granadas.length - 1; i >= 0; i--) {
     const q = granadas[i]; q.t += dt;
@@ -4913,8 +4923,8 @@ function buscarEncuentro() {   // dos de bandas distintas se cruzan: insultos y,
 function updatePeleaB(dt) {
   const E = peleaB; if (!E) return; E.t += dt;
   const vivosA = E.A.filter(vivoNPC), vivosB = E.B.filter(vivoNPC);
-  const fin = () => { for (const p of [...vivosA, ...vivosB]) { p.foe = null; if (p.home) p.post = null; else p.post = null; } for (const k of E.cops) if (vivoNPC(k)) k.foe = null; if (E.cops.length) setTimeout(() => { for (const k of E.cops) if (vivoNPC(k)) sacarDeEscena(k); patrulleroSeVa(E.pc, false); }, 3500); else if (E.pc && cars.indexOf(E.pc) >= 0) { E.pc.objetivo = null; E.pc.state = 'drive'; } peleaB = null; };
-  if (E.t > 70 || !vivosA.length || !vivosB.length && E.stage === 'insultos') { fin(); return; }
+  const fin = () => { for (const p of [...vivosA, ...vivosB]) { p.foe = null; if (p.home) p.post = null; else p.post = null; } for (const k of E.cops) if (vivoNPC(k)) k.foe = null; const pcs = E.pcs || (E.pc ? [E.pc] : []); if (E.cops.length) setTimeout(() => { for (const k of E.cops) if (vivoNPC(k)) sacarDeEscena(k); for (const pc of pcs) patrulleroSeVa(pc, false); }, 3500); else for (const pc of pcs) if (cars.indexOf(pc) >= 0) { pc.objetivo = null; pc.state = pc.driver ? 'drive' : 'parked'; } for (const c of E.autosB || []) if (cars.indexOf(c) >= 0 && c.driver) { c.objetivo = null; c.state = 'drive'; } peleaB = null; };
+  if (E.t > (E.pc ? 110 : 70) || !vivosA.length || !vivosB.length && E.stage === 'insultos') { fin(); return; }
   if (E.stage === 'insultos') {
     if (E.t > E.dijo * 0.7 && E.dijo < 4) { const L = E.dijo % 2 ? vivosB : vivosA, p = pick(L); if (p) pop(pick(INSULTOS), p.x, 2.9, p.z, 'talk'); E.dijo++; }
     if (E.t > 3) {
@@ -4924,7 +4934,7 @@ function updatePeleaB(dt) {
         asustar(vivosA[0].x, vivosA[0].z, 30);
         let w = null, wd = 40; for (const q of peds) if (q.state === 'walk' && !q.gang && !q.cop && !q.phone && !q.medic && !q.tough) { const d = Math.hypot(q.x - vivosA[0].x, q.z - vivosA[0].z); if (d < wd) { wd = d; w = q; } }
         if (w) { startPhone(w, 'polbandas', vivosA[0].x, vivosA[0].z); }
-        E.polT = rand(8, 11);
+        E.polT = rand(5, 8);
       } else {
         for (const p of [...vivosA, ...vivosB]) { p.post = null; if (p.ronda) { p.dx = -p.dx; p.dz = -p.dz; } }
         const p = pick(vivosA); if (p) pop(pick(['¡YA NOS VAMOS A VER LAS CARAS!', 'ESTA TE LA DEJO PASAR... ¬¬', '¡LA PRÓXIMA NO ZAFÁS!']), p.x, 2.9, p.z, 'talk');
@@ -4945,15 +4955,46 @@ function updatePeleaB(dt) {
   }
   for (const q of peds) if (q.cop && !q.foe && q.state !== 'ko' && !q.station && Math.hypot(q.x - todos[0].x, q.z - todos[0].z) < 35) { q.foe = pick(todos); q.post = null; if (!E.cops.includes(q)) E.cops.push(q); pop('¡POLICÍA! ¡SUELTEN LAS ARMAS!', q.x, 2.9, q.z, 'talk'); }
   E.polT -= dt;
-  if (E.polT <= 0 && !E.pc && settings.police) { E.pc = patrulleroHacia(todos[0]); if (!E.pc) E.polT = 3; }
-  const pc = E.pc;
-  if (pc && pc.driver && pc.state === 'respond' && Math.abs(pc.speed) < 1.5 && Math.hypot(pc.x - todos[0].x, pc.z - todos[0].z) < 16) {
-    const c1 = driverOut(pc, false), c2 = makeCop(c1.x + 1.3, c1.z + 1.3, 0, 1); pc.state = 'parked';
-    for (const k of [c1, c2]) { k.angry = false; k.tried = true; k.foe = pick(todos); E.cops.push(k); }
-    pop('¡ALTO, POLICÍA! ¡AL PISO!', c1.x, 2.8, c1.z, 'talk'); sfx('siren');
-    for (const p of todos) if (Math.random() < 0.5) p.foe = pick([c1, c2]);
+  if (E.polT <= 0 && !E.pc && settings.police) { E.pc = patrulleroHacia(todos[0]); if (!E.pc) E.polT = 3; else E.pcs = [E.pc]; }
+  /* refuerzos: con la policía metida, cada 11–17 s llega otro patrullero (hasta 3, uno más por cada auto de banda) y a veces un auto de una banda con 2 o 3 más */
+  if (E.pc) {
+    E.refT = (E.refT === undefined ? rand(10, 14) : E.refT) - dt;
+    if (E.refT <= 0) {
+      E.refT = rand(11, 17);
+      if (settings.police && E.pcs.length < 3 + (E.autosB || []).length) { const c = patrulleroHacia(pick(todos)); if (c) { E.pcs.push(c); sfx('siren'); } }
+      if (Math.random() < 0.5 && (E.autosB || []).length < 2) {
+        const lado = vivosA.length && (vivosA.length <= vivosB.length || !vivosB.length) ? E.A : E.B, k = lado[0].gang;
+        const enemigos = [...(lado === E.A ? vivosB : vivosA), ...E.cops.filter(vivoNPC)], c = enemigos.length && autoBandaHacia(k, pick(enemigos));
+        if (c) { (E.autosB = E.autosB || []).push(c); c.lado = lado; }
+      }
+    }
   }
-  if (pc && pc.objetivo && !vivoNPC(pc.objetivo)) pc.objetivo = todos[0];
+  for (const pc of E.pcs || []) {
+    if (pc.objetivo && !vivoNPC(pc.objetivo)) pc.objetivo = todos[0];
+    if (pc.driver && pc.state === 'respond' && Math.abs(pc.speed) < 1.5 && pc.objetivo && Math.hypot(pc.x - pc.objetivo.x, pc.z - pc.objetivo.z) < 16) {
+      const c1 = driverOut(pc, false), c2 = makeCop(c1.x + 1.3, c1.z + 1.3, 0, 1); pc.state = 'parked';
+      for (const k of [c1, c2]) { k.angry = false; k.tried = true; k.foe = pick(todos); E.cops.push(k); }   // van contra los pandilleros, nunca contra vos
+      pop(pick(['¡ALTO, POLICÍA! ¡AL PISO!', '¡REFUERZOS! ¡RODÉENLOS!', '¡TIREN LAS ARMAS!']), c1.x, 2.8, c1.z, 'talk'); sfx('siren');
+      for (const p of todos) if (Math.random() < 0.5) p.foe = pick([c1, c2]);
+    }
+  }
+  for (const c of E.autosB || []) {   // llegan más de la banda: se bajan todos y se suman a la pelea
+    const L = c.lado, vivosL = L === E.A ? vivosA : vivosB, rivales = [...(L === E.A ? vivosB : vivosA), ...E.cops.filter(vivoNPC)];
+    if (c.objetivo && !vivoNPC(c.objetivo)) c.objetivo = rivales[0] || null;
+    if (c.driver && c.state === 'respond' && Math.abs(c.speed) < 1.5 && c.objetivo && Math.hypot(c.x - c.objetivo.x, c.z - c.objetivo.z) < 16) {
+      const p = driverOut(c, false), nuevos = [p, ...p.acompanantes]; c.state = 'parked';
+      for (const q of nuevos) { q.gang = c.banda; q.pistol = true; q.tried = true; q.hp = 5; q.foe = pick(rivales) || null; q.post = null; L.push(q); }
+      pop(pick(['¡LLEGAMOS, HERMANO!', '¡AGUANTEN QUE YA ESTAMOS!', '¡A ESTOS LOS BARREMOS!']), p.x, 2.9, p.z, 'talk');
+    }
+  }
+}
+function autoBandaHacia(k, T) {   // un auto de la banda k que viene a toda velocidad a la pelea
+  const L = laneTowards(T.x, T.z, 45);
+  if (fuera(L.sx, L.sz, 4) || onHwy(L.sx, L.sz) || solidAt(L.sx, L.sz) || enSierra(L.sx, L.sz) || cars.some(o => Math.hypot(o.x - L.sx, o.z - L.sz) < 7)) return null;
+  const c = makeCar(L.sx, L.sz, faceTo(L.dx, L.dz), 'respond', pick(['comun', 'jeep', 'viejo', 'camioneta']), GANGS[k].color);
+  seat(c, gangRig(k)); c.banda = k; c.objetivo = T; c.speed = 9; c.stuckT = 0; c.rev = 0;
+  const n = 1 + (Math.random() < 0.5 ? 1 : 0); for (let i = 0; i < n; i++) sentarAcomp(c, gangRig(k));
+  return c;
 }
 
 /* ---------- misiones: de las bandas (el jefe del rombo amarillo) y trabajos turbios de la policía (mesa de entradas o patrullero) ---------- */
@@ -6108,30 +6149,40 @@ function planoPasillo(W, D, o) {
   const borde = xr >= w2 - 0.01, cuartos = [{ id: 'salon', r: [-w2, w2, -d2, d2] }], puertas = [];
   const zDer0 = borde ? -d2 : -d2 - a, sum = l => (l || []).reduce((s, c) => s + c[2], 0);
   const zEnd = Math.min(-d2 - sum(o.izq), zDer0 - sum(o.der), borde ? -d2 - 3 : zDer0 - 2);
-  if (borde) { cuartos.push({ id: 'pasillo', nombre: 'PASILLO', r: [xl, w2, zEnd, -d2], piso, corredor: true }); puertas.push([cx, -d2, 'h', Math.min(a - 0.3, 1.2)]); }
+  if (borde) { cuartos.push({ id: 'pasillo', nombre: 'PASILLO', r: [xl, w2, zEnd, -d2], piso, corredor: true }); puertas.push([cx, -d2, 'h', Math.min(a - 0.4, PUERTA_P)]); }
   else {
     cuartos.push({ id: 'pasillo', nombre: 'PASILLO', r: [xl, w2, -d2 - a, -d2], piso, corredor: true }, { id: 'pasillo2', nombre: 'PASILLO', r: [xl, xr, zEnd, -d2 - a], piso, corredor: true });
-    puertas.push([w2 - 0.75, -d2, 'h', 1.1], [cx, -d2 - a, 'h', a - 0.1]);
+    puertas.push([w2 - 1.1, -d2, 'h', 1.7], [cx, -d2 - a, 'h', a - 0.1]);
   }
   const lado = (lista, x0, x1, z, ladoN) => (lista || []).forEach(([id, nombre, largo, extra], k, arr) => {
     const zb = z, za = k === arr.length - 1 ? zEnd : z - largo; z = za;
     const c = Object.assign({ id, nombre, r: [x0, x1, za, zb], piso: 'vinyl', lado: ladoN, px: ladoN === 'izq' ? xl : xr, pz: (za + zb) / 2 }, extra || {});
     const zj = -d2 - a;   // no poner la puerta justo donde se juntan los dos tramos del pasillo
-    if (!borde && ladoN === 'izq' && Math.abs(c.pz - zj) < 0.8) c.pz = zj - 0.8 > za + 0.6 ? zj - 0.8 : Math.min(zb - 0.6, zj + 0.8);
-    cuartos.push(c); puertas.push([c.px, c.pz, 'v', 1.1]);
+    if (!borde && ladoN === 'izq' && Math.abs(c.pz - zj) < 1.2) c.pz = zj - 1.2 > za + 0.9 ? zj - 1.2 : Math.min(zb - 0.9, zj + 1.2);
+    cuartos.push(c); puertas.push([c.px, c.pz, 'v', Math.min(PUERTA_C, Math.max(1.1, (zb - za) - 1.4))]);
   });
   lado(o.izq, -w2, xl, -d2, 'izq'); if (!borde) lado(o.der, xr, w2, zDer0, 'der');
   let bz = zEnd, trasX = cx;
   if (o.fondo) {
     const [id, nombre, largo, extra] = o.fondo;
     cuartos.push(Object.assign({ id, nombre, r: [-w2, w2, zEnd - largo, zEnd], piso: 'vinyl', lado: 'fondo', px: cx, pz: zEnd }, extra || {}));
-    puertas.push([cx, zEnd, 'h', o.porton || 1.3]); bz = zEnd - largo; trasX = o.trasX === undefined ? w2 - 2 : o.trasX;
+    puertas.push([cx, zEnd, 'h', o.porton || 2.2]); bz = zEnd - largo; trasX = o.trasX === undefined ? w2 - 2 : o.trasX;
   }
   return { b: [-w2, w2, bz, d2], cuartos, puertas, trasX, cx, a };
 }
 const TIENDAS = new Set(['kiosco', 'almacen', 'farmacia', 'joyeria', 'cambio', 'nafta', 'super']);
+/* tamaños de adentro: todo un 35 % más grande, pasillos al doble de ancho y cuartos 60 % más largos (antes quedaba muy apretado) */
+const ESCALA_SALA = 1.35, ESC_PASILLO = 2, ESC_CUARTO = 1.6, PUERTA_P = 2.4, PUERTA_C = 1.6;
 function planoDe(kind, W, D) {
-  const B = BIZ[kind], Pp = o => planoPasillo(W, D, o), banio = (l = 2.4) => ['bano', 'BAÑO', l, { piso: 'checker' }];
+  const B = BIZ[kind], banio = (l = 2.4) => ['bano', 'BAÑO', l, { piso: 'checker' }];
+  const Pp = o => {   // agranda pasillo y cuartos y arma el plano
+    const L = l => (l || []).map(([id, n, largo, ex]) => [id, n, largo * ESC_CUARTO, ex]);
+    const q = Object.assign({}, o, { a: (o.a || 1.6) * ESC_PASILLO, izq: L(o.izq), der: L(o.der) });
+    if (o.cx !== undefined) q.cx = o.cx * ESCALA_SALA;
+    if (o.fondo) q.fondo = [o.fondo[0], o.fondo[1], o.fondo[2] * ESC_CUARTO, o.fondo[3]];
+    if (o.porton) q.porton = o.porton * 1.4;
+    return planoPasillo(W, D, q);
+  };
   if (TIENDAS.has(kind) && kind !== 'super') return Pp({ a: 1.5, izq: [['oficina', 'OFICINA', 3], banio(2.2), ['deposito', 'DEPÓSITO', 4.5, { piso: 'terra' }]] });
   if (kind === 'super') return Pp({ a: 2, cx: 0, izq: [['oficina', 'OFICINA', 3.5], ['personal', 'PERSONAL', 3.5]], der: [banio(2.6), ['camara', 'CÁMARA DE FRÍO', 4.4]], fondo: ['deposito', 'DEPÓSITO', 7, { piso: 'terra' }] });
   if (kind === 'bancoC') return Pp({ a: 1.6, izq: [['gerencia', 'GERENCIA', 4, { piso: 'marble' }], ['seguridad', 'SEGURIDAD', 3], ['boveda', 'BÓVEDA', 4.5]] });
@@ -6637,7 +6688,7 @@ function amueblarPlano(R, kind, put) {
 }
 
 function buildRoom(kind, sp) {
-  const B = BIZ[kind], W = B.W, D = B.D, H = 3.6, rs = new THREE.Scene();
+  const B = BIZ[kind], esc = kind === 'comisaria' ? 1 : ESCALA_SALA, W = B.W * esc, D = B.D * esc, H = 3.6, rs = new THREE.Scene();   // los lugares por dentro, más grandes (la comisaría tiene su plano a medida)
   rs.background = new THREE.Color(0x1d1b2e);
   rs.add(new THREE.HemisphereLight(0xfff6e6, 0x6a6070, 1.0));
   const dl = new THREE.DirectionalLight(0xfff0d8, 0.4); dl.position.set(3, 8, 5); rs.add(dl);
