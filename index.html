@@ -405,21 +405,73 @@ function deckAt(x, z, yRef, margen = 0) {
   return { y: e, d, hw: AU.hw, px: x, pz: AU.z };
 }
 const enAutopista = (x, z) => { const d = deckAt(x, z); return !!d && d.y < 1; };
-/* sube, baja o mantiene arriba a un auto o al jugador (o.nivel 0 = suelo, 1 = autopista; o.y = altura). Devuelve la normal si chocó la baranda */
+/* subidas y bajadas a mitad de camino: carriles pegados a cada lado del tablero que bajan hasta una calle.
+   Una en el cruce con la autopista de abajo (x = HWX, enlace entre las dos) y otra al oeste (x = -8P, lejos de las paredes de los Azules).
+   Cada una: `low` = punta en el suelo (junto a la calle), `high` = donde llega a la altura del tablero, `end` = donde termina el carril de incorporación.
+   lado 1 = sur (mano hacia el este), -1 = norte (mano hacia el oeste). */
+const AU_RAMPAS = [], AU_AN = 6;
+for (const [R, hwR] of [[4 * P, 10], [-8 * P, HALF]]) for (const lado of [1, -1]) for (const sg of [-1, 1]) {   // 4 * P = HWX (todavía no está definida acá)
+  const low = R + sg * hwR, high = low + sg * 30, end = high + sg * 25;
+  AU_RAMPAS.push({ lado, low, high, end, x0: Math.min(low, end), x1: Math.max(low, end) });
+}
+const hRampaAU = (r, x) => AU.alto * clamp((x - r.low) / (r.high - r.low), 0, 1);
+const anchoRampaAU = (r, x) => AU_AN * clamp(Math.abs(x - r.end) / 12, 0, 1);   // el carril se angosta al final y se junta con la autopista
+function rampaAUEn(x, z, margen = 0) {   // la rampa debajo de (x, z): { r, y, dz (afuera del borde del tablero), w }
+  for (const r of AU_RAMPAS) {
+    if (x < r.x0 - margen || x > r.x1 + margen) continue;
+    const dz = (z - AU.z) * r.lado - AU.hw, w = anchoRampaAU(r, x);
+    if (dz >= -margen && dz <= w + margen) return { r, y: hRampaAU(r, x), dz, w };
+  }
+  return null;
+}
+const cercaRampaAU = (x, z) => AU_RAMPAS.some(r => Math.abs(x - r.low) < 9 && Math.abs((z - AU.z) * r.lado - AU.hw - AU_AN / 2) < 5);
+/* sube, baja o mantiene arriba a un auto o al jugador (o.nivel 0 = suelo, 1 = autopista; o.y = altura; o.rampa = la rampa lateral en la que está). Devuelve la normal si chocó la baranda */
 function nivelEntidad(o, half) {
   if (o.nivel) {
-    const d = deckAt(o.x, o.z, o.y, 0);
-    if (d && d.d <= d.hw - half) { o.y = d.y; return null; }
-    if (d && d.y < 1.2) { o.nivel = 0; o.y = 0; return null; }   // salió por un tramo a nivel
+    if (o.rampa) {   // en la parte que sube de una rampa lateral (separada del tablero por un muro)
+      const r = o.rampa;
+      if (o.x < r.x0 || o.x > r.x1) { o.rampa = null; if (hRampaAU(r, o.x) < 1.2) { o.nivel = 0; o.y = 0; return null; } }
+      else {
+        const y = hRampaAU(r, o.x);
+        if (y < 1.2 && Math.abs(o.x - r.low) < 3) { o.rampa = null; o.nivel = 0; o.y = 0; return null; }   // llegó abajo
+        o.y = y;
+        if (y < AU.alto - 0.3) {   // entre el muro del tablero y la baranda de afuera
+          const dz = (o.z - AU.z) * r.lado - AU.hw, lo = half, hi = Math.max(half, anchoRampaAU(r, o.x) - half);
+          if (dz < lo) { o.z = AU.z + r.lado * (AU.hw + lo); return [0, r.lado]; }
+          if (dz > hi) { o.z = AU.z + r.lado * (AU.hw + hi); return [0, -r.lado]; }
+          return null;
+        }
+        o.rampa = null;   // ya está a la altura del tablero: sigue como en la autopista
+      }
+    }
     const e = auElev(o.x);
-    if (e === null || e < 1.2) { o.nivel = 0; o.y = 0; return null; }
-    const sg = Math.sign(o.z - AU.z) || 1; o.z = AU.z + sg * (AU.hw - half); o.y = e;
-    return [0, -sg];
+    if (e === null || e < 1.2) { o.nivel = 0; o.y = 0; o.rampa = null; return null; }   // salió por un tramo a nivel
+    const sg = Math.sign(o.z - AU.z) || 1, dz = Math.abs(o.z - AU.z) - AU.hw;
+    const ra = dz > -half ? rampaAUEn(o.x, o.z, half) : null;
+    if (ra && ra.r.lado === sg) {   // en el carril de una rampa
+      if (ra.y < AU.alto - 0.3) {
+        if (dz > 0 && Math.abs(ra.y - o.y) < 0.8) { o.rampa = ra.r; o.y = ra.y; return nivelEntidad(o, half); }   // bajando por el carril de salida
+        o.y = e; if (dz <= -half) return null; o.z = AU.z + sg * (AU.hw - half); return [0, -sg];   // al lado hay rampa más baja: muro
+      }
+      o.y = e; const hi = Math.max(-half, ra.w - half);
+      if (dz > hi) { o.z = AU.z + sg * (AU.hw + hi); return [0, -sg]; }
+      return null;
+    }
+    o.y = e;
+    if (dz <= -half) return null;
+    o.z = AU.z + sg * (AU.hw - half); return [0, -sg];
   }
+  o.rampa = null;
   const d = deckAt(o.x, o.z, 0, half);
   if (d && d.d <= d.hw - half && d.y < 1) { o.nivel = 1; o.y = d.y; return null; }
   if (d && d.y >= 1 && d.y < 3.4) {   // por debajo de la parte baja de una rampa no se pasa
     const sg = Math.sign(o.z - AU.z) || 1; o.z = AU.z + sg * (AU.hw + half); return [0, sg];
+  }
+  const ra = rampaAUEn(o.x, o.z, half);
+  if (ra && ra.y < 1 && ra.dz >= half * 0.5 && ra.dz <= ra.w - half * 0.5) { o.nivel = 1; o.rampa = ra.r; o.y = ra.y; return null; }   // sube por la punta de una rampa
+  if (ra && ra.y >= 1 && ra.y < 3.4) {   // contra el costado de la parte baja de una rampa
+    if (ra.dz < ra.w / 2) { o.z = AU.z + ra.r.lado * (AU.hw - half); return [0, -ra.r.lado]; }
+    o.z = AU.z + ra.r.lado * (AU.hw + ra.w + half); return [0, ra.r.lado];
   }
   o.y = 0; return null;
 }
@@ -450,14 +502,14 @@ const AP_OBS = [[-263, -249, -205, -75], [-264.5, -259.5, -257.5, -252.5], [-274
 /* parque de saltos (al norte del aeropuerto): rampas con perfil [distancia, altura] a lo largo de (dx, dz) desde (x, z) */
 const PARQUE = { x0: -380, x1: -284, z0: -320, z1: -257 };
 const RAMPAS = [
-  { x: -372, z: -306, dx: 1, dz: 0, w: 7, prof: [[0, 0], [9, 2.6], [9.6, 2.6], [12, 0]] },               // salto chico
+  { x: -372, z: -306, dx: 1, dz: 0, w: 7, prof: [[0, 0], [9, 2.6], [11.5, 0]] },                          // salto chico
   { x: -346, z: -306, dx: 1, dz: 0, w: 8, prof: [[0, 0], [2, 2.2], [14, 0]] },                           // su bajada
   { x: -372, z: -290, dx: 1, dz: 0, w: 7, prof: [[0, 0], [8, 2.4], [18, 2.4], [26, 0]] },                // mesa
   { x: -332, z: -290, dx: 1, dz: 0, w: 7, prof: [[0, 0], [5, 1.1], [10, 0], [15, 1.1], [20, 0]] },        // lomitas
-  { x: -376, z: -273, dx: 1, dz: 0, w: 9, prof: [[0, 0], [20, 5.2], [21, 5.2], [24, 0]] },               // megarrampa
+  { x: -376, z: -273, dx: 1, dz: 0, w: 9, prof: [[0, 0], [20, 5.2], [23, 0]] },                          // megarrampa
   { x: -331, z: -273, dx: 1, dz: 0, w: 10, prof: [[0, 0], [3, 3.4], [24, 0]] },                          // su bajada larga (pozo de 21 m: hay que llegar a fondo, arrancando del otro lado de la pista)
-  { x: -310, z: -306, dx: -1, dz: 0, w: 7, prof: [[0, 0], [9, 2.6], [9.6, 2.6], [12, 0]] },              // salto chico de vuelta
-  { x: -300, z: -290, dx: -1, dz: 0, w: 7, prof: [[0, 0], [7, 2], [7.6, 2], [10, 0]] }
+  { x: -310, z: -306, dx: -1, dz: 0, w: 7, prof: [[0, 0], [9, 2.6], [11.5, 0]] },                         // salto chico de vuelta
+  { x: -300, z: -290, dx: -1, dz: 0, w: 7, prof: [[0, 0], [7, 2], [9.5, 0]] }
 ];
 for (const r of RAMPAS) r.len = r.prof[r.prof.length - 1][0];
 function hRampa(x, z) {   // altura de las rampas en (x, z) (0 fuera del parque)
@@ -1811,6 +1863,9 @@ function armarAutopistaSur() {
     const u0 = x / 12, u1 = x2 / 12, v0 = 0.1, v1 = 0.9;   // la textura de autopista (20 de ancho) recortada a 16
     tuv.push(u0, v1, u1, v1, u0, v0, u0, v0, u1, v1, u1, v0);
     if (Math.min(auElev(x), auElev(x2)) > 0.6) for (const z of [z0, z1]) {   // canto y baranda de hormigón
+      const ld = z === z1 ? 1 : -1, xm = (x + x2) / 2;
+      if (z === z1 && AU_RAMPAS.some(r => r.lado === 1 && xm > r.x0 && xm < r.x1 && hRampaAU(r, xm) >= AU.alto - 0.3 && anchoRampaAU(r, xm) > 1.5)) continue;   // abierto donde se junta una rampa
+      if (z === z0 && AU_RAMPAS.some(r => r.lado === -1 && xm > r.x0 && xm < r.x1 && hRampaAU(r, xm) >= AU.alto - 0.3 && anchoRampaAU(r, xm) > 1.5)) { const a2 = P3(x, z0, -0.9), b2 = P3(x2, z0, -0.9), c2 = P3(x, z1, -0.9), d2 = P3(x2, z1, -0.9); lado.push(...a2, ...c2, ...b2, ...b2, ...c2, ...d2); continue; }
       const a = P3(x, z, -0.9), b = P3(x2, z, -0.9), c = P3(x, z, 1.0), d = P3(x2, z, 1.0);
       lado.push(...a, ...b, ...c, ...c, ...b, ...d);
       const a2 = P3(x, z0, -0.9), b2 = P3(x2, z0, -0.9), c2 = P3(x, z1, -0.9), d2 = P3(x2, z1, -0.9);
@@ -1821,9 +1876,37 @@ function armarAutopistaSur() {
   mk(top, tuv, mtl);
   const ml = mk(lado, null, cem); ml.material = cem.clone(); ml.material.side = THREE.DoubleSide;
   for (let i = XW / P; i < XE / P; i++) for (const px of [i * P + 16, i * P + 32]) { const e = auElev(px); if (e > 2.5) for (const pz of [AU.z - 5, AU.z + 5]) { const c = box(1.3, e - 0.8, 1.3, cem); c.position.set(px, (e - 0.8) / 2, pz); g.add(c); } }
+  armarRampasAU(g, cem);
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(14, 2), new THREE.MeshBasicMaterial({ map: signTexture('AUTOPISTA DEL SUR') }));   // carteles sobre la baranda en las dos puntas
   for (const sx of [-1, 1]) { const sg = sign.clone(); sg.position.set(sx * (XE - 60), AU.alto + 2.4, AU.z + sx * (AU.hw + 0.2)); sg.rotation.y = sx > 0 ? 0 : PI; g.add(sg); }
   scene.add(g);
+}
+function armarRampasAU(g, cem) {   // las rampas laterales: carril, barandas, muro contra el tablero mientras sube, pilares
+  const top = [], uv = [], lado = [];
+  const mt = lam(asphaltCv, 0xc9c5cf, 1, 1); mt.map.wrapS = mt.map.wrapT = THREE.RepeatWrapping; mt.polygonOffset = true; mt.polygonOffsetFactor = -1; mt.polygonOffsetUnits = -2;
+  const pinta = mat(0xf2efe6), flechas = [];
+  for (const r of AU_RAMPAS) {
+    const zb = AU.z + r.lado * AU.hw, Z = (x, d) => zb + r.lado * d, H = x => hRampaAU(r, x) + 0.08;
+    for (let x = r.x0; x < r.x1 - 0.01; x += 2) {
+      const x2 = Math.min(r.x1, x + 2), w1 = anchoRampaAU(r, x), w2 = anchoRampaAU(r, x2), h1 = H(x), h2 = H(x2);
+      const q = (ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz, arr) => arr.push(ax, ay, az, bx, by, bz, cx, cy, cz, cx, cy, cz, bx, by, bz, dx, dy, dz);
+      q(x, h1, Z(x, 0), x2, h2, Z(x2, 0), x, h1, Z(x, w1), x2, h2, Z(x2, w2), top); uv.push(x / 8, 0, x2 / 8, 0, x / 8, 0.75, x / 8, 0.75, x2 / 8, 0, x2 / 8, 0.75);
+      const bajo = h1 < 3.4 || h2 < 3.4, fondo = (h) => bajo ? 0 : h - 0.9;
+      if (Math.max(h1, h2) > 0.3) q(x, fondo(h1), Z(x, w1), x2, fondo(h2), Z(x2, w2), x, h1 + 1, Z(x, w1), x2, h2 + 1, Z(x2, w2), lado);   // baranda de afuera
+      if (h1 < AU.alto - 0.2 || h2 < AU.alto - 0.2) q(x, fondo(h1), Z(x, 0), x2, fondo(h2), Z(x2, 0), x, h1 + 1, Z(x, 0), x2, h2 + 1, Z(x2, 0), lado);   // muro contra el tablero
+      if (!bajo) q(x, h1 - 0.9, Z(x, 0), x2, h2 - 0.9, Z(x2, 0), x, h1 - 0.9, Z(x, w1), x2, h2 - 0.9, Z(x2, w2), lado);   // panza
+    }
+    for (let x = Math.ceil(r.x0 / 14) * 14; x < r.x1; x += 14) { const h = hRampaAU(r, x); if (h > 3.4 && anchoRampaAU(r, x) > 2) { const c = box(1.1, h - 0.8, 1.1, cem); c.position.set(x, (h - 0.8) / 2, Z(x, AU_AN / 2)); g.add(c); } }
+    const sx = Math.sign(r.high - r.low), xf = (r.low + r.high) / 2, hf = hRampaAU(r, xf) + 0.12;   // flecha pintada: para dónde va (sube o baja según la mano)
+    const fl = box(3, 0.03, 0.5, pinta); fl.position.set(xf, hf, Z(xf, AU_AN / 2)); fl.rotation.z = Math.atan2(AU.alto, r.high - r.low) * sx; g.add(fl);
+  }
+  const mk = (pos, uvs, m) => { const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs || new Array(pos.length / 3 * 2).fill(0), 2)); geo.computeVertexNormals(); const me = new THREE.Mesh(geo, m); g.add(me); return me; };
+  mk(top, uv, mt); const ml = mk(lado, null, cem.clone()); ml.material.side = THREE.DoubleSide;
+  for (const r of AU_RAMPAS) {   // cartel en la punta de abajo
+    const sube = (r.lado === 1) === (r.high > r.low), sp = new THREE.Mesh(new THREE.PlaneGeometry(6, 1.3), new THREE.MeshBasicMaterial({ map: signTexture(sube ? 'SUBIDA' : 'SALIDA') }));
+    sp.position.set(r.low + Math.sign(r.high - r.low) * 2, 3.2, AU.z + r.lado * (AU.hw + AU_AN + 0.3)); sp.rotation.y = r.lado > 0 ? 0 : PI; g.add(sp);
+    const po = box(0.2, 3.2, 0.2, mat(0x2b2838)); po.position.set(sp.position.x, 1.6, sp.position.z + r.lado * 0.15); g.add(po);
+  }
 }
 /* el mar del norte, detrás de la sierra */
 const waterTexN = texOf(waterCv, GL / 16, 300 / 16);
@@ -2320,7 +2403,8 @@ function buildMonoblocks(g, x0, z0, rng) {
 function buildBajoAu(g, x0, z0, rng) {   // estacionamiento debajo del viaducto
   const piso = tbox(28, 0.1, 28, parkingMat, 5); piso.position.set(x0 + 14, 0.05, z0 + 14); g.add(piso);
   for (let k = 0; k < 5; k++) if (rng() < 0.6) {   // algún auto viejo estacionado (decorado)
-    const c = box(1.9, 1.3, 4.2, mat(CAR_COLORS[(rng() * CAR_COLORS.length) | 0])); c.position.set(x0 + 3 + k * 5.5, 0.75, z0 + (rng() < 0.5 ? 3 : 25)); g.add(c);
+    const cx = x0 + 3 + k * 5.5, cz = z0 + (rng() < 0.5 ? 3 : 25); if (rampaAUEn(cx, cz, 2.5)) continue;   // no debajo de una rampa
+    const c = box(1.9, 1.3, 4.2, mat(CAR_COLORS[(rng() * CAR_COLORS.length) | 0])); c.position.set(cx, 0.75, cz); g.add(c);
     const t = box(1.7, 0.6, 2.2, glassMat); t.position.set(c.position.x, 1.7, c.position.z); g.add(t);
   }
 }
@@ -2614,12 +2698,12 @@ function makeBlock(i, j) {
     const [nx, nz] = sides[s];
     if (hwySide(i, j, s)) continue;
     if (zone !== 'puerto' && zone !== 'industrial') for (const t of [2, 26]) {
-      const [x, z] = edgePos(s, t, 4.4);
+      const [x, z] = edgePos(s, t, 4.4); if (cercaRampaAU(x, z)) continue;   // que no tape la entrada de una rampa
       const pr = zone === 'colina' ? makeProp('palm', x, z, 0, 0) : makeProp('tree', x, z, 0, 0, treeMats[(rng() * 3) | 0]);
       g.add(pr.g); bprops.push(pr);
     }
     const [lx, lz] = edgePos(s, 14, 4.2);
-    const pr = makeProp('lamp', lx, lz, nx, nz); g.add(pr.g); bprops.push(pr);
+    if (!cercaRampaAU(lx, lz)) { const pr = makeProp('lamp', lx, lz, nx, nz); g.add(pr.g); bprops.push(pr); }
   }
   if (zone === 'paseo') {
     for (let s = 0; s < 4; s++) if (!hwySide(i, j, s)) for (const t of [10, 18]) { const [x, z] = edgePos(s, t, 1.7); cafeTable(g, x, z, FESTIVE[(rng() * 5) | 0]); }
@@ -2662,7 +2746,8 @@ function makeBlock(i, j) {
   if (special && TRASERAS[special] !== undefined && bizHere.length) { const t = puertaTraseraLote(g, special, x0, z0, i, j, bizHere[bizHere.length - 1]); if (t) bizHere.push(t); }
   bizSpots.push(...bizHere);
   if (j * P === HWZ) gantry(g, x0 + 14, HWZ, true, i);
-  if (i * P === HWX && j >= -7 && j <= 5) gantry(g, HWX, z0 + 14, false, j);
+  if (i * P === HWX && j >= -7 && j <= 5 && j !== 3) gantry(g, HWX, z0 + 14, false, j);   // en j = 3 quedaba debajo de la autopista elevada
+  if (shop && zone === 'bajoau') { const [ex, ez] = edgePos(shop.side, shop.off, 0.15); if (rampaAUEn(ex, ez, 5) || cercaRampaAU(ex, ez)) shop = null; }   // no arriba de una rampa de la autopista
   if (shop) {
     const [nx, nz] = sides[shop.side];
     const [dx, dz] = edgePos(shop.side, shop.off, 0.15);
@@ -3306,7 +3391,7 @@ function exitCar() {
   if (challenge) declineRace();
   const out = unseat(c);
   c.state = 'parked'; player.car = null; player.gas = false; input.brake = false; bF.classList.remove('on'); player.ySalto = 0;
-  player.nivel = c.nivel || 0; player.y = c.y; player.x = out.x; player.z = out.z; clampWalk(player); nivelEntidad(player, 0.4);
+  player.nivel = c.nivel || 0; player.y = c.y; player.rampa = c.rampa || null; player.x = out.x; player.z = out.z; clampWalk(player); nivelEntidad(player, 0.4);
   player.h = cardinal(c.th); player.yaw = player.aim = c.th; player.rig.g.rotation.y = c.th;
   updateAttackBtn(); updateShootBtn(); kLab.textContent = 'PATADA'; carHintT = 0; sfx('door');
 }
@@ -3317,17 +3402,21 @@ function saltoAuto(c, piso, dt) {
   const enRampa = c.enRampa; c.enRampa = hRampa(c.x, c.z) > 0.02;
   if (c.aire || (enRampa && c.yv > piso + 0.15)) {   // despegó o sigue volando
     if (!c.aire) { c.aire = true; c.aireT = 0; }
-    c.vy -= 22 * dt; c.yv += c.vy * dt; c.aireT += dt;
+    c.vy -= 12.5 * dt; c.yv += c.vy * dt; c.aireT += dt;   // gravedad de juego: vuela más y cae más suave
     if (c.yv <= piso) {   // aterrizó
       const golpe = -c.vy; c.aire = false; c.yv = piso; c.vy = 0;
       if (golpe > 7) { sfx('crash'); burst(c.x, 0.4, c.z, 0x8a8a8a, 6, 2.5); if (c.state === 'player') shake = Math.max(shake, Math.min(0.5, golpe * 0.03)); }
-      if (golpe > 13) damageCar(c, (golpe - 13) * 3, c.state === 'player');
+      if (golpe > 15) damageCar(c, (golpe - 15) * 3, c.state === 'player');
       if (c.state === 'player' && c.aireT > 0.5 && state === 'play') {   // los saltos pagan
-        const mega = c.aireT > 1.4, plata = Math.round(c.aireT * 45 * (mega ? 2 : 1));
+        const mega = c.aireT > 2, plata = Math.round(c.aireT * 32 * (mega ? 2 : 1));
         addMoney(plata); sfx('cash'); pop((mega ? '¡MEGASALTO! ' : '¡SALTO! ') + c.aireT.toFixed(1).replace('.', ',') + ' S +$' + plata, c.x, 3.2, c.z, 'cash');
       }
     }
-  } else { c.vy = clamp((piso - c.yv) / Math.max(dt, 1e-3), -12, 14); c.yv = piso; }
+  } else {
+    let vy = Math.min(clamp((piso - c.yv) / Math.max(dt, 1e-3), -12, 14) * (enRampa ? 1.12 : 1), Math.abs(c.speed) * 0.32);   // una cara muy empinada no te catapulta
+    if (enRampa && vy < c.vy) vy = Math.max(vy, c.vy - 40 * dt);   // arriba de la rampa conserva el envión un instante
+    c.vy = vy; c.yv = piso;
+  }   // la rampa empuja un poco más; una cara muy empinada no te catapulta
 }
 function updateCars(dt) {
   for (let i = cars.length - 1; i >= 0; i--) {
@@ -3484,10 +3573,12 @@ function updateCars(dt) {
     wallCollide(c);
     if (c.state === 'player') { player.x = c.x; player.z = c.z; }
     if (player.car === c) { player.x = c.x; player.z = c.z; }
-    const alt = (x, z) => { if (!c.nivel) return hgt(x, z) + hRampa(x, z); const e = auElev(x); return e === null ? c.y : e; };
+    const alt = (x, z) => { if (!c.nivel) return hgt(x, z) + hRampa(x, z); if (c.rampa) return hRampaAU(c.rampa, clamp(x, c.rampa.x0, c.rampa.x1)); const e = auElev(x); return e === null ? c.y : e; };
     const hf = alt(c.x + fx * c.hl, c.z + fz * c.hl), hb = alt(c.x - fx * c.hl, c.z - fz * c.hl);
     const piso = (hf + hb) / 2; let cab = Math.atan2(hf - hb, 2 * c.hl);
-    saltoAuto(c, piso, dt); if (c.aire) cab = clamp(Math.atan2(c.vy, Math.max(6, Math.abs(c.speed))) * 0.7, -0.5, 0.5);
+    saltoAuto(c, piso, dt);
+    if (c.aire) { const meta = clamp(c.vy * 0.018, -0.16, 0.22); c.cab += (meta - c.cab) * Math.min(1, dt * 1.3); cab = c.cab; }   // en el aire la trompa baja de a poco (no se clava)
+    else c.cab = cab;
     let rollT = 0;
     if (c.spec.moto) {
       if (c.state === 'player') rollT = -(input.r - input.l) * 0.42 * clamp(c.speed / 8, 0, 1);
@@ -3835,7 +3926,7 @@ function drawMap() {
   const pi = Math.floor(player.x / P), pj = Math.floor(player.z / P);
   const ZC = ZONE_COLORS;
   for (let i = pi - 2; i <= pi + 2; i++) for (let j = pj - 2; j <= pj + 2; j++) {
-    const z = zoneOf(i, j); if (z === 'playa' || z === 'sierra') continue;
+    const z = zoneOf(i, j); if (z === 'playa' || z === 'sierra' || z === 'aeropuerto') continue;   // el aeropuerto se dibuja aparte, entero
     mg.fillStyle = ZC[z];
     const x = (i * P + HALF - player.x) * sc + cx, y = (j * P + HALF - player.z) * sc + cy;
     mg.fillRect(x, y, (P - 2 * HALF) * sc, (P - 2 * HALF) * sc);
@@ -3843,6 +3934,18 @@ function drawMap() {
     const sp = specialOf(i, j);
     if (sp) { mg.fillStyle = '#fff4e2'; mg.fillRect(x + 5 * sc, y + 5 * sc, 18 * sc, 18 * sc); mg.fillStyle = SPECIAL_ICON[sp][1]; mg.font = '900 20px sans-serif'; mg.textAlign = 'center'; mg.textBaseline = 'middle'; mg.fillText(SPECIAL_ICON[sp][0], x + 14 * sc, y + 14.5 * sc); }
     if (al) { mg.fillStyle = '#4a4752'; if (al === 'z') mg.fillRect(x + (14 - ALLEY) * sc, y, 2 * ALLEY * sc, 28 * sc); else mg.fillRect(x, y + (14 - ALLEY) * sc, 28 * sc, 2 * ALLEY * sc); }
+  }
+  if (player.x > AP.x0 - 120 && player.x < AP.x1 + 120 && player.z > AP.z0 - 120 && player.z < AP.z1 + 120) {   // el aeropuerto: playón, pista, edificios y el parque de saltos
+    const X = x => (x - player.x) * sc + cx, Y = z => (z - player.z) * sc + cy, R = (x0, z0, x1, z1) => mg.fillRect(X(x0), Y(z0), (x1 - x0) * sc, (z1 - z0) * sc);
+    mg.fillStyle = '#8f8b96'; R(AP.x0, AP.z0, AP.x1, AP.z1);
+    mg.fillStyle = '#3a3842'; R(RWX - 11, AP.z0 + 12, RWX + 11, AP.z1 - 12);
+    mg.fillStyle = '#f4f1ea'; for (let z = AP.z0 + 24; z < AP.z1 - 24; z += 24) R(RWX - 0.6, z, RWX + 0.6, z + 8);
+    mg.fillStyle = '#6f6b76'; for (const z of [-200, -140, -80]) R(RWX + 11, z - 4.5, RWX + 141, z + 4.5);
+    mg.fillStyle = '#b89a72'; R(PARQUE.x0, PARQUE.z0, PARQUE.x1, PARQUE.z1);
+    mg.fillStyle = '#e0802a'; for (const r of RAMPAS) R(Math.min(r.x, r.x + r.dx * r.len), r.z - r.w / 2, Math.max(r.x, r.x + r.dx * r.len), r.z + r.w / 2);
+    mg.fillStyle = '#d9d4cc'; for (const b of AP_OBS) R(b[0], b[2], b[1], b[3]);
+    mg.fillStyle = '#1d1b2e'; mg.font = '900 15px sans-serif'; mg.textAlign = 'center'; mg.textBaseline = 'middle';
+    mg.fillText('PISTA', X(RWX), Y(player.z < AP.z0 ? AP.z0 + 30 : player.z > AP.z1 ? AP.z1 - 30 : clamp(player.z + 40, AP.z0 + 30, AP.z1 - 30)));
   }
   { // la sierra al norte: verde, el lago y la ruta
     const yn = (ZN - HALF - player.z) * sc + cy;
@@ -3864,6 +3967,7 @@ function drawMap() {
     mg.fillStyle = '#a7a3ad'; mg.fillRect((PORT.x0 - player.x) * sc + cx, sy, (PORT.x1 - PORT.x0) * sc, (SHORE + PORT.reach - COAST - HALF) * sc);
   }
   mg.fillStyle = '#d98a2c'; mg.fillRect((-AU.x1 - player.x) * sc + cx, (AU.z - AU.hw - player.z) * sc + cy, AU.x1 * 2 * sc, AU.hw * 2 * sc);   // la autopista elevada
+  for (const r of AU_RAMPAS) { const z0 = r.lado > 0 ? AU.z + AU.hw : AU.z - AU.hw - AU_AN; mg.fillRect((r.x0 - player.x) * sc + cx, (z0 - player.z) * sc + cy, (r.x1 - r.x0) * sc, AU_AN * sc); }   // sus subidas y bajadas
   mg.fillStyle = '#e8a23c';   // motorways
   mg.fillRect(0, (HWZ - 6 - player.z) * sc + cy, S, 12 * sc);
   mg.fillRect((HWX - 6 - player.x) * sc + cx, (HWZ - player.z) * sc + cy, 12 * sc, (COAST + HALF - HWZ) * sc);
@@ -3945,7 +4049,8 @@ function drawBigMap() {
   g.fillStyle = '#8f8b96'; g.fillRect(X(AP.x0), Y(AP.z0), X(AP.x1) - X(AP.x0), Y(AP.z1) - Y(AP.z0)); g.fillStyle = '#3a3842'; g.fillRect(X(RWX - 11), Y(AP.z0 + 8), 22 / P * c, Y(AP.z1 - 8) - Y(AP.z0 + 8));
   g.fillStyle = '#e0802a'; for (const r of RAMPAS) { const x0 = Math.min(r.x, r.x + r.dx * r.len), z0 = Math.min(r.z, r.z + r.dz * r.len) - r.w / 2; g.fillRect(X(x0), Y(z0), (Math.abs(r.dx) * r.len + Math.abs(r.dz) * r.w) / P * c, (Math.abs(r.dz) * r.len + Math.abs(r.dx) * r.w) / P * c); }   // las rampas
   g.fillStyle = '#e8a23c'; g.fillRect(X(XW - HALF), Y(HWZ - 7), X(XE + HALF) - X(XW - HALF), 14 / P * c);
-  g.fillStyle = '#d98a2c'; g.fillRect(X(-AU.x1), Y(AU.z - 7), X(AU.x1) - X(-AU.x1), 14 / P * c); g.fillRect(X(HWX - 7), Y(HWZ), 14 / P * c, Y(COAST + HALF) - Y(HWZ));
+  g.fillStyle = '#d98a2c'; g.fillRect(X(-AU.x1), Y(AU.z - 7), X(AU.x1) - X(-AU.x1), 14 / P * c);
+  for (const r of AU_RAMPAS) g.fillRect(X(r.x0), Y(r.lado > 0 ? AU.z + 7 : AU.z - 7 - AU_AN), X(r.x1) - X(r.x0), AU_AN / P * c); g.fillRect(X(HWX - 7), Y(HWZ), 14 / P * c, Y(COAST + HALF) - Y(HWZ));
   for (const k in GANGS) for (const Z of GANGS[k].zonas) { g.fillStyle = GANGS[k].css + '66'; g.beginPath(); g.arc(X(Z.x), Y(Z.z), Z.r / P * c, 0, PI * 2); g.fill(); }
   for (const s of STATIONS) { g.fillStyle = '#3b6aff'; g.strokeStyle = '#fff4e2'; g.lineWidth = 2; g.fillRect(X(s.x) - 7, Y(s.z) - 9, 14, 12); g.strokeRect(X(s.x) - 7, Y(s.z) - 9, 14, 12); }
   g.font = '900 15px "Arial Black", Impact, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
