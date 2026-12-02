@@ -364,7 +364,7 @@ const pick = a => a[(Math.random() * a.length) | 0];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 const hash = (i, j) => (Math.imul(i, 73856093) ^ Math.imul(j, 19349663) ^ 0x5bd1e995) >>> 0;
-const settings = { police: true, heli: false, gangs: true, races: true, traffic: true, sound: true, mouseSens: 1, sombras: false, detalle: false, horizonte: false };   // los tres de gráficos vienen apagados
+const settings = { police: true, heli: false, gangs: true, races: true, traffic: true, sound: true, mouseSens: 1, sombras: false, detalle: false, horizonte: false, ciclo: false };   // los tres de gráficos vienen apagados
 try { Object.assign(settings, JSON.parse(localStorage.getItem('calle-brava-settings') || '{}')); } catch (e) {}
 settings.races = true;
 if (!settings.v5) { settings.heli = false; settings.v5 = 1; try { localStorage.setItem('calle-brava-settings', JSON.stringify(settings)); } catch (e) {} }   // el helicóptero ahora viene apagado
@@ -712,7 +712,7 @@ function resize() {
   camera.updateProjectionMatrix();
 }
 window.addEventListener('resize', resize); resize();
-scene.add(new THREE.HemisphereLight(0xffe9cf, 0x6a5878, 0.95));
+const hemi = new THREE.HemisphereLight(0xffe9cf, 0x6a5878, 0.95); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xffd2a0, 0.75);
 sun.position.set(-6, 10, 4); scene.add(sun); scene.add(sun.target);
 /* sombras (opción de gráficos, apagada por defecto): el sol sigue al jugador y solo cubre lo cercano */
@@ -725,6 +725,30 @@ function aplicarSombras() {
   scene.traverse(o => { if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true; });
 }
 aplicarSombras();
+/* día y noche (opción, apagada por defecto): el día es el atardecer de siempre; de noche bajan las luces, cambia el cielo y se prenden más ventanas */
+let reloj = 0, nocheK = 0, faseCiclo = 'dia';
+const CIELO_DIA = new THREE.Color(SKY), CIELO_NOCHE = new THREE.Color(0x151a36), HEMI_DIA = new THREE.Color(0xffe9cf), HEMI_NOCHE = new THREE.Color(0x8ea2dc), SOL_DIA = new THREE.Color(0xffd2a0), SOL_NOCHE = new THREE.Color(0x9fb4ff);
+function aplicarCielo() {
+  const k = nocheK; scene.background.copy(CIELO_DIA).lerp(CIELO_NOCHE, k); scene.fog.color.copy(scene.background);
+  hemi.color.copy(HEMI_DIA).lerp(HEMI_NOCHE, k); hemi.intensity = 0.95 - 0.42 * k; sun.color.copy(SOL_DIA).lerp(SOL_NOCHE, k); sun.intensity = 0.75 - 0.53 * k;
+}
+function updateCiclo(dt) {
+  if (!settings.ciclo) { if (nocheK) { nocheK = 0; reloj = 0; faseCiclo = 'dia'; aplicarCielo(); } return; }
+  reloj = (reloj + dt / 600) % 1;   // 5 min de día, 1 de atardecer, 3 de noche y 1 de amanecer
+  let k = reloj < 0.5 ? 0 : reloj < 0.6 ? (reloj - 0.5) / 0.1 : reloj < 0.9 ? 1 : 1 - (reloj - 0.9) / 0.1; k = k * k * (3 - 2 * k);
+  if (Math.abs(k - nocheK) > 0.003 || (k === 0) !== (nocheK === 0)) { nocheK = k; aplicarCielo(); }
+  const f = reloj < 0.5 ? 'dia' : reloj < 0.6 ? 'tarde' : reloj < 0.9 ? 'noche' : 'alba';
+  if (f !== faseCiclo) { faseCiclo = f; if (state === 'play') showZone({ dia: 'YA ES DE DÍA', tarde: 'ESTÁ CAYENDO LA NOCHE', noche: 'ES DE NOCHE', alba: 'ESTÁ AMANECIENDO' }[f]); }
+}
+/* ventanas que se prenden y se apagan (con "edificios con detalle"): cada cuadra tiene 4 grupos de ventanas iluminadas y cada tanto cambia uno */
+const ventMat = new THREE.MeshBasicMaterial({ color: 0xffdf9a, transparent: true, opacity: 0.84 });
+let ventT = 1, ventK = 0;
+function updateVentanas(dt) {
+  if (Math.abs(nocheK - ventK) > 0.25) { ventK = nocheK; for (const b of blocks.values()) for (const v of b.g.userData.vent || []) v.visible = Math.random() < 0.2 + 0.6 * nocheK; }   // al anochecer se prenden muchas de golpe
+  ventT -= dt; if (ventT > 0) return; ventT = rand(0.3, 0.9);
+  const L = []; for (const b of blocks.values()) if (b.g.userData.vent) L.push(b.g.userData.vent); if (!L.length) return;
+  const v = pick(pick(L)); v.visible = Math.random() < 0.2 + 0.6 * nocheK;
+}
 function moverSol() { if (!settings.sombras) return; const x = Math.round(player.x / 2) * 2, z = Math.round(player.z / 2) * 2; sun.position.set(x - 36, 60, z + 24); sun.target.position.set(x, 0, z); }
 
 const matCache = {};
@@ -2427,6 +2451,7 @@ function buildCasitas(g, x0, z0, rng) {
     const m = new THREE.Mesh(boxGeo, houseMats[(rng() * HOUSE_COLORS.length) | 0][0]); m.scale.set(w, H, d); m.position.set(cx, H / 2, cz); g.add(m);
     const rf = new THREE.Mesh(roofGeo, roofMats[(rng() * ROOFS.length) | 0]); rf.scale.set(w * 0.8, 1.8, d * 0.8); rf.position.set(cx, H + 0.9, cz); g.add(rf);
     if (rng() < 0.5) { const ch = box(0.4, 1.1, 0.4, mat(0x8a3b2a)); ch.position.set(cx + 1.1, H + 1.2, cz - 0.6); g.add(ch); }
+    lotesInfo.push({ t: 'casita', L: { cx, cz, w, d, a: 0, b: 0 }, h: H });
   }
   for (const [w, d, x, z] of [[27.4, 0.1, 14, 0.3], [27.4, 0.1, 14, 27.7], [0.1, 27.4, 0.3, 14], [0.1, 27.4, 27.7, 14]]) {
     const fe = tbox(w, 0.6, d, picketMat, 0.6); fe.position.set(x0 + x, 0.3, z0 + z); g.add(fe);
@@ -2918,13 +2943,13 @@ function buildPortYard(g, x0, z0, rng) {
     const lp = box(0.5, 0.25, 0.4, lampHeadMat); lp.position.set(x0 + 14, 5.0, z0 + 14.3); g.add(lp);
   }
   for (let a = 0; a < 3; a++) for (let b = half ? 3 : 0; b < 6; b++) { const n = (rng() * 4) | 0; if (n && !(half && a === 1)) containerStack(g, x0 + 4 + a * 10, z0 + 2.6 + b * 4.56, n, rng, false, obs); }   // con galpón queda un pasillo libre hasta la puerta
-  yardObs.set(yardKey(x0, z0), obs);
+  yardObs.set(yardKey(x0, z0), obs); lotesInfo.push({ t: 'puerto', L: { cx: x0 + 14, cz: z0 + 14, w: 28, d: 28, a: 0, b: 0 }, h: 0, x0, z0 });
   return half ? { kind: 'galpon', x: x0 + 14, z: z0 + 15.4, car: { x: x0 + 14, z: z0 + 22 } } : null;
 }
 function buildIndustrial(g, x0, z0, rng) {
   const fl = tbox(28, 0.08, 28, alleyMat, 5); fl.position.set(x0 + 14, 0.04, z0 + 14); g.add(fl);
   const obs = [[x0 + 1, x0 + 27, z0 + 1, z0 + 15]];
-  shed(g, x0 + 14, 0, z0 + 8, 26, 8 + ((rng() * 3) | 0), 14, pick([0xc6cad2, 0xb5a58f, 0x9fb3a8, 0xc2a48f]));
+  const hS = 8 + ((rng() * 3) | 0); shed(g, x0 + 14, 0, z0 + 8, 26, hS, 14, pick([0xc6cad2, 0xb5a58f, 0x9fb3a8, 0xc2a48f])); lotesInfo.push({ t: 'industria', L: { cx: x0 + 14, cz: z0 + 14, w: 28, d: 28, a: 0, b: 0 }, h: hS, x0, z0 });
   const tipo = (rng() * 6) | 0, sn = box(12, 1.6, 0.3, labelMat(['FÁBRICA', 'DEPÓSITO', 'FRIGORÍFICO', 'METALÚRGICA', 'ASERRADERO', 'LOGÍSTICA'][tipo], '#2a2633', '#ffc93c')); sn.position.set(x0 + 14, 6.4, z0 + 15.2); g.add(sn);
   if (rng() < 0.6) { const ch = new THREE.Mesh(chimneyGeo, bandsMat); ch.position.set(x0 + 24, 11, z0 + 23); g.add(ch); obs.push([x0 + 22.8, x0 + 25.2, z0 + 21.8, z0 + 24.2]); }
   if (rng() < 0.6) for (const tx of [5, 12]) { const t = new THREE.Mesh(tankGeo, lam(metalCv, 0xd8dce2, 6, 1)); t.position.set(x0 + tx, 3, z0 + 22.5); g.add(t); obs.push([x0 + tx - 3, x0 + tx + 3, z0 + 19.5, z0 + 25.5]); }
@@ -3158,10 +3183,23 @@ function detalleCuadra(g, i, j, zone, puertas, shop, station, bizHere) {
       const sp = bizSpot('cine', i, j, cx, zf + sz * 1.6, 0, sz); bizHere.push(sp); bizSpots.push(sp);   // se puede entrar
     }
   };
+  const vg = [0, 1, 2, 3].map(() => new THREE.Group());
+  const ventanas = (Q, sx, sz) => {   // luces sobre las ventanas pintadas de las caras que dan a la calle
+    const { L, h } = Q, { cx, cz, w, d } = L, torre = Q.t !== 'centro', G = Q.t === 'torreG';
+    for (const porX of [true, false]) for (const sg of G ? [-1, 1] : [porX ? sx : sz]) {
+      const largo = porX ? d : w, cols = torre ? (G ? 10 : 5) : 5, filas = torre ? Math.round(h / 3.4) : h / 3, fh = h / filas;
+      for (let f = 0; f < filas - 1; f++) for (let k = 0; k < cols; k++) {
+        if (dr() > (torre ? 0.16 : 0.45)) continue;
+        const u = ((k + 0.5) / cols - 0.5) * largo, y = torre ? h - (f + 0.42) * fh : h - f * 3 - 1.5, an = torre ? largo / cols - 0.3 : largo * 0.105, al = torre ? fh * 0.7 : 1.5;
+        const q = box(porX ? 0.04 : an, al, porX ? an : 0.04, ventMat); q.position.set(porX ? cx + sg * (w / 2 + 0.03) : cx + u, y, porX ? cz + u : cz + sg * (d / 2 + 0.03)); vg[(dr() * 4) | 0].add(q);
+      }
+    }
+  };
   let hubo = false;
   for (const Q of lotesInfo) {
     const { L, h } = Q, { cx, cz, w, d } = L, sx = L.a ? 1 : -1, sz = L.b ? 1 : -1;
     if ((Q.t === 'centro' || Q.t === 'torre') && !hubo && !station && !banda && !ocupado(L.a, L.b) && dr() < 0.3) { hubo = true; g.remove(Q.m); for (const t of Q.tops || []) g.remove(t); especial(L, sx, sz); continue; }
+    if (Q.t === 'centro' || Q.t === 'torre' || Q.t === 'torreG') ventanas(Q, sx, sz);
     if (Q.t === 'centro') {
       const pared = lam(plasterCv, pk([0xd8cfc0, 0xc9b79a, 0xb8b0a4, 0xe2d6c2]));
       let y = h; parapeto(cx, cz, w, d, h, pared);
@@ -3187,6 +3225,31 @@ function detalleCuadra(g, i, j, zone, puertas, shop, station, bizHere) {
       if (dr() < 0.6) { const lx = cx - ix * 5.4; for (const q of [-1.5, 1.5]) add(box(0.07, 1.7, 0.07, gris), lx, 0.85, cz + iz * 3.4 + q); add(box(0.02, 0.02, 3, hierro), lx, 1.6, cz + iz * 3.4); for (let k = 0; k < 4; k++) add(box(0.03, 0.5 + (k % 2) * 0.2, 0.5, mat(pk([0xef5a3c, 0x2bb3a3, 0xffc93c, 0xf4f1ea, 0x5b6aa8]))), lx, 1.3, cz + iz * 3.4 - 1 + k * 0.66); }
       add(box(3.4, 0.3, 0.7, flowerMat(pk([0xef5a3c, 0xffc93c, 0xd96c9a]))), cx, 0.2, cz - iz * (d / 2 + 0.6));
       if (dr() < 0.4) { const cg = new THREE.Group(), col = CAR_COLORS[(dr() * CAR_COLORS.length) | 0]; buildCar(cg, pk(['comun', 'viejo', 'camioneta']), mat(col), carSkin(col)); cg.position.set(cx - ix * 5.3, 0.1, cz - iz * 3.2); suelto.push(cg); add(box(2.6, 0.05, 5.6, stoneMat), cx - ix * 5.3, 0.12, cz - iz * 3.4); }
+    } else if (Q.t === 'casita') {   // casitas: antena, tanque, tendedero, canteros, parrilla o pileta de lona y alguna bici
+      add(box(0.05, 1.8, 0.05, gris), cx + 1, h + 1.6, cz + 0.6); for (let k = 0; k < 2; k++) add(box(0.7 - k * 0.2, 0.04, 0.04, gris), cx + 1, h + 2.1 + k * 0.3, cz + 0.6);
+      if (dr() < 0.5) { add(box(0.9, 0.5, 0.9, claro), cx - 1.2, h + 0.25, cz - d / 2 + 0.6); add(new THREE.Mesh(tanqueGeo, pk([tanqueMat, mat(0x5a6a8a)])), cx - 1.2, h + 1.1, cz - d / 2 + 0.6).scale.setScalar(0.6); }
+      add(box(w * 0.7, 0.26, 0.5, flowerMat(pk([0xef5a3c, 0xffc93c, 0xd96c9a, 0xf2efe6]))), cx, 0.18, cz + d / 2 + 0.45);
+      const q = dr();
+      if (q < 0.3) { add(new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 0.5, 12), mat(0x2f6fb0)), cx + w / 2 + 1.1, 0.3, cz); add(new THREE.Mesh(new THREE.CylinderGeometry(0.82, 0.82, 0.04, 12), basic(0x8fdcf0)), cx + w / 2 + 1.1, 0.54, cz); }
+      else if (q < 0.6) { for (const z of [-1, 1]) add(box(0.06, 1.6, 0.06, gris), cx + w / 2 + 1.0, 0.8, cz + z); add(box(0.02, 0.02, 2, hierro), cx + w / 2 + 1.0, 1.5, cz); for (let k = 0; k < 3; k++) add(box(0.03, 0.5 + (k % 2) * 0.15, 0.45, mat(pk([0xef5a3c, 0x2bb3a3, 0xffc93c, 0xf4f1ea, 0x5b6aa8]))), cx + w / 2 + 1.0, 1.22, cz - 0.6 + k * 0.6); }
+      else if (q < 0.8) { add(box(0.9, 0.9, 0.6, lam(plasterCv, 0xb86a4a)), cx + w / 2 + 1.0, 0.45, cz - 0.5); add(box(0.3, 1.1, 0.3, lam(plasterCv, 0xb86a4a)), cx + w / 2 + 1.25, 1.4, cz - 0.6); }
+      if (dr() < 0.35) { const bx = cx - w / 2 - 0.5, bz = cz + 0.8; for (const z of [-0.45, 0.45]) add(new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.05, 10), hierro), bx, 0.35, bz + z).rotation.z = PI / 2; add(box(0.05, 0.05, 0.9, mat(pk([0xd62828, 0x2bb3a3, 0xffc93c]))), bx, 0.6, bz); add(box(0.05, 0.4, 0.05, hierro), bx, 0.8, bz - 0.4); }
+    } else if (Q.t === 'industria' || Q.t === 'puerto') {   // patios de trabajo: torres de luz, marcas en el piso, tambores, pallets, garita y caños (lo que tiene volumen frena)
+      const x0 = Q.x0, z0 = Q.z0, obs = yardObs.get(i + ',' + j) || [], am = mat(0xffc93c), solido = (x, z, rw, rd) => obs.push([x - rw / 2, x + rw / 2, z - rd / 2, z + rd / 2]);
+      for (const [px, pz] of Q.t === 'puerto' ? [[0.8, 0.8], [27.2, 0.8], [0.8, 27.2], [27.2, 27.2]] : [[1, 16.2], [27, 16.2]]) { add(box(0.22, 9, 0.22, gris), x0 + px, 4.5, z0 + pz); add(box(1.6, 0.3, 0.5, osc), x0 + px, 9.1, z0 + pz); for (const k of [-0.5, 0.5]) add(box(0.4, 0.2, 0.4, basic(0xfff2c0)), x0 + px + k, 8.9, z0 + pz); solido(x0 + px, z0 + pz, 0.3, 0.3); }
+      if (Q.t === 'industria') {
+        for (let k = 0; k < 7; k++) add(box(0.5, 0.02, 1.6, am), x0 + 11 + k * 1.0, 0.1, z0 + 16.6, 0.5);   // franjas de seguridad frente al portón
+        add(box(9, 0.22, 2.6, osc), x0 + 14, 4.4, z0 + 16.4); add(box(9, 0.5, 0.08, am), x0 + 14, 4.2, z0 + 17.7);   // alero de carga
+        for (const y of [5.6, 6.1]) add(box(11, 0.16, 0.16, pk([gris, mat(0xc9483a), mat(0x2f6f9a)])), x0 + 7, y, z0 + 15.2); add(box(0.16, 5.6, 0.16, gris), x0 + 1.6, 2.8, z0 + 15.2);   // caños por la fachada
+        for (let k = 0; k < 4; k++) { add(box(1.4, 0.9, 1.4, gris), x0 + 4 + k * 6.5, Q.h + 2.2, z0 + 8); add(new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.2, 10), osc), x0 + 4 + k * 6.5, Q.h + 2.75, z0 + 8); }   // extractores en el techo
+        for (let k = 0; k < 3; k++) { add(box(1.2, 0.14, 1.2, lam(woodCv, 0xc9a070)), x0 + 26.4, 0.12 + k * 0.5, z0 + 17.4); add(box(1.1, 0.36, 1.1, pk([lam(woodCv, 0xb08050), claro])), x0 + 26.4, 0.37 + k * 0.5, z0 + 17.4); } solido(x0 + 26.4, z0 + 17.4, 1.3, 1.3);
+        for (let k = 0; k < 3; k++) add(new THREE.Mesh(barrelGeo, mat(pk([0x2f6f9a, 0xc9483a, 0x3a5a2a]))), x0 + 1.5 + (k % 2) * 0.95, 0.55, z0 + 17 + (k > 1 ? 0.9 : 0)); solido(x0 + 2, z0 + 17.4, 2, 1.9);
+        add(box(1.7, 2.4, 1.7, claro), x0 + 26.3, 1.2, z0 + 26.8); add(box(1.9, 0.14, 1.9, osc), x0 + 26.3, 2.47, z0 + 26.8); add(box(0.06, 0.8, 1.1, villaGlassMat), x0 + 25.43, 1.6, z0 + 26.8); solido(x0 + 26.3, z0 + 26.8, 1.8, 1.8);   // garita
+      } else {
+        for (const lx of [9, 19]) for (let z = 1.5; z < 27; z += 3) add(box(0.18, 0.02, 1.6, am), x0 + lx, 0.11, z0 + z);   // carriles pintados entre las pilas
+        for (const [px, pz] of [[9, 26.6], [19, 1.2]]) { add(new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 0.9, 14), lam(woodCv, 0xb08050)), x0 + px, 0.45, z0 + pz).rotation.z = PI / 2; solido(x0 + px, z0 + pz, 1, 1.5); }   // bobinas de cable
+        for (let k = 0; k < 4; k++) { add(new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 0.6, 8), osc), x0 + 3 + k * 7.3, 0.3, z0 + 27.5); add(new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.22, 0.14, 8), osc), x0 + 3 + k * 7.3, 0.67, z0 + 27.5); }   // norays
+      }
     } else if (Q.t === 'mono') {   // monoblocks: balcones de verdad hacia el patio, aires y antenas; hamacas en el patio
       const hacia = L.k ? -1 : 1;
       for (let n = 1; n < Q.pisos; n++) for (let q = 0; q < 5; q++) { const u = -10 + q * 5; const bx = Q.largoX ? cx + u : cx + hacia * 4.45, bz = Q.largoX ? cz + hacia * 4.45 : cz + u; add(box(Q.largoX ? 2.6 : 0.9, 0.12, Q.largoX ? 0.9 : 2.6, claro), bx, n * 3 + 0.06, bz); add(box(Q.largoX ? 2.6 : 0.05, 0.8, Q.largoX ? 0.05 : 2.6, hierro), bx + (Q.largoX ? 0 : hacia * 0.43), n * 3 + 0.5, bz + (Q.largoX ? hacia * 0.43 : 0)); if (dr() < 0.3) add(box(0.5, 0.6, 0.5, mat(pk([0xef5a3c, 0x2bb3a3, 0xffc93c, 0xf4f1ea]))), bx, n * 3 + 0.9, bz); }
@@ -3196,6 +3259,8 @@ function detalleCuadra(g, i, j, zone, puertas, shop, station, bizHere) {
   }
   fusionarGrupo(dg); dg.traverse(o => { if (o.isMesh && o.geometry.type === 'BufferGeometry' && !o.geometry.parameters) o.geometry.userData.once = true; });
   g.add(dg); for (const m of suelto) g.add(m);
+  const vs = vg.filter(v => v.children.length); for (const v of vs) { fusionarGrupo(v); v.traverse(o => { if (o.isMesh) o.geometry.userData.once = true; }); v.visible = Math.random() < 0.2 + 0.6 * nocheK; g.add(v); }
+  if (vs.length) g.userData.vent = vs;
 }
 function makeBlock(i, j) {
   const rng = mulberry(hash(i, j)), g = new THREE.Group(), zone = zoneOf(i, j); lotesInfo = [];
@@ -8803,6 +8868,7 @@ const SETTINGS_UI = [
   ['sound', 'Sonido', 'Golpes, motores y sirenas'],
   ['sombras', 'Gráficos: sombras', 'El sol proyecta sombras de edificios, árboles, autos y gente. Más pesado (viene apagado)'],
   ['detalle', 'Gráficos: edificios con detalle', 'Balcones, cornisas, terrazas con tanques y carteles, obras, cocheras, cines y casonas (viene apagado)'],
+  ['ciclo', 'Día y noche', 'Atardece, se hace de noche (se prenden las ventanas) y amanece. Una vuelta dura 10 minutos (viene apagado)'],
   ['horizonte', 'Gráficos: ver más lejos', 'Menos niebla y más cuadras a la vista. El más pesado (viene apagado)']
 ];
 const pauseOv = document.getElementById('pauseOv'), helpOv = document.getElementById('helpOv'), pauseBtn = document.getElementById('pauseBtn');
@@ -9182,7 +9248,7 @@ function updatePeds(dt) {
 }
 
 function updateWorld(dt) {
-  updateBlocks(); moverSol();
+  updateBlocks(); moverSol(); updateCiclo(dt); updateVentanas(dt);
   ground.position.set(player.x, 0, player.z);
   gtex.offset.set(player.x / P - GL / (2 * P), -player.z / P - GL / (2 * P));
   updateGroundHeights(); updateCoast(dt); updateSierraChunks();
