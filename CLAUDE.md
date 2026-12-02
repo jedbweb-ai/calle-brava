@@ -7,6 +7,8 @@ Juego 3D de calle en el navegador. Todo el juego vive en **un solo archivo: `ind
 - `.nojekyll` existe para que Pages sirva el HTML tal cual.
 - **Calle Brava 2 — EN PAUSA desde el 2/12/2026** (la persona pidió dejarlo acá y volver a Calle Brava 1; retomarlo solo si lo pide). Último estado publicado: commit 5992352.
   Los cambios nuevos de Calle Brava 1 **no** se copian solos a CB2 (son archivos separados); si se retoma, ver qué traer del 1.
+  Desde la pausa, en CB1 se hizo (y CB2 no lo tiene): flecha rosa del mapa, aeropuerto grande con aviones nuevos y parque de saltos, subidas/bajadas de la autopista elevada, más autos y gente, locales más grandes,
+  empleado que te sigue atrás, policía que espera en las puertas, peleas de bandas con refuerzos, callejones grises, bares/cafés/panaderías/restaurantes con terrazas, gente entrando y saliendo, La Loma achicada con mansiones y restó.
 - **Calle Brava 2** (cooperativo de 2 en la misma compu, cámara compartida, control de Xbox): copia aparte en `calle-brava-2/index.html`,
   online en https://jedbweb-ai.github.io/calle-brava/calle-brava-2/. Todo lo nuevo del cooperativo va **solo ahí**; el `index.html` de la raíz (Calle Brava 1) no se toca salvo que la persona lo pida.
   Usa sus propias claves de `localStorage` (`calle-brava-2-settings`, `calle-brava-2-best`). Respaldo del juego original antes de empezar: rama `respaldo-calle-brava-1` (commit 01a11ce).
@@ -43,6 +45,12 @@ interceptar `**/three.min.js` con `route.fulfill({ path: .../package/build/three
 Para manejar el juego desde el test, hacer una **copia** del HTML que agregue antes del cierre `})();` algo como
 `window.__g = { player, get state(){return state}, get room(){return room}, bizSpots, enterBiz, ... }`. No commitear esa copia.
 El botón `#enter` rebota (animación): clickearlo con `{ force: true }`.
+Consejos que sirvieron:
+- En el navegador sin placa de video de la nube el juego corre ~4 veces más lento (el `dt` se corta en 0,05): los tiempos del juego tardan más en la prueba; esperar más o forzar timers (ej. `peleaB.refT = 0`).
+- Las capturas y archivos de prueba van al scratchpad, nunca a la carpeta del repo (un hook avisa si quedan archivos sin subir).
+- Para entrar a varios locales seguidos en una prueba, llamar a `leaveBiz()` entre uno y otro (`enterBiz` solo anda con `state === 'play'`). Un `bizSpot` falso (`{ kind, x, z, id, h: 0 }`) sirve para entrar, pero salir con la policía adentro rompe (`policeAtDoor` necesita más datos).
+- Ojo con usar constantes antes de que estén definidas (ej. `HWX` está más abajo que `AU`): el juego no arranca (`ReferenceError`).
+- Para medir rendimiento acá no hay forma confiable (los cuadros por segundo varían de 3 a 7 entre corridas): hay que probarlo en una compu y un celular de verdad.
 
 ## Mapa del código (secciones del `<script>`, en orden)
 
@@ -53,6 +61,8 @@ autos → efectos/sonido (`sfx`) → combate (`startAttack`, `resolveHit`, `pose
 armería → armas de fuego → picadas → bandas → policía (`addHeat`, `policeDrive`, `updatePolice`, `dispatches`) → helicóptero →
 aeropuerto/aviones → **negocios y robos** (`BIZ`, `bizOf`, `buildRoom`, `enterBiz`/`leaveBiz`, `startHeist`, `updateRoom*`) →
 **trabajos** (`JOB_INFO`, `jobSpot`, `updateJob`, ambulancia) → **llamadas** (`startPhone`, `updateMedics`, `policeCalled`) → pausa/opciones → estado de juego → `frame()`.
+Cosas nuevas y dónde están: rampas del parque y `hRampa`/`hRestoLoma` cerca de `AP` (arriba de todo); `AU_RAMPAS` junto a `AU`; `alleyWallMat`/`conCallejon` antes de `signTexture`; `buildRestoLoma` antes de `buildSpecial`;
+`terrazas`, `robarMesa`, `updateAmbienteLocales` antes de `spawnChat`; `saltoAuto` antes de `updateCars`; `comidaOf`/`bizesDe` junto a `BIZ_POOL`; `seguirPrivado`, `decidirEspera`, `miedoTiro` en la sección de locales.
 
 ## Cómo está hecho hoy (decisiones ya tomadas)
 
@@ -224,4 +234,14 @@ De esa rama se pueden reusar ideas (relieve con sierra y lago, autopistas elevad
 - [ ] Opcional: abrir los jardines de barrio residencial y casitas (hoy cerrados por ligustrinas/cercas).
 - [ ] Ideas para trabajos: más tipos (policía, bomberos, delivery), racha de viajes con bonus, que los heridos aparezcan después de peleas reales.
 - [ ] Idea: que la estación de servicio repare el auto (hoy el daño solo se "cura" cambiando de vehículo).
+- [ ] **Veredas más anchas:** la persona lo pidió; no se hizo porque las manzanas están armadas con medidas fijas (`HALF`, `lotRects` 13,7/28, fachadas) y habría que rehacer la ciudad. Se liberó la vereda frente a las terrazas. Preguntar si quiere encararlo igual (ej. achicar los carriles o correr los edificios) o dejarlo así.
+- [ ] **Callejones:** la persona empezó a pedir "que los callejones tengan algunos…" y lo dejó para después: preguntarle qué quería agregar (¿tachos, gente, peleas, puertas para entrar?).
+- [ ] Mansiones de La Loma: mostrarlas en el mapa grande (en el minimapa ya aparecen, el mapa grande solo usa `bizesDe`).
+- [ ] La comisaría por dentro no se agrandó (su plano es a medida, con medidas fijas): agrandarla si la persona lo pide.
+- [ ] Proporción de locales: con el segundo local por cuadra hay muchos bares (~38 de ~139). Ver si quiere más variedad.
+- [ ] Explosiones arriba de la autopista: la bola de fuego y el humo se dibujan a la altura del suelo (`explosion` usa `hgt`), no del tablero.
+- [ ] Calle Brava 2 (en pausa): control de Xbox para un jugador, que el 2 use la armería y los aviones, que el helicóptero mire también al 2, traer las novedades del 1.
+- [ ] **Rendimiento en celular** después de todo lo que se sumó (más autos, más gente, terrazas con gente sentada, el doble de locales, aeropuerto grande): si anda lento, bajar topes (`spawnCar`, peatones, `TERRAZA`, `COMIDA_POOL` 62 %).
+- [ ] No probado a mano (solo en pruebas automáticas): despegar y volar los aviones nuevos (línea, carga, biplano), aterrizar sobre la autopista, saltos del parque a velocidad real, subir y bajar por las rampas de la autopista doblando y con patrulleros detrás,
+  robar un restaurante o una mansión entera, la policía que espera en las puertas (puede ser muy difícil en el banco grande), refuerzos de las peleas de bandas en tiempo real, gente entrando a los locales, bar y panadería por dentro.
 - [ ] No probado aún: refuerzos y coberturas jugando de verdad (solo en pruebas automáticas), arrastre táctil en celular real, metralleta dentro de los locales, rendimiento en celulares de gama baja (súper y banco grande tienen muchos objetos), entrar con auto a los predios abiertos.
