@@ -514,8 +514,8 @@ const RAMPAS = [
   { x: -300, z: -290, dx: -1, dz: 0, w: 7, prof: [[0, 0], [7, 2], [9.5, 0]] }
 ];
 for (const r of RAMPAS) r.len = r.prof[r.prof.length - 1][0];
-function hRampa(x, z) {   // altura de las rampas en (x, z) (0 fuera del parque)
-  if (x < PARQUE.x0 || x > PARQUE.x1 || z < PARQUE.z0 || z > PARQUE.z1) return 0;
+function hRampa(x, z) {   // altura de las rampas en (x, z) (0 fuera del parque) — también la terraza del restó de La Loma
+  if (x < PARQUE.x0 || x > PARQUE.x1 || z < PARQUE.z0 || z > PARQUE.z1) return z < -400 ? hRestoLoma(x, z) : 0;
   let h = 0;
   for (const r of RAMPAS) {
     const ox = x - r.x, oz = z - r.z, a = ox * r.dx + oz * r.dz, b = -ox * r.dz + oz * r.dx;
@@ -523,6 +523,16 @@ function hRampa(x, z) {   // altura de las rampas en (x, z) (0 fuera del parque)
     const Q = r.prof; for (let k = 1; k < Q.length; k++) if (a <= Q[k][0]) { const t = (a - Q[k - 1][0]) / ((Q[k][0] - Q[k - 1][0]) || 1); h = Math.max(h, Q[k - 1][1] + (Q[k][1] - Q[k - 1][1]) * t); break; }
   }
   return h;
+}
+/* La Loma: un restaurante al aire libre, bien cheto, sobre una terraza (se sube por la escalinata del frente) */
+const RESTO_LOMA = { i: 1, j: -11, top: null };
+function restoLomaTop() { if (RESTO_LOMA.top === null) { let m = 0; const x0 = RESTO_LOMA.i * P + HALF, z0 = RESTO_LOMA.j * P + HALF; for (let a = 0; a <= 28; a += 2) for (let b = 0; b <= 28; b += 2) m = Math.max(m, hgt(x0 + a, z0 + b)); RESTO_LOMA.top = m + 0.25; } return RESTO_LOMA.top; }
+function hRestoLoma(x, z) {   // altura de la terraza sobre el piso (escalinata en el medio del frente)
+  const x0 = RESTO_LOMA.i * P + HALF, z0 = RESTO_LOMA.j * P + HALF;
+  if (x < x0 || x > x0 + 28 || z < z0 || z > z0 + 28) return 0;
+  const top = restoLomaTop(), g = hgt(x, z);
+  if (z > z0 + 25) { if (x < x0 + 10 || x > x0 + 18) return 0; const t = (z0 + 28 - z) / 3; return Math.max(0, (top - g) * t); }   // la escalinata
+  return Math.max(0, top - g);
 }
 const enParque = (x, z) => x > PARQUE.x0 && x < PARQUE.x1 && z > PARQUE.z0 && z < PARQUE.z1;
 function hgt(x, z) {
@@ -563,7 +573,7 @@ const zoneAt = (x, z) => zoneOf(Math.floor(x / P), Math.floor(z / P));
 /* Some blocks hold a single public building instead of the usual four lots. */
 const SPECIALS = { obrero: ['cancha', 'cancha', 'muni', 'super'], centro: ['iglesia', 'hospital', 'muni', 'super', 'nafta'], barrio: ['muni', 'nafta', 'super'], torres: ['hospital', 'nafta'], paseo: ['iglesia'] };
 function specialOf(i, j) {
-  const fixed = BANKS[i + ',' + j] || HOSPITALS[i + ',' + j] || (i === 0 && j === -7 ? 'muniG' : null); if (fixed) return fixed;   // la Municipalidad central, frente a la plaza grande
+  const fixed = BANKS[i + ',' + j] || HOSPITALS[i + ',' + j] || (i === 0 && j === -7 ? 'muniG' : null) || (i === RESTO_LOMA.i && j === RESTO_LOMA.j ? 'restoLoma' : null); if (fixed) return fixed;   // la Municipalidad central, frente a la plaza grande
   const list = SPECIALS[zoneOf(i, j)]; if (!list || stationAt(i, j) || (i === 0 && j === -1)) return null;
   if (zoneOf(i, j) === 'obrero' && hash(i * 3 + 1, j * 5 + 2) % 5 === 0) return 'cancha';   // varias canchitas en Villa Obrera
   const h = hash(i * 11 + 5, j * 17 + 3); return h % 6 === 0 ? list[(h >> 5) % list.length] : null;
@@ -627,6 +637,7 @@ function lotObs(bi, bj) {
   if (!k) { const zn = zoneOf(bi, bj); return zn === 'puerto' || zn === 'industrial' ? yardObs.get(bi + ',' + bj) || null : null; }
   const r = (ax, bx, az, bz) => [x0 + ax, x0 + bx, z0 + az, z0 + bz], post = (x, z, h = 0.35) => r(x - h, x + h, z - h, z + h);
   if (k === 'nafta') return [r(8, 20, 1.5, 7.7), r(6.7, 8.3, 16.2, 20.8), r(19.7, 21.3, 16.2, 20.8)];
+  if (k === 'restoLoma') return [r(-0.3, 0.3, 0, 28), r(27.7, 28.3, 0, 28), r(0, 28, -0.3, 0.3), r(0, 10, 27.6, 28.3), r(18, 28, 27.6, 28.3), r(6, 22, 2.2, 3.6), r(12.6, 15.4, 12.6, 15.4)];   // barandas (salvo la escalinata), la barra y la fuente
   if (k === 'cancha') return [r(10.6, 17.4, 0.6, 1.8), r(10.6, 17.4, 26.2, 27.4), post(1, 1), post(27, 1), post(1, 27), post(27, 27)];   // arcos y torres de luz
   if (k === 'super') return [r(1, 27, 1, 13.3)];
   if (k === 'iglesia') return [r(8, 20, 2, 21), r(11.5, 16.5, 21, 26), post(4, 22), post(24, 22)];
@@ -2366,10 +2377,10 @@ function buildPaseo(g, x0, z0, rng, alley) {
     }
   }
 }
-function mesaFina(g, x, z) {   // mesa de restaurante en la vereda: mantel blanco hasta el piso, vela y dos sillas con respaldo
-  const t = new THREE.Mesh(mesaFinaGeo, whiteMat); t.position.set(x, 0.39, z); g.add(t);
-  const v = box(0.07, 0.18, 0.07, basic(0xffd23c)); v.position.set(x, 0.87, z); g.add(v);
-  for (const s of [-1, 1]) { const ch = box(0.42, 0.48, 0.42, mat(0x3a2a20)); ch.position.set(x + s * 0.75, 0.24, z); g.add(ch); const re = box(0.08, 0.6, 0.42, mat(0x3a2a20)); re.position.set(x + s * 0.96, 0.78, z); g.add(re); }
+function mesaFina(g, x, z, y0 = 0) {   // mesa de restaurante en la vereda: mantel blanco hasta el piso, vela y dos sillas con respaldo
+  const t = new THREE.Mesh(mesaFinaGeo, whiteMat); t.position.set(x, y0 + 0.39, z); g.add(t);
+  const v = box(0.07, 0.18, 0.07, basic(0xffd23c)); v.position.set(x, y0 + 0.87, z); g.add(v);
+  for (const s of [-1, 1]) { const ch = box(0.42, 0.48, 0.42, mat(0x3a2a20)); ch.position.set(x + s * 0.75, y0 + 0.24, z); g.add(ch); const re = box(0.08, 0.6, 0.42, mat(0x3a2a20)); re.position.set(x + s * 0.96, y0 + 0.78, z); g.add(re); }
 }
 const mesaFinaGeo = new THREE.CylinderGeometry(0.55, 0.6, 0.78, 14);
 function cafeTable(g, x, z, col) {
@@ -2482,7 +2493,15 @@ function buildBajoAu(g, x0, z0, rng) {   // estacionamiento debajo del viaducto
     const t = box(1.7, 0.6, 2.2, glassMat); t.position.set(c.position.x, 1.7, c.position.z); g.add(t);
   }
 }
-function buildMansions(g, x0, z0, rng) {
+function buildMansions(g, x0, z0, rng, i, j) {
+  const conEntrada = hash(i * 7 + 3, j * 11 + 5) % 100 < 65;   // la casa de la esquina de abajo a la izquierda tiene portón a la calle y se puede entrar
+  if (conEntrada) {
+    const gx = x0 + 7, gz = z0 + 27.9, gy = hgt(gx, gz + 1);
+    for (const sx of [-1, 1]) { const pi = box(0.6, 2.6, 0.6, stoneMat); pi.position.set(gx + sx * 1.9, gy + 1.3, gz); g.add(pi); const fa = box(0.3, 0.3, 0.3, basic(0xffe9a0)); fa.position.set(gx + sx * 1.9, gy + 2.75, gz); g.add(fa); }
+    const reja = mat(0x1d1b2e); for (let k = -1.5; k <= 1.5; k += 0.25) { const v = box(0.06, 2.2, 0.06, reja); v.position.set(gx + k, gy + 1.1, gz); g.add(v); }
+    const tr = box(3.4, 0.12, 0.1, reja); tr.position.set(gx, gy + 2.1, gz); g.add(tr); const tr2 = tr.clone(); tr2.position.y = gy + 0.4; g.add(tr2);
+    const cartel = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.55), new THREE.MeshBasicMaterial({ map: signTexture('VILLA ' + pick(['LOS ROBLES', 'BELLA VISTA', 'LAS ACACIAS', 'EL MIRADOR', 'SAN JORGE', 'LOS ALAMOS'])) })); cartel.position.set(gx + 3.4, gy + 1.6, gz + 0.32); g.add(cartel);
+  }
   for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) {
     const cx = x0 + 7 + a * 14, cz = z0 + 7 + b * 14, [lo, hi] = footH(cx, cz, 13.6), top = hi + 0.4;
     const ter = tboxOnce(13.6, top - lo + 0.6, 13.6, terraceMats, 4);
@@ -2501,6 +2520,7 @@ function buildMansions(g, x0, z0, rng) {
     const palm = makeProp('palm', cx - sx * 5.4, cz + sz * 1.5, 0, 0); palm.g.position.y = top; g.add(palm.g);
     const hdg = tbox(13.4, 0.8, 0.5, hedgeMat, 1.5); hdg.position.set(cx, top + 0.4, b === 0 ? cz - 6.5 : cz + 6.5); g.add(hdg);
   }
+  return conEntrada ? bizSpot('mansion', i, j, x0 + 7, z0 + 28 + 1.6, 0, 1) : null;
 }
 function buildPlaza(g, x0, z0, rng, bprops) {
   const cx = x0 + 14, cz = z0 + 14;
@@ -2649,7 +2669,39 @@ function buildIndustrial(g, x0, z0, rng) {
   const lb = box(2.4, 0.4, 0.06, labelMat('OFICINA', '#2a2633', '#ffffff')); lb.position.set(x0 + 14, 3.05, z0 + 15.2); g.add(lb);
   return { kind: 'fabrica', x: x0 + 14, z: z0 + 16.4, car: { x: x0 + 20, z: z0 + 18 } };
 }
+function buildRestoLoma(g, x0, z0) {
+  const top = restoLomaTop(), [lo] = footH(x0 + 14, z0 + 14, 28), cx = x0 + 14, cz = z0 + 14;
+  const ter = tboxOnce(28, top - lo + 0.8, 28, terraceMats, 4); ter.position.set(cx, (top + lo - 0.8) / 2, cz); g.add(ter);
+  const piso = tbox(27.4, 0.06, 24.6, woodMat, 6); piso.position.set(cx, top + 0.03, z0 + 12.6); g.add(piso);   // deck de madera
+  for (let k = 0; k < 6; k++) { const y0 = hgt(cx, z0 + 28) + (top - hgt(cx, z0 + 28)) * (k + 0.5) / 6; const st = box(8, 0.3, 0.55, stoneMat); st.position.set(cx, y0, z0 + 27.7 - k * 0.5); g.add(st); }   // escalinata
+  for (const [ax, az, bx, bz] of [[x0, z0, x0, z0 + 28], [x0 + 28, z0, x0 + 28, z0 + 28], [x0, z0, x0 + 28, z0], [x0, z0 + 28, x0 + 10, z0 + 28], [x0 + 18, z0 + 28, x0 + 28, z0 + 28]]) {   // baranda blanca
+    const L = Math.hypot(bx - ax, bz - az), b = box(ax === bx ? 0.15 : L, 0.9, ax === bx ? L : 0.15, whiteMat); b.position.set((ax + bx) / 2, top + 0.45, (az + bz) / 2); g.add(b);
+  }
+  // pérgola con lucecitas sobre las mesas
+  const madera = mat(0x5a3a24), luz = basic(0xffe9a0);
+  for (const px of [x0 + 2, x0 + 26]) for (const pz of [z0 + 6, z0 + 24]) { const po = box(0.3, 3.2, 0.3, madera); po.position.set(px, top + 1.6, pz); g.add(po); }
+  for (const pz of [z0 + 6, z0 + 12, z0 + 18, z0 + 24]) { const vi = box(24.4, 0.2, 0.2, madera); vi.position.set(cx, top + 3.2, pz); g.add(vi); for (let x = x0 + 3; x < x0 + 26; x += 1.6) { const l = box(0.14, 0.14, 0.14, luz); l.position.set(x, top + 2.95 + Math.sin(x) * 0.08, pz); g.add(l); } }
+  for (const px of [x0 + 2, x0 + 26]) { const vi = box(0.2, 0.2, 18.4, madera); vi.position.set(px, top + 3.2, z0 + 15); g.add(vi); }
+  // la fuente en el medio
+  const fu = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.5, 0.6, 18), stoneMat); fu.position.set(cx, top + 0.3, cz); g.add(fu);
+  const ag = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 1.25, 0.05, 18), poolMat); ag.position.set(cx, top + 0.58, cz); g.add(ag);
+  const co = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.35, 1.6, 10), stoneMat); co.position.set(cx, top + 1.1, cz); g.add(co);
+  // la barra del fondo, con botellas
+  const ba = box(16, 1.1, 1.4, mat(0x2a1e1a)); ba.position.set(cx, top + 0.55, z0 + 2.9); g.add(ba);
+  const tapa = box(16.2, 0.08, 1.6, mat(0xe8c766)); tapa.position.set(cx, top + 1.14, z0 + 2.9); g.add(tapa);
+  for (let x = x0 + 6.5; x < x0 + 21.5; x += 0.45) { const bo = box(0.12, 0.34, 0.12, mat(pick([0x3f6a3a, 0x5a1a2a, 0xe0a63f, 0xc9d6c0]))); bo.position.set(x, top + 1.35, z0 + 2.5); g.add(bo); }
+  const cart = new THREE.Mesh(new THREE.PlaneGeometry(14, 2.2), new THREE.MeshBasicMaterial({ map: signTexture('LA TERRAZA · RESTÓ') })); cart.position.set(cx, top + 4.4, z0 + 28.2); g.add(cart);
+  for (const sx of [-1, 1]) { const pl = new THREE.Mesh(topGeo, mat(0x3f7a3e)); pl.scale.setScalar(0.6); pl.position.set(cx + sx * 5, top + 0.9, z0 + 26.6); g.add(pl); const ma = box(0.9, 0.6, 0.9, mat(0xe8e6e0)); ma.position.set(cx + sx * 5, top + 0.3, z0 + 26.6); g.add(ma); }
+  // mesas finas con gente rica: una terraza que se roba como las otras (pero paga más)
+  const T = { x: cx, z: z0 + 26, mesas: [], sillas: [], peds: [], pob: false, robadaT: -999, fina: true, rico: true, resto: { bx: cx, bz: z0 + 4, x0: x0 + 3, x1: x0 + 25, z0: z0 + 6, z1: z0 + 24, top } };
+  for (const mx of [x0 + 5, x0 + 10.5, x0 + 17.5, x0 + 23]) for (const mz of [z0 + 8.5, z0 + 14, z0 + 19.5]) {
+    if (Math.abs(mx - cx) < 4 && Math.abs(mz - cz) < 3) continue;
+    mesaFina(g, mx, mz, top); T.mesas.push({ x: mx, z: mz }); T.sillas.push({ x: mx - 0.75, z: mz, face: faceTo(1, 0) }, { x: mx + 0.75, z: mz, face: faceTo(-1, 0) });
+  }
+  terrazas.push(T); return T;
+}
 function buildSpecial(g, x0, z0, kind, rng) {   // every one faces south (+z)
+  if (kind === 'restoLoma') return buildRestoLoma(g, x0, z0);
   const put = (m, x, y, z) => { m.position.set(x0 + x, y, z0 + z); g.add(m); return m; };
   if (kind === 'iglesia') {
     put(tbox(28, 0.1, 28, lawnMat, 4), 14, 0.05, 14); put(tbox(6, 0.12, 10, stoneMat, 4), 14, 0.07, 23);
@@ -2738,15 +2790,15 @@ function makeBlock(i, j) {
     streetProps.push(...bprops); scene.add(g);
     return { g, shop: null, i, j, props: bprops };
   }
-  const alley = alleyOf(i, j), special = specialOf(i, j); let yardBiz = null;
-  if (special) buildSpecial(g, x0, z0, special, rng);
+  const alley = alleyOf(i, j), special = specialOf(i, j); let yardBiz = null, terrResto = null, mansionSpot = null;
+  if (special) terrResto = buildSpecial(g, x0, z0, special, rng) || null;
   else if (zone === 'puerto') yardBiz = buildPortYard(g, x0, z0, rng);
   else if (zone === 'industrial') yardBiz = buildIndustrial(g, x0, z0, rng);
   else if (zone === 'torres') buildTowers(g, x0, z0, rng, alley);
   else if (zone === 'barrio') buildHouses(g, x0, z0, rng);
   else if (zone === 'obrero') buildMonoblocks(g, x0, z0, rng);
   else if (zone === 'bajoau') buildBajoAu(g, x0, z0, rng);
-  else if (zone === 'colina') buildMansions(g, x0, z0, rng);
+  else if (zone === 'colina') mansionSpot = buildMansions(g, x0, z0, rng, i, j);
   else if (zone === 'plaza') buildPlaza(g, x0, z0, rng, bprops);
   else if (zone === 'paseo') buildPaseo(g, x0, z0, rng, alley);
   else if (zone === 'casitas') buildCasitas(g, x0, z0, rng);
@@ -2778,7 +2830,7 @@ function makeBlock(i, j) {
       g.add(pr.g); bprops.push(pr);
     }
     const [lx, lz] = edgePos(s, 14, 4.2);
-    if (!cercaRampaAU(lx, lz)) { const pr = makeProp('lamp', lx, lz, nx, nz); g.add(pr.g); bprops.push(pr); }
+    if (!cercaRampaAU(lx, lz) && !(special === 'restoLoma' && s === 3)) { const pr = makeProp('lamp', lx, lz, nx, nz); g.add(pr.g); bprops.push(pr); }   // ni frente a la escalinata del restó
   }
   if (zone === 'paseo') {
     for (let s = 0; s < 4; s++) if (!hwySide(i, j, s)) for (const t of [10, 18]) { if (enTerraza(s, t)) continue; const [x, z] = edgePos(s, t, 1.7); cafeTable(g, x, z, FESTIVE[(rng() * 5) | 0]); }
@@ -2798,7 +2850,8 @@ function makeBlock(i, j) {
   if (i === 0 && j === -1) shop = { side: 0, off: 7 };
   else if (!station && !special && zone !== 'plaza' && zone !== 'colina' && zone !== 'casitas' && zone !== 'puerto' && zone !== 'industrial' && rng() < 0.42) shop = { side: (rng() * 4) | 0, off: rng() < 0.5 ? 7 : 21 };
   if (shop && hwySide(i, j, shop.side)) shop = null;
-  const bizes = bizesDe(i, j), bizHere = [], terr = [];
+  const bizes = bizesDe(i, j), bizHere = [], terr = terrResto ? [terrResto] : [];
+  if (mansionSpot) bizHere.push(mansionSpot);
   for (const b of bizes) if (shop && shop.side === b.side) { if (bizes.some(o => o !== b && o.side === b.side)) shop = null; else shop.off = b.off === 7 ? 21 : 7; }
   if (shop && bizes.some(b => TERRAZA[b.kind] && b.side === shop.side)) shop = null;   // la armería no va en la vereda de una terraza
   for (const biz of bizes) {
@@ -3141,12 +3194,26 @@ function updateTerrazas() {
     for (const s of T.sillas) {
       if (Math.random() > 0.6) continue;
       const p = makePed(randomRig(Math.random() < 0.12), s.x, s.z, 0, 1);
-      p.post = { x: s.x, z: s.z, face: s.face }; p.sentado = true; p.tried = true; p.terraza = T; p.chat = true; p.cash = Math.round(rand(25, 70)); T.peds.push(p);
+      p.post = { x: s.x, z: s.z, face: s.face }; p.sentado = true; p.tried = true; p.terraza = T; p.chat = true; p.cash = Math.round(T.rico ? rand(90, 240) : rand(25, 70)); T.peds.push(p);
+    }
+    if (T.resto) {   // el restó de La Loma: bartender, dos mozos y un custodio en la escalinata
+      const Q = T.resto, b = makePed(staffRig(0x1d1b2e), Q.bx, Q.bz, 0, 1); b.post = { x: Q.bx, z: Q.bz, face: 0 }; b.tried = true; b.barman = true; b.chat = true;
+      for (let k = 0; k < 2; k++) { const m = makePed(staffRig(0xf4f1ea), rand(Q.x0, Q.x1), rand(Q.z0, Q.z1), 0, 1); m.mozo = Q; m.tried = true; m.speed = 1.3; }
+      const gx = T.x + 5.5, gz = T.z + 1.2, gu = makePed(guardRig(false), gx, gz, 0, 1); gu.post = { x: gx, z: gz, face: 0 }; gu.tried = true; gu.pistol = true; gu.mood = 'fight'; gu.hp = 6; gu.guardia = true;
     }
   }
 }
 const sentadosDe = T => T.peds.filter(p => p.sentado && p.state !== 'ko' && peds.indexOf(p) >= 0);
 function terrazaCerca() { for (const T of terrazas) for (const m of T.mesas) if (Math.hypot(m.x - player.x, m.z - player.z) < 3.2 && sentadosDe(T).length) return T; return null; }
+function restoCerca() { for (const T of terrazas) if (T.resto && Math.hypot(T.resto.bx - player.x, T.resto.bz + 1.6 - player.z) < 3 && elapsed - (T.cajaT || -999) > 150) return T; return null; }
+function robarCajaResto(T) {
+  T.cajaT = elapsed; const plata = Math.round(rand(1800, 2800) / 10) * 10;
+  pop('¡LA CAJA, YA!', player.x, 2.8, player.z, 'talk'); shootPose = 0.6;
+  const b = T.peds.length ? peds.find(p => p.barman && Math.hypot(p.x - T.resto.bx, p.z - T.resto.bz) < 4) : null;
+  if (b) { b.manos = true; pop('¡TOMÁ, TOMÁ! ¡NO TIRES!', b.x, 2.8, b.z, 'talk'); setTimeout(() => { if (peds.indexOf(b) >= 0) { b.manos = false; b.scared = 9; } }, 3500); }
+  setTimeout(() => { addMoney(plata); sfx('cash'); pop('+$' + plata, player.x, 2.2, player.z, 'cash'); }, 600);
+  alarm(T.resto.bx, T.resto.bz, 30, true); addHeat(3);
+}
 function robarMesa(T) {
   const L = sentadosDe(T); if (!L.length) return;
   T.robadaT = elapsed;
@@ -4081,7 +4148,7 @@ setTurnMode(false);
 /* minimap */
 const mapCv = document.getElementById('map'), mg = mapCv.getContext('2d');
 const ZONE_COLORS = { bajoau: '#7d7a86', sierra: '#6f9a5a', obrero: '#b89a86', aeropuerto: '#8f8b96', paseo: '#e89a7a', casitas: '#b8d98a', centro: '#8a6f78', torres: '#6f86a8', barrio: '#9cbf86', colina: '#c9b27a', plaza: '#5fae5a', puerto: '#7d8794', industrial: '#a3968a', playa: '#e9d3a0' };
-const SPECIAL_ICON = { cancha: ['F', '#2f7a4a'], bancoC: ['$', '#2f7a4a'], bancoM: ['$', '#2f7a4a'], bancoG: ['$', '#8a6a2a'], iglesia: ['✚', '#5a4a6a'], hospital: ['H', '#d62828'], muni: ['M', '#2f4a7a'], muniG: ['M', '#2f4a7a'], super: ['S', '#d62828'], nafta: ['N', '#1f5a8a'] };
+const SPECIAL_ICON = { restoLoma: ['R', '#8a2a3a'], cancha: ['F', '#2f7a4a'], bancoC: ['$', '#2f7a4a'], bancoM: ['$', '#2f7a4a'], bancoG: ['$', '#8a6a2a'], iglesia: ['✚', '#5a4a6a'], hospital: ['H', '#d62828'], muni: ['M', '#2f4a7a'], muniG: ['M', '#2f4a7a'], super: ['S', '#d62828'], nafta: ['N', '#1f5a8a'] };
 function drawMap() {
   const S = 224, sc = S / 150, cx = S / 2, cy = S / 2;
   mg.fillStyle = '#4a4752'; mg.fillRect(0, 0, S, S);
@@ -6059,6 +6126,8 @@ const BIZ = {
     cash: [1600, 2300], pay: 12, clerks: 1, guards: 0, cust: [2, 4], alarm: 0.15, call: 0.35, arrive: 28, heat: 2, brave: 0.15, hello: '¡HOLA! ¿UN CAFECITO?' },
   panaderia: { name: 'PANADERÍA', enter: 'ENTRAR A LA PANADERÍA', sign: ['#e0a63f', '#4a2e1f'], front: 0xc98a4a, awn: 0xe0a63f, uni: 0xf4f1ea, wall: '#f6ead2', trim: '#c98a4a', floor: 'checker', counter: 'white', W: 9, D: 7,
     cash: [1500, 2200], pay: 12, clerks: 1, guards: 0, cust: [1, 3], alarm: 0.15, call: 0.3, arrive: 30, heat: 2, brave: 0.2, hello: '¡BUEN DÍA! ¿QUÉ TE DOY?' },
+  mansion:  { name: 'MANSIÓN', enter: 'ENTRAR A LA MANSIÓN', sign: ['#1d1b2e', '#e8c766'], front: 0xf4f1ea, awn: 0x2f4a3a, uni: 0x1d1b2e, wall: '#f4ecdc', trim: '#2f4a3a', floor: 'marble', counter: 'dark', W: 15, D: 11,
+    cash: [4000, 6500], pay: 16, clerks: 1, guards: 2, cust: [1, 3], alarm: 0.9, call: 0.6, arrive: 20, heat: 6, brave: 0, silent: true, hello: '¿Y USTED QUIÉN ES? ¿LO INVITARON?' },
   restaurante: { name: 'RESTAURANTE', enter: 'ENTRAR AL RESTAURANTE', sign: ['#1d1b2e', '#e8c766'], front: 0x2a2633, awn: 0x8a2a3a, uni: 0x1d1b2e, wall: '#efe2cf', trim: '#8a2a3a', floor: 'marble', counter: 'dark', W: 16, D: 12,
     cash: [3500, 5200], pay: 16, clerks: 2, guards: 1, cust: [3, 6], alarm: 0.45, call: 0.45, arrive: 22, heat: 4, brave: 0.1, hello: 'BUENAS NOCHES. ¿TIENEN RESERVA?' },
   comisaria: { name: 'COMISARÍA', enter: 'ENTRAR A LA COMISARÍA', sign: ['#24345c', '#ffffff'], front: 0x24345c, awn: 0x24345c, uni: 0x24345c, wall: '#e6e8ee', trim: '#24345c', floor: 'vinyl', counter: 'wood', W: 14, D: 9,
@@ -6269,7 +6338,7 @@ const ratesMat = (() => {   // exchange rates board
 const bagMat = (() => { const [c, g] = cv(64, 64); g.fillStyle = '#8a6a44'; g.fillRect(0, 0, 64, 64); grain(g, 64, 64, 0.2); g.fillStyle = '#1d1b2e'; g.font = '900 40px "Arial Black", Impact, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('$', 32, 35); return lam(c); })();
 const billMat = (() => { const [c, g] = cv(64, 32); g.fillStyle = '#7fc98a'; g.fillRect(0, 0, 64, 32); g.strokeStyle = '#2f6a3a'; g.lineWidth = 3; g.strokeRect(3, 3, 58, 26); g.fillStyle = '#2f6a3a'; g.beginPath(); g.arc(32, 16, 8, 0, PI * 2); g.fill(); return new THREE.MeshBasicMaterial({ map: texOf(c), side: THREE.DoubleSide }); })();
 const GOODS = {
-  restaurante: [0x5a1a2a, 0x3f6a3a, 0x7a2a3a, 0xe8dcb5, 0x2a1e1a], bar: [0x3f8c6a, 0x7a2a3a, 0xe0a63f, 0x5a4a2a, 0xf4f1ea, 0x2f6a3a], cafe: [0x6b4a2e, 0xf4f1ea, 0xc98a4a, 0x2f6a5a, 0xe8dcb5], panaderia: [0xc98a4a, 0xe0a63f, 0xa8642e, 0xf2d9a0, 0x8a4a22],
+  mansion: [0x5a3a24, 0x2f4a3a, 0x7a2a3a, 0xe8dcb5, 0x24345c], restaurante: [0x5a1a2a, 0x3f6a3a, 0x7a2a3a, 0xe8dcb5, 0x2a1e1a], bar: [0x3f8c6a, 0x7a2a3a, 0xe0a63f, 0x5a4a2a, 0xf4f1ea, 0x2f6a3a], cafe: [0x6b4a2e, 0xf4f1ea, 0xc98a4a, 0x2f6a5a, 0xe8dcb5], panaderia: [0xc98a4a, 0xe0a63f, 0xa8642e, 0xf2d9a0, 0x8a4a22],
   kiosco: [0xd62828, 0xffc93c, 0x2bb3a3, 0xf28ab2, 0x5b6aa8, 0xf4f1ea], almacen: [0x7a4a2e, 0xc9483a, 0xe0a63f, 0x3f8c6a, 0xf2efe6, 0x6b2a3a],
   farmacia: [0xf4f1ea, 0x2f9a5a, 0x5b8bd9, 0xf2efe6, 0xd96c9a, 0xe8dcb5], nafta: [0xd62828, 0xffc93c, 0x1f5a8a, 0xf4f1ea, 0x2bb3a3, 0x7a4a2e], super: [0xd62828, 0xffc93c, 0x2bb3a3, 0xf4f1ea, 0x5b6aa8, 0xe0a63f, 0x3f8c6a]
 };
@@ -6361,6 +6430,7 @@ function planoDe(kind, W, D) {
     if (o.porton) q.porton = o.porton * 1.4;
     return planoPasillo(W, D, q);
   };
+  if (kind === 'mansion') return Pp({ a: 2.2, cx: 0, piso: 'marble', izq: [['dormitorio', 'DORMITORIO PRINCIPAL', 5.5, { piso: 'marble' }], ['estudio', 'ESTUDIO', 4.5, { piso: 'terra' }]], der: [['cocina', 'COCINA', 5, { piso: 'checker' }], banio(2.6), ['juegos', 'SALA DE JUEGOS', 5, { piso: 'terra' }]] });
   if (kind === 'restaurante') return Pp({ a: 2, cx: 0, piso: 'marble', izq: [['cocina', 'COCINA', 5.5, { piso: 'checker' }], ['bodega', 'BODEGA', 4, { piso: 'terra' }]], der: [banio(2.6), ['oficina', 'OFICINA', 3.5, { piso: 'marble' }]] });
   if (GASTRO.has(kind)) return Pp({ a: 1.5, izq: [['cocina', 'COCINA', 3.5, { piso: 'checker' }], banio(2.2), ['deposito', 'DEPÓSITO', 4, { piso: 'terra' }]] });
   if (TIENDAS.has(kind) && kind !== 'super') return Pp({ a: 1.5, izq: [['oficina', 'OFICINA', 3], banio(2.2), ['deposito', 'DEPÓSITO', 4.5, { piso: 'terra' }]] });
@@ -6512,6 +6582,7 @@ function abrirCeldas(R) {
 }
 /* ---------- charlas de cada lugar y lugares donde no tenés que meterte ---------- */
 const CHARLA = {
+  mansion: { cli: ['TRAEME OTRO CHAMPAGNE', '¿QUIÉN DEJÓ ENTRAR A ESTE? ¬¬', 'MAÑANA NOS VAMOS A PUNTA DEL ESTE', 'EL JARDINERO NO VINO OTRA VEZ'], emp: ['ENSEGUIDA, SEÑOR', 'COMO USTED DIGA, SEÑORA', 'EL CHAMPAGNE ESTÁ FRÍO, SEÑOR', 'LA PILETA YA ESTÁ LIMPIA'] },
   restaurante: { cli: ['¿QUÉ VINO ME RECOMIENDA?', 'EL BIFE A PUNTO, POR FAVOR', 'ESTO ESTÁ CARÍSIMO -_-', 'LA CUENTA, POR FAVOR', '¿HAY POSTRE?'], emp: ['EL MALBEC DE LA CASA, SEÑOR', 'SALE EN DIEZ MINUTOS', 'LA PROPINA NO ESTÁ INCLUIDA ;)', 'EXCELENTE ELECCIÓN', 'TENEMOS FLAN CASERO'] },
   bar: { cli: ['¡OTRA RONDA!', 'DAME UNA BIRRA BIEN FRÍA', '¿QUIÉN GANÓ EL PARTIDO?', 'UN FERNET CON COCA', '¡PONÉ LA TELE QUE EMPIEZA!', 'ANOTALO EN MI CUENTA'], emp: ['¡SALE UNA BIRRA!', 'ACÁ NO SE FÍA, AMIGO', 'LA COCINA CIERRA A LAS DOCE', '¿LA PICADA PARA DOS?', 'SI ROMPÉS UN VASO, LO PAGÁS'] },
   cafe: { cli: ['UN CORTADO Y DOS MEDIALUNAS', '¿TENÉS LECHE DESCREMADA?', 'UN CAFÉ CON LECHE, POR FAVOR', '¿HAY WIFI?', 'LA CUENTA, CUANDO PUEDAS'], emp: ['¡SALE UN CORTADO!', 'LA CLAVE DEL WIFI ESTÁ EN LA PIZARRA', 'LAS MEDIALUNAS SON DE HOY... CREO xD', '¿CON AZÚCAR O EDULCORANTE?'] },
@@ -6534,7 +6605,7 @@ const CHARLA = {
   oficinas: { cli: ['TENGO UNA REUNIÓN CON GERENCIA', 'VENGO POR LA ENTREVISTA', '¿DÓNDE ESTÁ EL BAÑO?'], emp: ['FIRME ACÁ, POR FAVOR', 'LA REUNIÓN SE PASÓ PARA EL LUNES', 'EL ASCENSOR NO ANDA -_-'] }
 };
 const charlaDe = kind => CHARLA[kind] || (BIZ[kind] && BIZ[kind].bank ? CHARLA.banco : kind === 'muniG' ? CHARLA.muni : null);
-const PRIVADO = { cocina: '¡EY! ¡A LA COCINA NO SE PUEDE PASAR!', bodega: '¡EY! ¡LOS VINOS NO SE TOCAN!', deposito: '¿QUÉ HACÉS EN EL DEPÓSITO? ¡CHE!', boveda: '¡EY! ¡A LA BÓVEDA NO SE PUEDE PASAR!', gerencia: '¿USTED QUIÉN ES? ¡ES SOLO PARA EMPLEADOS!', despacho: '¡EY! ¡ESE ES UN DESPACHO PRIVADO!',
+const PRIVADO = { dormitorio: '¡EY! ¡ESE ES MI DORMITORIO!', estudio: '¿QUÉ HACÉS EN MI ESTUDIO?', juegos: '¡ESA SALA ES SOLO PARA LA FAMILIA!', cocina: '¡EY! ¡A LA COCINA NO SE PUEDE PASAR!', bodega: '¡EY! ¡LOS VINOS NO SE TOCAN!', deposito: '¿QUÉ HACÉS EN EL DEPÓSITO? ¡CHE!', boveda: '¡EY! ¡A LA BÓVEDA NO SE PUEDE PASAR!', gerencia: '¿USTED QUIÉN ES? ¡ES SOLO PARA EMPLEADOS!', despacho: '¡EY! ¡ESE ES UN DESPACHO PRIVADO!',
   archivo: '¿QUÉ BUSCÁS EN EL ARCHIVO?', armeria: '¿QUIÉN TE DEJÓ PASAR A LA ARMERÍA?', calabozo: '¿QUÉ HACÉS EN LOS CALABOZOS?', vestuario: '¡EY! ¡ES EL VESTUARIO DE LA POLICÍA!', descanso: '¿Y VOS QUIÉN SOS? ¡FUERA!',
   quirofano: '¡NO PUEDE ENTRAR AL QUIRÓFANO!', sacristia: '¡HIJO, LA SACRISTÍA ES PRIVADA!', admin: '¿QUÉ HACÉS EN ADMINISTRACIÓN?', hab1: '¡EY! ¡ESA HABITACIÓN ESTÁ OCUPADA!', hab2: '¡EY! ¡ESA HABITACIÓN ESTÁ OCUPADA!' };
 function updateCharla(dt) {
@@ -6712,6 +6783,15 @@ function amueblarCuartos(R, kind, put) {
       else if (kind === 'galpon') { caja(cxr, za + 0.5, 6000, 'CAJA FUERTE'); ex.push({ rol: 'oficinista', rig: jefe(0xf2efe6, 0x1e1a22), x: X(1.8), z: czr + 0.2, face: mira, frase: ['¡ESA MERCADERÍA NO EXISTE, ¿ENTENDISTE?!', '¡NO SABÉS DE QUIÉN ES ESTO!'] }); }
       else if (kind === 'fabrica') { caja(cxr, za + 0.5, 4500, 'CAJA FUERTE'); ex.push({ rol: 'oficinista', rig: jefe(0x5b6aa8, 0x8a8494), x: X(1.8), z: czr + 0.2, face: mira, frase: ['¡LOS SUELDOS SON DEL MES QUE VIENE!', '¡ESTOY EN QUIEBRA, NO TENGO NADA! ...BUENO, ALGO'] }); }
       else if (kind === 'super') { caja(cxr, za + 0.5, Math.round(rand(1200, 1800) / 10) * 10, 'CAJA CHICA', 3.5); ex.push({ rol: 'oficinista', rig: () => staffRig(B.uni), x: X(1.8), z: czr + 0.2, face: mira }); }
+    } else if (id === 'dormitorio') {   // cama grande, mesitas, placard y la caja fuerte
+      cama(R, put, cxr - dir * 0.4, czr, 0, 0x7a2a3a); armario(R, put, X(1.2), zb - 0.3, 2.2, 0, 0x5a3a24);
+      caja(cxr + dir * 1.4, za + 0.5, Math.round(rand(4500, 6500) / 10) * 10, 'CAJA FUERTE', 6);
+    } else if (id === 'estudio') {   // escritorio, biblioteca y otra caja
+      escritorio(R, put, X(1.0), czr, rotEsc); roomShelf(R, X(0.3), za + 1.6, Math.min(3, d - 1.6), 0.45, 2.2, -dir * PI / 2, GOODS.mansion);
+      caja(cxr + dir * 0.6, zb - 0.6, Math.round(rand(2000, 3200) / 10) * 10, 'CAJA DEL ESTUDIO', 4);
+    } else if (id === 'juegos') {   // mesa de pool y barra
+      cobertura(R, put, cxr, czr, 1.4, 2.6, 0.85, mat(0x2f6a3a)); put(box(1.5, 0.08, 2.7, mat(0x5a3a24)), cxr, 0.88, czr);
+      roomShelf(R, X(0.3), czr, Math.min(2.4, d - 1), 0.4, 1.8, -dir * PI / 2, GOODS.restaurante);
     } else if (id === 'bodega') {   // bodega del restaurante: estanterías llenas de vinos
       roomShelf(R, X(0.3), czr, Math.max(1.2, d - 1.2), 0.5, 2.2, -dir * PI / 2, GOODS.restaurante);
       for (let k = 0; k < 3; k++) { const x = cxr + dir * 0.6, z = za + 0.7 + k * 0.9; if (z > zb - 0.6) break; put(new THREE.Mesh(barrelGeo, woodMat), x, 0.5, z); R.obs.push([x - 0.45, x + 0.45, z - 0.45, z + 0.45]); }
@@ -6957,6 +7037,15 @@ function buildRoom(kind, sp) {
     roomFridge(R, W / 2 - 0.42, 0.9, 1.3, -PI / 2);
     roomShelf(R, -1.7, 1.1, 1.6, 0.6, 1.2, 0, G, true);
     for (let k = 0; k < 3; k++) put(new THREE.Mesh(barrelGeo, basic(pick([0xf28ab2, 0xffc93c, 0x2bb3a3]))), ccx - 1.6 + k * 0.5, 1.22, cz + 0.15).scale.set(0.3, 0.3, 0.3);
+  } else if (kind === 'mansion') {   // living: alfombra, sillones, piano, chimenea, cuadros y plantas
+    backShelf(); wallSign('LA FAMILIA', '#2f4a3a', '#e8c766', 2.6);
+    put(box(W * 0.5, 0.02, 4.4, mat(0x7a2a3a)), 0, 0.012, cz + 3.6);
+    const cuero = mat(0x5a3a24);
+    for (const sx of [-1, 1]) { const x = sx * (W / 2 - 2.2), z = cz + 3.6; put(box(1, 0.5, 2.8, cuero), x, 0.25, z); put(box(0.3, 0.6, 2.8, cuero), x + sx * 0.5, 0.8, z); R.obs.push([x - 0.65, x + 0.65, z - 1.4, z + 1.4]); }
+    put(box(1.6, 0.4, 0.9, woodMat), 0, 0.2, cz + 3.6); R.obs.push([-0.8, 0.8, cz + 3.15, cz + 4.05]);   // mesa ratona
+    put(box(1.6, 1.0, 1.2, mat(0x1d1b2e)), -W / 2 + 1.4, 0.5, D / 2 - 1.6); put(box(1.5, 0.05, 0.4, whiteMat), -W / 2 + 1.4, 1.03, D / 2 - 2.05); R.obs.push([-W / 2 + 0.6, -W / 2 + 2.2, D / 2 - 2.2, D / 2 - 1]);   // piano
+    put(box(2.2, 2.4, 0.5, stoneMat), W / 2 - 1.6, 1.2, cz + 0.9); put(box(1.2, 0.9, 0.1, basic(0xff8a2a)), W / 2 - 1.6, 0.6, cz + 1.17); R.obs.push([W / 2 - 2.7, W / 2 - 0.5, cz + 0.65, cz + 1.15]);   // chimenea
+    for (const sx of [-1, 1]) roomPlant(R, sx * (W / 2 - 0.6), D / 2 - 0.7);
   } else if (kind === 'restaurante') {   // salón grande y elegante: barra de vinos, mesas con mantel y velas, plantas y una alfombra al medio
     backShelf(); wallSign('RESTAURANTE', B.sign[0], B.sign[1], 3.4);
     const alf = put(box(2.4, 0.02, D - 3.2, mat(0x7a2a3a)), 0, 0.012, cz + (D / 2 - cz) / 2 + 0.6);
@@ -8249,6 +8338,7 @@ function updatePlayer(dt) {
     else if (nearShop) setCtx('ENTRAR A LA ARMERÍA', openShop);
     else if (nearBiz && nearBiz.trasera) setCtx(nearBiz.abierta ? 'ENTRAR POR ATRÁS' : 'FORZAR LA PUERTA DE ATRÁS', nearBiz.abierta ? () => enterBiz(nearBiz) : () => forzarTrasera(nearBiz));
     else if (nearBiz) setCtx(BIZ[nearBiz.kind].enter, () => enterBiz(nearBiz));
+    else if (player.gun && restoCerca()) { const T = restoCerca(); setCtx('ROBAR LA CAJA DE LA BARRA', () => robarCajaResto(T)); }
     else if (player.gun && terrazaCerca()) { const T = terrazaCerca(); setCtx('¡ARRIBA LAS MANOS! (ROBAR LA MESA)', () => robarMesa(T)); }
     else if (na) setCtx('SUBIR: ' + AIR[na.type].name.toUpperCase(), () => enterAir(na));
     else if (nc) setCtx(nc.driver ? '¡BAJÁ AL CHOFER Y SUBITE!' : 'SUBIR: ' + nc.spec.name.toUpperCase(), () => enterCar(nc));
@@ -8301,6 +8391,10 @@ function updatePeds(dt) {
         phonePed(p, dt);
       } else if (p.medic) {
         medicPed(p, dt);
+      } else if (p.mozo && !p.angry && !(p.scared > 0)) {   // mozo del restó: va de mesa en mesa
+        const Q = p.mozo; if (!p.dest || Math.hypot(p.dest.x - p.x, p.dest.z - p.z) < 0.4) { p.esperaM = rand(1.5, 4); p.dest = { x: rand(Q.x0, Q.x1), z: rand(Q.z0, Q.z1) }; }
+        if (p.esperaM > 0) { p.esperaM -= dt; walkPose(r, 0, 0); r.armR.rotation.x = 1.2; }
+        else { const ex = p.dest.x - p.x, ez = p.dest.z - p.z, d = Math.hypot(ex, ez) || 1, st = Math.min(d, p.speed * dt); p.x += ex / d * st; p.z += ez / d * st; p.phase += dt * 5; walkPose(r, p.phase, 0.45); r.armR.rotation.x = 1.4; r.g.rotation.y = faceTo(ex / d, ez / d); }
       } else if (p.entrar && !p.angry && !(p.scared > 0)) {   // va hasta la puerta de un local y entra
         const s = p.entrar, ex = s.x - s.nx * 1.4 - p.x, ez = s.z - s.nz * 1.4 - p.z, d = Math.hypot(ex, ez);
         if (d < 0.5) { removePed(i); continue; }
@@ -8321,7 +8415,7 @@ function updatePeds(dt) {
         if (p.sentado) {   // sentado en la terraza: piernas dobladas, un brazo en la mesa, charlando
           p.x = p.post.x; p.z = p.post.z; walkPose(r, 0, 0); r.body.position.y = -0.45 * r.s; r.legL.rotation.x = r.legR.rotation.x = 1.5;
           p.idleT = (p.idleT || 0) + dt; r.g.rotation.y = p.post.face; r.armL.rotation.x = 1.1; r.armR.rotation.x = 1.0 + Math.sin(p.idleT * 2.5 + p.phase) * 0.35; r.body.rotation.y = Math.sin(p.idleT * 0.6 + p.phase) * 0.2;
-          r.g.position.set(p.x, hgt(p.x, p.z), p.z); if (dist > 75) removePed(i); continue;
+          r.g.position.set(p.x, hgt(p.x, p.z) + hRampa(p.x, p.z), p.z); if (dist > 75) removePed(i); continue;
         }
         if (hd > 1) { p.x += hx / hd * 1.6 * dt; p.z += hz / hd * 1.6 * dt; p.phase += dt * 6; walkPose(r, p.phase, 0.5); r.g.rotation.y = faceTo(hx / hd, hz / hd); }
         else { walkPose(r, 0, 0); p.idleT = (p.idleT || 0) + dt; r.body.rotation.y = Math.sin(p.idleT * 0.7 + p.phase) * 0.4; r.g.rotation.y = p.post.face; }
