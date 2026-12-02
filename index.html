@@ -6220,7 +6220,7 @@ function respondDrive(c, dt) {   // el patrullero va hasta el sospechoso y frena
   if (target > 3 && Math.abs(c.speed) < 1.2 && c.rev <= 0) { c.stuckT += dt; if (c.stuckT > 1.4) { c.stuckT = 0; c.rev = 0.9; } } else c.stuckT = 0;
 }
 function npcShootAt(p, f) {
-  const ux = f.x - p.x, uz = f.z - p.z, a = Math.atan2(uz, ux) + rand(-1, 1) * (peleaB && (p.gang || p.cop) ? 0.3 : 0.12),   // en los tiroteos de bandas erran mucho más: así duran fx = Math.cos(a), fz = Math.sin(a), x = p.x + fx * 0.8, z = p.z + fz * 0.8;
+  const ux = f.x - p.x, uz = f.z - p.z, a = Math.atan2(uz, ux) + rand(-1, 1) * (peleaB && (p.gang || p.cop) ? 0.3 : 0.12), fx = Math.cos(a), fz = Math.sin(a), x = p.x + fx * 0.8, z = p.z + fz * 0.8;
   const m = new THREE.Mesh(bulletGeo, enemyMat); m.position.set(x, 1.45 + hgt(x, z), z); m.rotation.y = faceTo(fx, fz); scene.add(m);
   bullets.push({ m, x, z, fx, fz, life: 1.2, npc: p });
   if (Math.hypot(p.x - player.x, p.z - player.z) < 40) sfx('shot');
