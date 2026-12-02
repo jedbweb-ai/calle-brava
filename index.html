@@ -6493,7 +6493,8 @@ function updateCharla(dt) {
   /* te metiste donde no tenías que meterte: primero te avisan y, si insistís, se arma */
   if (R.B.noRobo && player.disfraz) return;
   const cu = R.cuartos ? cuartoDe(R, R.px, R.pz) : null, salon = !cu || cu === R.cuartos[0];
-  const priv = salon ? (R.pz < R.cz - 0.45 ? '¡EY! ¡DEL MOSTRADOR PARA ALLÁ NO!' : null) : cu.priv || PRIVADO[cu.id] || null;
+  const pasilloPriv = cu && cu.corredor && !PASILLO_PUBLICO.has(R.kind) ? '¡EY! ¡EL PASILLO ES SOLO PARA EMPLEADOS!' : null;   // el pasillo de atrás también es del personal
+  const priv = salon ? (R.pz < R.cz - 0.45 ? '¡EY! ¡DEL MOSTRADOR PARA ALLÁ NO!' : null) : cu.priv || PRIVADO[cu.id] || pasilloPriv || null;
   if (!R.B.noRobo) { seguirPrivado(R, dt, priv, salon); return; }   // en los negocios: el empleado te sigue (la comisaría tiene lo suyo)
   if (!priv) { R.privT = Math.min(R.privT === undefined ? 0.6 : R.privT, 0.6); return; }
   R.privT = (R.privT === undefined ? 0.6 : R.privT) - dt; if (R.privT > 0) return;
@@ -6515,8 +6516,11 @@ function updateCharla(dt) {
 }
 /* te metiste atrás: el empleado más cercano te sigue y te va diciendo cosas; a los 10 s agarra el celular y llama a la policía.
    Si volvés antes al salón, te dice que te portes bien y vuelve a lo suyo. */
+const PASILLO_PUBLICO = new Set(['hotel', 'hospital', 'muni', 'muniG', 'iglesia']);   // ahí el público usa los pasillos
 function seguirPrivado(R, dt, priv, salon) {
   const S = R.seg;
+  if (S && !priv && !S.llamo) { S.fuera = (S.fuera || 0) + dt; if (S.fuera < 1.2) return; }   // cruzando un marco de puerta no cuenta: tenés que volver de verdad
+  else if (S) S.fuera = 0;
   if (!priv) {
     if (S && !S.llamo) { if (S.a.st === 'idle') roomSay(S.a, ['BUENO... PORTATE BIEN, ¿EH?', 'ASÍ ME GUSTA. ¡Y NO VUELVAS A PASAR!', 'GRACIAS. ESO ES SOLO PARA EMPLEADOS ¬¬']); S.a.sigueJug = false; R.seg = null; }
     return;
