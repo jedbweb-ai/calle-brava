@@ -6819,7 +6819,7 @@ function armarPlano(R, plano, put, wm) {
     const [ax, az, bx, bz] = p.o === 'h' ? [p.x, p.z - 0.6, p.x, p.z + 0.6] : [p.x - 0.6, p.z, p.x + 0.6, p.z];
     p.a = cuartoDe(R, ax, az); p.b = cuartoDe(R, bx, bz);
     for (const [desde, hacia, sx, sz] of [[p.a, p.b, ax, az], [p.b, p.a, bx, bz]]) {
-      if (!hacia || !hacia.nombre || !desde) continue;
+      if (!hacia || !hacia.nombre || !desde || R.B.hogar || R.kind === 'mansion') continue;   // en una casa no hay carteles sobre las puertas
       const lb = box(Math.max(1.6, hacia.nombre.length * 0.16), 0.32, 0.04, labelMat(hacia.nombre, '#2a2633', '#fff4e2'));
       const dx = sx - p.x, dz = sz - p.z; put(lb, p.x + dx * 0.2, 2.82, p.z + dz * 0.2); lb.rotation.y = Math.atan2(dx, dz);
     }
@@ -7362,11 +7362,13 @@ function buildRoom(kind, sp) {
   R.spot = sp && sp.trasera ? sp.frente : sp || null; R.spotT = R.spot && R.spot.trasero || null;
   const put = (m, x, y, z, ry) => { m.position.set(x, y, z); if (ry) m.rotation.y = ry; rs.add(m); return m; };
   const wm = roomWallMat(kind), cz = -D / 2 + 2.1, cw = W - 1.3, ccx = -0.65, G = GOODS[kind] || GOODS.kiosco;
-  R.cz = cz; R.gapX = W / 2 - 0.65;
+  R.cz = kind === 'mansion' ? -D / 2 + 0.25 : cz; R.gapX = W / 2 - 0.65; R.sinM = kind === 'mansion';
   const plano = planoDe(kind, W, D), [bx0, bx1, bz0] = R.b = plano ? plano.b : [-W / 2, W / 2, -D / 2, D / 2];
   put(tbox(W, 0.1, D, roomFloorMat(B.floor), 2.56), 0, -0.05, 0);
   const ce = new THREE.Mesh(onceGeo(new THREE.PlaneGeometry(bx1 - bx0, D / 2 - bz0)), mat(0xf2eee6)); ce.rotation.x = PI / 2; put(ce, (bx0 + bx1) / 2, H, (bz0 + D / 2) / 2);
-  for (let x = bx0 + 1.6; x < bx1 - 0.8; x += 2.8) for (let z = bz0 + 1.4; z < D / 2 - 0.5; z += 2.4) put(box(1.3, 0.06, 0.34, lampHeadMat), x, H - 0.04, z);
+  const esCasa = !!B.hogar || kind === 'mansion', sinM = kind === 'mansion';   // casas: luces cálidas, puerta de madera, sin carteles; la mansión, además, sin mostrador
+  if (esCasa) { for (let x = bx0 + 2; x < bx1 - 1; x += 4) for (let z = bz0 + 2; z < D / 2 - 1; z += 4) { put(box(0.5, 0.1, 0.5, basic(0xffe9a0)), x, H - 0.06, z); put(box(0.62, 0.04, 0.62, mat(0xe8c766)), x, H - 0.02, z); } }
+  else for (let x = bx0 + 1.6; x < bx1 - 0.8; x += 2.8) for (let z = bz0 + 1.4; z < D / 2 - 0.5; z += 2.4) put(box(1.3, 0.06, 0.34, lampHeadMat), x, H - 0.04, z);
   put(tbox(bx1 - bx0 + 0.4, H, 0.2, wm, H), (bx0 + bx1) / 2, H / 2, bz0 - 0.1);
   for (const x of [bx0 - 0.1, bx1 + 0.1]) put(tbox(0.2, H, D / 2 - bz0, wm, H), x, H / 2, (bz0 + D / 2) / 2);
   R.muros.push([bx0 - 0.3, bx1 + 0.3, bz0 - 0.3, bz0], [bx0 - 0.3, bx0, bz0 - 0.3, D / 2 + 0.3], [bx1, bx1 + 0.3, bz0 - 0.3, D / 2 + 0.3], [bx0 - 0.3, bx1 + 0.3, D / 2, D / 2 + 0.3]);
@@ -7374,14 +7376,16 @@ function buildRoom(kind, sp) {
   for (const sx of [-1, 1]) { const L = seg + (sx < 0 ? -W / 2 - bx0 : bx1 - W / 2); put(tbox(L, H, 0.2, wm, H), sx * (0.9 + L / 2), H / 2, D / 2 + 0.1); put(box(Math.min(2.6, seg - 0.7), 1.7, 0.04, nightWinMat), sx * (0.9 + seg / 2), 1.65, D / 2 - 0.02); }
   if (plano) armarPlano(R, plano, put, wm);
   put(box(1.8, H - 2.7, 0.2, mat(0x2a2633)), 0, (H + 2.7) / 2, D / 2 + 0.1);
-  put(box(1.7, 2.7, 0.04, bizDoorMat), 0, 1.35, D / 2 + 0.02);
-  put(box(1.1, 0.32, 0.05, labelMat('SALIDA', '#2f9a5a', '#ffffff')), 0, 3.0, D / 2 - 0.03);
+  put(box(1.7, 2.7, 0.04, esCasa ? woodMat : bizDoorMat), 0, 1.35, D / 2 + 0.02);
+  if (esCasa) { put(box(0.08, 0.08, 0.08, mat(0xe8c766)), 0.6, 1.3, D / 2 - 0.03); const seg2 = W / 2 + 0.2 - 0.9, cw2 = Math.min(2.6, seg2 - 0.7), tela = mat(kind === 'mansion' ? 0x7a2a3a : pick([0xe8dcb5, 0x9fd3c7, 0xd9a0a0])); for (const sx of [-1, 1]) for (const k of [-1, 1]) put(box(0.5, 2.3, 0.07, tela), sx * (0.9 + seg2 / 2) + k * (cw2 / 2 + 0.1), 1.75, D / 2 - 0.06); }
+  else put(box(1.1, 0.32, 0.05, labelMat('SALIDA', '#2f9a5a', '#ffffff')), 0, 3.0, D / 2 - 0.03);
   /* the counter, with a gap at the right-hand end so staff (and you) can get round it */
   const cm = B.counter === 'wood' ? woodMat : B.counter === 'dark' ? mat(0x2a2030) : (roomMats.panel || (roomMats.panel = lam(panelCv, 0xffffff, 1)));
-  put(box(cw, 1.0, 0.7, cm), ccx, 0.5, cz);
+  if (sinM) R.clerkSpots.push({ x: -1.2, z: -2.4, face: PI });   // el dueño de casa, parado en el living
+  else { put(box(cw, 1.0, 0.7, cm), ccx, 0.5, cz);
   put(box(cw + 0.06, 0.06, 0.8, B.counter === 'dark' ? mat(0xe8c766) : stoneMat), ccx, 1.03, cz);
-  R.obs.push([-W / 2, W / 2 - 1.3, cz - 0.38, cz + 0.38]);
-  for (let k = 0; k < B.clerks; k++) {
+  R.obs.push([-W / 2, W / 2 - 1.3, cz - 0.38, cz + 0.38]); }
+  for (let k = 0; k < B.clerks && !sinM; k++) {
     const x = -W / 2 + (k + 0.5) * cw / B.clerks;
     R.clerkSpots.push({ x, z: cz - 0.95, face: PI });
     if (!B.hogar) { put(box(0.46, 0.22, 0.36, mat(0x2b2838)), x + 0.4, 1.17, cz - 0.05); put(box(0.3, 0.12, 0.03, basic(0x5fd068)), x + 0.4, 1.36, cz + 0.12); }
@@ -7403,15 +7407,42 @@ function buildRoom(kind, sp) {
     roomFridge(R, W / 2 - 0.42, 0.9, 1.3, -PI / 2);
     roomShelf(R, -1.7, 1.1, 1.6, 0.6, 1.2, 0, G, true);
     for (let k = 0; k < 3; k++) put(new THREE.Mesh(barrelGeo, basic(pick([0xf28ab2, 0xffc93c, 0x2bb3a3]))), ccx - 1.6 + k * 0.5, 1.22, cz + 0.15).scale.set(0.3, 0.3, 0.3);
-  } else if (kind === 'mansion') {   // living: alfombra, sillones, piano, chimenea, cuadros y plantas
-    backShelf(); wallSign('LA FAMILIA', '#2f4a3a', '#e8c766', 2.6);
-    put(box(W * 0.5, 0.02, 4.4, mat(0x7a2a3a)), 0, 0.012, cz + 3.6);
-    const cuero = mat(0x5a3a24);
-    for (const sx of [-1, 1]) { const x = sx * (W / 2 - 2.2), z = cz + 3.6; put(box(1, 0.5, 2.8, cuero), x, 0.25, z); put(box(0.3, 0.6, 2.8, cuero), x + sx * 0.5, 0.8, z); R.obs.push([x - 0.65, x + 0.65, z - 1.4, z + 1.4]); }
-    put(box(1.6, 0.4, 0.9, woodMat), 0, 0.2, cz + 3.6); R.obs.push([-0.8, 0.8, cz + 3.15, cz + 4.05]);   // mesa ratona
-    put(box(1.6, 1.0, 1.2, mat(0x1d1b2e)), -W / 2 + 1.4, 0.5, D / 2 - 1.6); put(box(1.5, 0.05, 0.4, whiteMat), -W / 2 + 1.4, 1.03, D / 2 - 2.05); R.obs.push([-W / 2 + 0.6, -W / 2 + 2.2, D / 2 - 2.2, D / 2 - 1]);   // piano
-    put(box(2.2, 2.4, 0.5, stoneMat), W / 2 - 1.6, 1.2, cz + 0.9); put(box(1.2, 0.9, 0.1, basic(0xff8a2a)), W / 2 - 1.6, 0.6, cz + 1.17); R.obs.push([W / 2 - 2.7, W / 2 - 0.5, cz + 0.65, cz + 1.15]);   // chimenea
-    for (const sx of [-1, 1]) roomPlant(R, sx * (W / 2 - 0.6), D / 2 - 0.7);
+  } else if (kind === 'mansion') {   // una casa de verdad: hall, living con tele y sillones, chimenea, biblioteca, escalera, comedor con araña, piano, cuadros y cortinas
+    const w2 = W / 2, d2 = D / 2, cuero = mat(0x5a3a24), oscuro = mat(0x2a1e1a), oro = mat(0xe8c766), luz = basic(0xffe9a0), ob = (x0, x1, z0, z1) => R.obs.push([x0, x1, z0, z1]);
+    const cuadro = (x, z, ry, w = 1.2, h = 0.85, y = 1.9) => { const m = put(box(w, h, 0.04, mat(pick([0x5b6aa8, 0xc9483a, 0x3f8c6a, 0xe0a63f, 0x7a5a8a, 0x2f6a7a]))), x, y, z, ry); const f = box(w + 0.16, h + 0.16, 0.03, oro); f.position.z = -0.02; m.add(f); const p = box(w * 0.5, h * 0.4, 0.045, mat(pick([0xf4e2c4, 0x9fd0ff, 0xf2c6a0]))); p.position.set(w * 0.1, -h * 0.1, 0.005); m.add(p); };
+    const arania = (x, z) => { put(box(0.06, 0.7, 0.06, oro), x, H - 0.35, z); put(box(1.1, 0.1, 1.1, oro), x, H - 0.75, z); for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 0]]) put(box(0.16, 0.22, 0.16, luz), x + a * 0.45, H - 0.92, z + b * 0.45); };
+    put(box(2.4, 0.02, 6.4, mat(0x7a2a3a)), 0, 0.012, d2 - 3.5); put(box(2.0, 0.021, 6.0, mat(0x9a3a4a)), 0, 0.013, d2 - 3.5);   // alfombra del hall
+    /* living: la tele grande en la pared, el mueble con parlantes, sillones en U y mesa ratona sobre una alfombra */
+    const tz = -1, lx = -w2 + 2.7;
+    put(box(0.08, 1.35, 2.5, mat(0x1d1b2e)), -w2 + 0.06, 1.75, tz); put(box(0.09, 1.2, 2.34, basic(0x4f7fd0)), -w2 + 0.07, 1.75, tz); put(box(0.1, 0.5, 0.9, basic(0x9fd0ff)), -w2 + 0.075, 1.6, tz - 0.4);
+    put(box(0.5, 0.5, 3.4, oscuro), -w2 + 0.3, 0.25, tz); ob(-w2, -w2 + 0.55, tz - 1.7, tz + 1.7); for (const k of [-1, 1]) { put(box(0.36, 1.15, 0.36, mat(0x1d1b2e)), -w2 + 0.3, 0.58, tz + k * 2.2); ob(-w2, -w2 + 0.5, tz + k * 2.2 - 0.2, tz + k * 2.2 + 0.2); }
+    put(box(4.8, 0.02, 5.6, mat(0xc9a070)), lx + 0.2, 0.011, tz); put(box(4.2, 0.021, 5.0, mat(0x2f4a3a)), lx + 0.2, 0.012, tz);
+    put(box(1.0, 0.45, 3.2, cuero), lx + 1.7, 0.23, tz); put(box(0.3, 0.95, 3.2, cuero), lx + 2.2, 0.48, tz); ob(lx + 1.2, lx + 2.4, tz - 1.6, tz + 1.6);
+    for (const k of [-1, 1]) { put(box(2.0, 0.45, 1.0, cuero), lx, 0.23, tz + k * 2.5); put(box(2.0, 0.95, 0.3, cuero), lx, 0.48, tz + k * 3.0); ob(lx - 1, lx + 1, tz + k * 2.5 - (k < 0 ? 0.7 : 0.5), tz + k * 2.5 + (k > 0 ? 0.7 : 0.5)); for (const q of [-0.5, 0.5]) put(box(0.5, 0.4, 0.12, mat(pick([0xe8dcb5, 0x7a2a3a, 0xe0a63f]))), lx + q, 0.62, tz + k * 2.75); }
+    put(box(1.0, 0.36, 1.7, oscuro), lx, 0.18, tz); put(box(1.1, 0.04, 1.8, glassMat), lx, 0.4, tz); ob(lx - 0.55, lx + 0.55, tz - 0.9, tz + 0.9); put(box(0.3, 0.2, 0.3, mat(0x3f7a3e)), lx, 0.52, tz + 0.4);
+    arania(lx + 0.4, tz);
+    /* pared del fondo: biblioteca, chimenea con cuadro y la escalera que sube */
+    roomShelf(R, -w2 + 2.6, -d2 + 0.3, 4.2, 0.45, 2.7, 0, [0x7a2a2a, 0x2f4a7a, 0x3a5a2a, 0xe8dcb5, 0x5a3a24, 0x24345c]);
+    put(box(2.6, H, 0.6, stoneMat), -3.4, H / 2, -d2 + 0.3); put(box(1.3, 0.95, 0.1, mat(0x1d1b2e)), -3.4, 0.5, -d2 + 0.61); put(box(1.0, 0.6, 0.1, basic(0xff8a2a)), -3.4, 0.36, -d2 + 0.63); put(box(0.5, 0.3, 0.1, basic(0xffd23c)), -3.4, 0.3, -d2 + 0.65);
+    put(box(3.0, 0.12, 0.85, woodMat), -3.4, 1.15, -d2 + 0.42); for (const k of [-1, 1]) { put(box(0.1, 0.4, 0.1, oro), -3.4 + k * 1.1, 1.41, -d2 + 0.5); put(box(0.06, 0.1, 0.06, luz), -3.4 + k * 1.1, 1.66, -d2 + 0.5); }
+    cuadro(-3.4, -d2 + 0.62, 0, 1.6, 1.1, 2.35); ob(-4.7, -2.1, -d2, -d2 + 0.75);
+    for (let k = 0; k < 8; k++) { put(box(0.6, 0.3 * (k + 1), 1.4, woodMat), 0.3 + k * 0.6, 0.15 * (k + 1), -d2 + 0.7); put(box(0.6, 0.03, 1.0, mat(0x7a2a3a)), 0.3 + k * 0.6, 0.3 * (k + 1) + 0.016, -d2 + 0.7); put(box(0.07, 0.9, 0.07, oscuro), 0.3 + k * 0.6, 0.3 * (k + 1) + 0.45, -d2 + 1.36); }
+    put(box(1.6, 2.4, 1.4, woodMat), 5.9, 1.2, -d2 + 0.7); put(box(0.07, 0.9, 1.4, oscuro), 6.66, 2.85, -d2 + 0.7); put(box(1.5, 0.07, 0.07, oscuro), 5.9, 3.3, -d2 + 1.36); ob(0, 6.7, -d2, -d2 + 1.42);
+    put(box(1.2, 1.1, 0.06, mat(0x2a2633)), 5.9, 3.0, -d2 + 0.04);
+    /* comedor: mesa larga con ocho sillas, candelabros, araña y un aparador con la vajilla */
+    const mx = 5.4, mz = 1.0; cobertura(R, put, mx, mz, 1.4, 3.8, 0.78, oscuro); put(box(0.5, 0.02, 3.6, mat(0xf4f1ea)), mx, 0.795, mz);
+    for (const s2 of [-1, 1]) for (let k = 0; k < 4; k++) { const z = mz - 1.35 + k * 0.9; put(box(0.45, 0.48, 0.45, cuero), mx + s2 * 1.05, 0.24, z); put(box(0.08, 0.62, 0.45, cuero), mx + s2 * 1.27, 0.79, z); put(box(0.3, 0.02, 0.3, mat(0xf4f1ea)), mx + s2 * 0.4, 0.8, z); }
+    for (const k of [-1, 1]) { put(box(0.1, 0.34, 0.1, oro), mx, 0.96, mz + k * 0.9); put(box(0.05, 0.1, 0.05, luz), mx, 1.18, mz + k * 0.9); }
+    arania(mx, mz);
+    put(box(0.5, 0.95, 2.8, oscuro), w2 - 0.3, 0.48, mz); ob(w2 - 0.6, w2, mz - 1.4, mz + 1.4); for (let k = 0; k < 5; k++) put(box(0.06, 0.3, 0.3, mat(pick([0xf4f1ea, 0x9fd0ff, 0xe8c766]))), w2 - 0.3, 1.1, mz - 1 + k * 0.5); cuadro(w2 - 0.03, mz, -PI / 2, 1.6, 1.0, 2.2);
+    put(box(0.5, 2.1, 0.4, oscuro), w2 - 0.3, 1.05, -3.6); put(box(0.3, 0.3, 0.05, mat(0xf4f1ea)), w2 - 0.56, 1.7, -3.6, PI / 2); ob(w2 - 0.6, w2, -3.85, -3.35);   // reloj de pie
+    /* piano de cola, consola con jarrón en la entrada, lámparas de pie, plantas y cuadros */
+    put(box(1.7, 0.3, 2.2, mat(0x1d1b2e)), -w2 + 1.5, 0.95, d2 - 1.9); put(box(1.5, 0.06, 0.35, whiteMat), -w2 + 1.5, 0.98, d2 - 3.1); for (const [a, b] of [[-0.7, -0.9], [0.7, -0.9], [0, 0.9]]) put(box(0.1, 0.8, 0.1, mat(0x1d1b2e)), -w2 + 1.5 + a, 0.4, d2 - 1.9 + b); put(box(0.9, 0.45, 0.4, cuero), -w2 + 1.5, 0.23, d2 - 3.7); ob(-w2 + 0.6, -w2 + 2.4, d2 - 3.9, d2 - 0.8);
+    for (const sx of [-1, 1]) { put(box(1.3, 0.85, 0.4, woodMat), sx * 2.6, 0.43, d2 - 0.35); ob(sx * 2.6 - 0.65, sx * 2.6 + 0.65, d2 - 0.6, d2); put(box(0.22, 0.4, 0.22, mat(sx > 0 ? 0x2f4a7a : 0xf4f1ea)), sx * 2.6, 1.05, d2 - 0.35); put(box(0.3, 0.3, 0.3, mat(0xd96c9a)), sx * 2.6, 1.38, d2 - 0.35); }
+    for (const [x, z] of [[-w2 + 5.4, tz + 2.6], [3.2, d2 - 1]]) { put(box(0.07, 1.7, 0.07, oro), x, 0.85, z); put(box(0.45, 0.4, 0.45, luz), x, 1.85, z); ob(x - 0.2, x + 0.2, z - 0.2, z + 0.2); }
+    roomPlant(R, w2 - 0.6, d2 - 0.7); roomPlant(R, -w2 + 0.6, -d2 + 5.2 > tz + 3.6 ? -d2 + 5.2 : tz + 3.9); roomPlant(R, 7.6, -d2 + 2.4);
+    cuadro(-w2 + 0.03, tz + 4.6, PI / 2); cuadro(-6.5, d2 - 0.03, PI, 1.0, 1.3); cuadro(7.4, d2 - 0.03, PI, 1.4, 0.9); cuadro(w2 - 0.03, d2 - 2.6, -PI / 2, 0.9, 1.2);
+    R.extras.push({ rol: 'oficinista', rig: () => staffRig(0x1d1b2e), x: 1.7, z: d2 - 2.6, face: PI, frase: ['¡LA PLATERÍA NO, SEÑOR!', '¡VOY A LLAMAR A SEGURIDAD!', '¡TREINTA AÑOS SIRVIENDO EN ESTA CASA PARA ESTO!'] });   // el mayordomo, en la entrada
   } else if (B.hogar) {   // cocina-comedor de una casa: mesada con alacenas, mesa, sillón frente a la tele, alfombra y cuadros
     backShelf();
     const tela = mat(pick([0x5b6aa8, 0x7a5a3a, 0x3f6a5a, 0x8a3a4a])), sx0 = -W / 2 + Math.min(3.0, W / 2 - 2.0), sz = cz + 3.2;
@@ -7539,7 +7570,8 @@ function buildRoom(kind, sp) {
   if (B.guards > 0) R.guardSpots.push({ x: W / 2 - 1.0, z: D / 2 - 1.5, face: faceTo(-0.5, -1) });
   if (B.guards > 1) R.guardSpots.push({ x: -W / 2 + 1.0, z: D / 2 - 1.5, face: faceTo(0.5, -1) });
   if (B.guards > 2) R.guardSpots.push({ x: W / 2 - 1.0, z: cz + 1.4, face: faceTo(-1, 0) });
-  for (let x = -W / 2 + 0.8; x <= W / 2 - 0.8; x += 1.1) for (let z = cz + 1.1; z <= D / 2 - 1.3; z += 0.9)
+  if (sinM) R.guardSpots.forEach((q, k) => { q.x = k ? -2.2 : 2.2; q.z = D / 2 - 1.2; q.face = PI; });   // los custodios, a los costados de la puerta
+  for (let x = -W / 2 + 0.8; x <= W / 2 - 0.8; x += 1.1) for (let z = (sinM ? -D / 2 + 2 : cz + 1.1); z <= D / 2 - 1.3; z += 0.9)
     if (!R.obs.some(b => x > b[0] - 0.45 && x < b[1] + 0.45 && z > b[2] - 0.45 && z < b[3] + 0.45)) R.browse.push({ x, z });
   if (plano) amueblarPlano(R, kind, put);
   const celdas = new Set((R.celdas || []).map(c => c.obs));
@@ -7690,7 +7722,7 @@ function enterBiz(s) {
   player.h = 0; player.yaw = player.aim = R.porAtras ? PI : 0; camYaw = player.yaw; camLook = 0; shootHeld = false;
   player.rig.g.position.set(R.px, 0, R.pz); player.rig.g.rotation.y = player.yaw;
   while (bullets.length) scene.remove(bullets.pop().m);
-  for (const c of R.clerkSpots) roomActor(R, B.hogar ? randomRig(Math.random() < 0.2) : staffRig(B.uni), 'clerk', c.x, c.z, c.face);
+  for (const c of R.clerkSpots) roomActor(R, B.hogar ? randomRig(Math.random() < 0.2) : R.sinM ? staffRig(pick([0x2f4a3a, 0x7a2a3a, 0xf4f1ea, 0x24345c])) : staffRig(B.uni), 'clerk', c.x, c.z, c.face);
   R.guardSpots.forEach(c => roomActor(R, guardRig(!!B.gArm), 'guard', c.x, c.z, c.face));
   const n = Math.round(rand(B.cust[0], B.cust[1])), spots = R.browse.slice().sort(() => Math.random() - 0.5);
   for (let k = 0; k < n && k < spots.length; k++) { const p = spots[k], a = roomActor(R, randomRig(Math.random() < 0.15), 'customer', p.x, p.z, rand(0, 6.28)); a.tx = p.x; a.tz = p.z; }
@@ -7821,9 +7853,9 @@ function flyCash(R, a, amt) {
 }
 function dropTill(R, a) {   // the cashier is out cold: the till is on the counter for you to grab
   const amt = R.heist.left; R.heist.left = 0; if (amt <= 0) return;
-  const x = clamp(a.x, -R.W / 2 + 0.5, R.W / 2 - 1.6), m = box(0.5, 0.36, 0.36, bagMat); m.position.set(x, 1.24, R.cz); R.scene.add(m);
-  R.bags.push({ m, x, z: R.cz, amt });
-  pop('¡LA CAJA QUEDÓ LIBRE!', x, 2.2, R.cz, 'got');
+  const x = clamp(a.x, -R.W / 2 + 0.5, R.W / 2 - 1.6), m = box(0.5, 0.36, 0.36, bagMat); const bz = R.sinM ? a.z : R.cz; m.position.set(x, R.sinM ? 0.2 : 1.24, bz); R.scene.add(m);
+  R.bags.push({ m, x, z: bz, amt });
+  pop(R.sinM ? '¡DEJÓ LA PLATA EN EL PISO!' : '¡LA CAJA QUEDÓ LIBRE!', x, 2.2, bz, 'got');
 }
 function roomKO(R, a, kb, fx, fz, porVos = true) {
   setSt(a, 'ko'); a.koT = 0; a.kbx = fx * kb; a.kbz = fz * kb; a.rig.g.rotation.y = faceTo(-fx, -fz);
