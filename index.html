@@ -4440,6 +4440,7 @@ function updateCars(dt) {
       const sg = Math.sign(c.speed);
       for (const p of peds) {
         if (p.state === 'ko' || (c.nivel || 0) !== 0) continue;
+        if ((c.state === 'respond' || c.state === 'medic') && (p.gang || p.cop || p.medic)) continue;   // los refuerzos y las ambulancias que llegan no pisan a los que están peleando
         const ox = p.x - c.x, oz = p.z - c.z, ah = ox * fx + oz * fz, sd = ox * rx + oz * rz;
         if (Math.abs(ah) < c.hl && Math.abs(sd) < c.hw) {
           pop('¡PUM!', p.x, 2.2, p.z); sfx('crash');
