@@ -89,7 +89,7 @@ Cosas nuevas y dónde están: rampas del parque y `hRampa`/`hRestoLoma` cerca de
 - **Plata inicial:** se arranca cada partida con $3500 (`startGame`; `player.earned` arranca en 0) y con una **pistola cargada** (`equipGun('pistola')`).
 - **Caminar:** velocidad a pie 4,6 → 6,2 m/s (sube con el tiempo de juego), de costado 6,8, para atrás 3,8; adentro de los locales 4,2.
 - **Municipalidades** (reemplazan a las escuelas): especial `muni` en `SPECIALS` (edificio de columnas con escalinata, banderas) y la **Municipalidad central** `muniG` fija en `(0,-7)` con cúpula, frente a una **plaza grande** de dos cuadras `(0,-6)` y `(1,-6)` (`zoneOf`). Se roban como un local (`BIZ.muni` $1300–2200, `BIZ.muniG` $2800–4500, con guardias; adentro escritorios, bolsos de plata y un cartel de "TRANSPARENCIA"). Icono M en el mapa.
-- **Minimapa:** no muestra a los civiles; solo policía (celeste) y pandilleros (color de la banda).
+- **Minimapa:** no muestra a los civiles; solo policía (celeste) y pandilleros (color de la banda). Los locales son un $ verde y las viviendas una casita crema.
 - **Flecha del jugador en los mapas** (`flechaJugador(g, x, y, k, anim)`): grande, rosa `#ff3d8b` con halo blanco y círculo que late (en el mapa grande el halo es fijo porque solo se redibuja al moverlo); ningún otro ícono usa ese color. Leyenda: "Flecha rosa: vos".
 - **Mapa grande:** cuadrito "TU RELACIÓN CON LAS BANDAS" (actitud y puntos) y cada zona dice su actitud (ej. "ROJOS · AMIGOS").
 - **Negocios robables:** kioscos, almacenes, farmacias, joyerías, casas de cambio (fachadas por `bizOf`, deterministas), minimercado de las nafta,
@@ -274,12 +274,36 @@ Se intentó reemplazar la ciudad por un atlas externo (isla con barrios girados,
 de esquinas muy juntas se pisaban. **Plan acordado:** agrandar esta ciudad de a poco, sobre la misma cuadrícula de 48 m, una cosa por vez y probando.
 De esa rama se pueden reusar ideas (relieve con sierra y lago, autopistas elevadas con `nivel`, nombres de barrio en el cartel, mapa grande pintado en canvas, recorridos de policía por calle), no el mapa.
 
+## Resumen de la sesión del 2/12/2026 (todo publicado en `main`; copia de antes de los gráficos: rama `respaldo-antes-graficos`)
+
+Se hizo, en este orden: ferias en las plazas · viviendas para entrar (edificios, casas, casitas, monoblocks) · La Loma rehecha (mansiones de tres estilos, dos portones por cuadra) y mansión por dentro como casa · comprar en los locales ·
+plazas con ajedrez, músico y gente trotando · opciones de gráficos apagadas por defecto (sombras, edificios con detalle con obra/cochera/casona/cine, ver más lejos) · cine para entrar · escaleras y pisos adentro + planos a medida de ChatGPT (17 variantes + la de prueba) ·
+noche (opción única "De noche", ciclo, faros, luces, locales cerrados y robo nocturno) · Pueblo del Valle actualizado · caminantes en la sierra · parque de saltos agrandado · bares de MÚSICA, recital en el parque e instrumentos (bajo, guitarra, minijuego de batería) ·
+bar, edificio y hotel en la cuadra de inicio · tiroteos de bandas asegurados y pedidos de refuerzos por handy/celular · todos adultos · plata inicial $3500.
+
 ## Pendiente / ideas acordadas para más adelante
 
-- [ ] **Gráficos (pedido del 2/12/2026, guiado por el skill game-developer):** hecho sombras, detalle de edificios, edificios especiales y ver más lejos, todo opcional. Falta: hitos únicos por barrio, ventanas que se prenden y apagan, que los especiales (cine, cochera) se puedan entrar, detalle en casitas/puerto/industrial, medir rendimiento real en celular con cada opción.
-- [ ] **Seguir con "más lugares para interactuar"** (pedido del 2/12/2026; hecho: ferias, viviendas, compras en locales, plazas con ajedrez/músico/chicos, casas del pueblo, La Loma rehecha, mapa grande). Falta: **mejorar las fachadas/edificios del resto de la ciudad** (no se tocó), varios pisos en los edificios, más variedad de interiores de mansión, gente en los jardines de La Loma (hoy los peatones no pueden estar arriba de las terrazas: su altura sale de `hgt`).
-- [ ] No probado a mano (solo pruebas automáticas): ferias y viviendas en celular real (rendimiento con ~16 personas más por feria), tiroteo dentro de un aguantadero, feriantes enojados persiguiéndote, que los peatones de la feria no se traben con los puestos.
+**Lo que la persona dijo que iba a probar (esperar su devolución antes de seguir tocando):**
+- [ ] Los planos nuevos por dentro (muebles mal ubicados o tapando puertas, escaleras, comisarías nuevas con celdas, mansiones con planta alta, hoteles).
+- [ ] Sonido del bajo, la guitarra y la batería (`notaBajo`, `notaViola`, `parche`, `VOL_MUSICA` = 0,5): dijo que antes eran "muy básicos" y después "muy fuertes"; falta saber si ahora suenan a bajo y guitarra eléctrica y si el volumen quedó bien.
+- [ ] Minijuego de batería en celular real (tamaño y lugar de los parches) y salir con la tecla F.
+- [ ] Rampas nuevas del parque de saltos con un auto (las distancias entre lanzador y bajada se calcularon a ojo).
+- [ ] Tiroteos de bandas: si duran poco o pasan demasiado seguido (`cruceT` 55–85 s, vida 9, `E.bandaT`).
+- [ ] Rendimiento de cada opción de gráficos y de la noche, en compu y en celular.
 
+**Pedidos que quedaron a medias o sin hacer:**
+- [ ] **Mecánica de música:** la persona dijo "después te explico la mecánica de la música tocando ahí, activando los instrumentos". Lo hecho (riffs al tocar y minijuego de batería) es la primera versión; preguntar si quiere algo más (¿ritmo, puntaje, plata por tocar bien, que el público pague?).
+- [ ] **Planos que faltaron:** ChatGPT no mandó casitas y mandó 2 casas de 4. Si la persona pasa más, validarlos y sumarlos a `planos/planos.json` + `PLANOS_EXTRA`. Los muebles se arman por tipo de cuarto, no siguiendo el campo `muebles` de cada plano.
+- [ ] **Fachadas del resto de la ciudad:** "edificios con detalle" suma volumen, pero las texturas de las fachadas son las de siempre. Ideas del plan guiado por el skill game-developer que faltan: hitos únicos por barrio, que la cochera se pueda entrar, medianeras pintadas.
+- [ ] **Noche:** elegir cuánto dura la vuelta; una forma de volver a "siempre de día" desde el menú (hoy, una vez apagada "De noche", el ciclo queda corriendo); que cambie más el delito de noche.
+- [ ] **Recital del parque:** al escenario no se puede subir (es obstáculo); preguntar si quiere que sí.
+- [ ] Pisos realmente apilados dentro de los edificios: hoy la planta alta va al fondo (motor 2D); hacerlo de verdad obliga a rehacer el sistema de interiores.
+- [ ] Mostrar en el mapa grande los bares de música, el recital y el cine (las viviendas, ferias y mansiones ya salen).
+- [ ] Gente en los jardines de La Loma (los peatones no pueden estar arriba de las terrazas: su altura sale de `hgt`).
+
+**No probado a mano de esta sesión (solo pruebas automáticas):** ferias y viviendas en celular, tiroteo en un aguantadero o en un piso alto, policía subiendo escaleras, abrir las celdas nuevas, robo nocturno de un banco con sereno, casas y locales nuevos del pueblo, caminantes cruzándose con autos en la ruta, despegue de la avioneta y el biplano desde su lugar nuevo, fachada del bar de música.
+
+**De antes (siguen valiendo):**
 - [ ] **Helicóptero divertido:** hoy solo se lo pierde metiéndose en callejones. Pensar formas de escapar o pelearlo (esconderse bajo techos/túneles, derribarlo, que se vaya tras un tiempo, etc.).
 - [ ] **Dificultad de la policía:** seguir afinando con juego real (ya se bajó la velocidad de patrulleros).
 - [ ] Sierra: probar en celular real el rendimiento del bosque denso (con gráficos por software rinde ~la mitad que la sierra vieja). Ideas: tránsito por el lazo, que el helicóptero no te vea bajo el bosque.
@@ -288,8 +312,6 @@ De esa rama se pueden reusar ideas (relieve con sierra y lago, autopistas elevad
 - [ ] Idea: que la estación de servicio repare el auto (hoy el daño solo se "cura" cambiando de vehículo).
 - [ ] **Veredas más anchas:** la persona lo pidió; no se hizo porque las manzanas están armadas con medidas fijas (`HALF`, `lotRects` 13,7/28, fachadas) y habría que rehacer la ciudad. Se liberó la vereda frente a las terrazas. Preguntar si quiere encararlo igual (ej. achicar los carriles o correr los edificios) o dejarlo así.
 - [ ] **Callejones:** la persona empezó a pedir "que los callejones tengan algunos…" y lo dejó para después: preguntarle qué quería agregar (¿tachos, gente, peleas, puertas para entrar?).
-- [ ] Mansiones de La Loma: mostrarlas en el mapa grande (en el minimapa ya aparecen, el mapa grande solo usa `bizesDe`).
-- [ ] La comisaría por dentro no se agrandó (su plano es a medida, con medidas fijas): agrandarla si la persona lo pide.
 - [ ] Proporción de locales: con el segundo local por cuadra hay muchos bares (~38 de ~139). Ver si quiere más variedad.
 - [ ] Explosiones arriba de la autopista: la bola de fuego y el humo se dibujan a la altura del suelo (`explosion` usa `hgt`), no del tablero.
 - [ ] Calle Brava 2 (en pausa): control de Xbox para un jugador, que el 2 use la armería y los aviones, que el helicóptero mire también al 2, traer las novedades del 1.
