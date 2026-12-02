@@ -5427,7 +5427,7 @@ function updateBullets(dt) {
     const kill = () => { scene.remove(b.m); bullets.splice(i, 1); };
     if (b.npc) {   // tiros de una pelea entre NPCs: le pegan al primero que se cruce (menos al que tiró)
       let hit = null; for (const p of peds) { if (p === b.npc || p.state === 'ko') continue; if (segDist(p.x, p.z, b.x, b.z, nx, nz) < 0.55) { hit = p; break; } }
-      if (hit) { pop('¡BANG!', hit.x, 2.2, hit.z); hit.hp -= 3; if (hit.hp <= 0 || !hit.foe) knockOut(hit, 3.2, b.fx, b.fz, false); else { hit.flashT = 0.15; flash(hit.rig, true); } kill(); continue; }
+      if (hit) { pop('¡BANG!', hit.x, 2.2, hit.z); hit.hp -= peleaB && (b.npc.gang || b.npc.cop) && (hit.gang || hit.cop) ? 1 : 3; if (hit.hp <= 0 || !hit.foe) knockOut(hit, 3.2, b.fx, b.fz, false); else { hit.flashT = 0.15; flash(hit.rig, true); } kill(); continue; }
       /* una bala perdida de una pelea entre NPCs: rompe autos o pega en la pared, pero nunca se le cuenta al jugador (antes caía en la lógica de tus tiros y te sumaba búsqueda) */
       let ch = null; for (const c of cars) { if (c.nivel) continue; const [cfx, cfz] = carF(c), ox = nx - c.x, oz = nz - c.z; if (Math.abs(ox * cfx + oz * cfz) < c.hl && Math.abs(ox * -cfz + oz * cfx) < c.hw) { ch = c; break; } }
       if (ch) { sfx('clank'); burst(nx, 1.2, nz, 0xffd23c, 2, 1.5); damageCar(ch, 4, false); kill(); continue; }
@@ -6220,7 +6220,7 @@ function respondDrive(c, dt) {   // el patrullero va hasta el sospechoso y frena
   if (target > 3 && Math.abs(c.speed) < 1.2 && c.rev <= 0) { c.stuckT += dt; if (c.stuckT > 1.4) { c.stuckT = 0; c.rev = 0.9; } } else c.stuckT = 0;
 }
 function npcShootAt(p, f) {
-  const ux = f.x - p.x, uz = f.z - p.z, a = Math.atan2(uz, ux) + rand(-1, 1) * 0.12, fx = Math.cos(a), fz = Math.sin(a), x = p.x + fx * 0.8, z = p.z + fz * 0.8;
+  const ux = f.x - p.x, uz = f.z - p.z, a = Math.atan2(uz, ux) + rand(-1, 1) * (peleaB && (p.gang || p.cop) ? 0.3 : 0.12),   // en los tiroteos de bandas erran mucho más: así duran fx = Math.cos(a), fz = Math.sin(a), x = p.x + fx * 0.8, z = p.z + fz * 0.8;
   const m = new THREE.Mesh(bulletGeo, enemyMat); m.position.set(x, 1.45 + hgt(x, z), z); m.rotation.y = faceTo(fx, fz); scene.add(m);
   bullets.push({ m, x, z, fx, fz, life: 1.2, npc: p });
   if (Math.hypot(p.x - player.x, p.z - player.z) < 40) sfx('shot');
