@@ -445,8 +445,10 @@ function nivelEntidad(o, half) {
       }
     }
     const e = auElev(o.x);
-    if (e === null || e < 1.2) { o.nivel = 0; o.y = 0; o.rampa = null; return null; }   // salió por un tramo a nivel
+    if (e === null) { o.nivel = 0; o.y = 0; o.rampa = null; return null; }   // se terminó la autopista
     const sg = Math.sign(o.z - AU.z) || 1, dz = Math.abs(o.z - AU.z) - AU.hw;
+    if (dz <= -half) { o.y = e; return null; }   // adentro del tablero (también en las partes bajas de las entradas)
+    if (e < 1.2) { o.nivel = 0; o.y = 0; o.rampa = null; return null; }   // salió por el costado de un tramo a nivel
     const ra = dz > -half ? rampaAUEn(o.x, o.z, half) : null;
     if (ra && ra.r.lado === sg) {   // en el carril de una rampa
       if (ra.y < AU.alto - 0.3) {
@@ -3399,24 +3401,32 @@ function exitCar() {
 function saltoAuto(c, piso, dt) {
   if (c.nivel) { c.aire = false; c.yv = piso; c.vy = 0; return; }
   if (c.yv === undefined) { c.yv = piso; c.vy = 0; }
-  const enRampa = c.enRampa; c.enRampa = hRampa(c.x, c.z) > 0.02;
-  if (c.aire || (enRampa && c.yv > piso + 0.15)) {   // despegó o sigue volando
-    if (!c.aire) { c.aire = true; c.aireT = 0; }
-    c.vy -= 12.5 * dt; c.yv += c.vy * dt; c.aireT += dt;   // gravedad de juego: vuela más y cae más suave
-    if (c.yv <= piso) {   // aterrizó
-      const golpe = -c.vy; c.aire = false; c.yv = piso; c.vy = 0;
-      if (golpe > 7) { sfx('crash'); burst(c.x, 0.4, c.z, 0x8a8a8a, 6, 2.5); if (c.state === 'player') shake = Math.max(shake, Math.min(0.5, golpe * 0.03)); }
-      if (golpe > 15) damageCar(c, (golpe - 15) * 3, c.state === 'player');
-      if (c.state === 'player' && c.aireT > 0.5 && state === 'play') {   // los saltos pagan
-        const mega = c.aireT > 2, plata = Math.round(c.aireT * 32 * (mega ? 2 : 1));
-        addMoney(plata); sfx('cash'); pop((mega ? '¡MEGASALTO! ' : '¡SALTO! ') + c.aireT.toFixed(1).replace('.', ',') + ' S +$' + plata, c.x, 3.2, c.z, 'cash');
-      }
+  const G = 16, hAqui = hRampa(c.x, c.z), sobreRampa = hAqui > 0.02 || c.enRampa; c.enRampa = hAqui > 0.02;
+  if (!c.aire) {
+    let vy = clamp((piso - c.yv) / Math.max(dt, 1e-3), -12, 14);
+    if (sobreRampa) {
+      /* lo que sube el auto sale de la pendiente de la rampa justo debajo, en la dirección en que va (no del promedio de las ruedas, que se "redondea" en la punta) */
+      const [fx, fz] = carF(c), sg = Math.sign(c.speed) || 1, a = 0.6;
+      const pend = (hRampa(c.x + fx * sg * a, c.z + fz * sg * a) - hRampa(c.x - fx * sg * a, c.z - fz * sg * a)) / (2 * a);
+      vy = Math.max(vy, pend * Math.abs(c.speed));
+      if (vy < c.vy) vy = Math.max(vy, c.vy - 40 * dt);   // en la punta conserva el envión un instante
+      vy = Math.min(vy, Math.abs(c.speed) * 0.32 + 0.5);   // una cara muy empinada no te catapulta
+      /* despega siempre que el piso baje más rápido que la caída natural del auto (antes dependía de cuánto bajaba en un cuadro y a veces se quedaba pegado) */
+      const libre = c.yv + c.vy * dt - 0.5 * G * dt * dt;
+      if (c.vy > 0.5 && libre > piso + 0.01) { c.aire = true; c.aireT = 0; }
     }
-  } else {
-    let vy = Math.min(clamp((piso - c.yv) / Math.max(dt, 1e-3), -12, 14) * (enRampa ? 1.12 : 1), Math.abs(c.speed) * 0.32);   // una cara muy empinada no te catapulta
-    if (enRampa && vy < c.vy) vy = Math.max(vy, c.vy - 40 * dt);   // arriba de la rampa conserva el envión un instante
-    c.vy = vy; c.yv = piso;
-  }   // la rampa empuja un poco más; una cara muy empinada no te catapulta
+    if (!c.aire) { c.vy = vy; c.yv = piso; return; }
+  }
+  c.vy -= G * dt; c.yv += c.vy * dt; c.aireT += dt;   // en el aire (gravedad de juego)
+  if (c.yv <= piso) {   // aterrizó
+    const golpe = -c.vy; c.aire = false; c.yv = piso; c.vy = 0;
+    if (golpe > 7) { sfx('crash'); burst(c.x, 0.4, c.z, 0x8a8a8a, 6, 2.5); if (c.state === 'player') shake = Math.max(shake, Math.min(0.5, golpe * 0.03)); }
+    if (golpe > 16) damageCar(c, (golpe - 16) * 3, c.state === 'player');
+    if (c.state === 'player' && c.aireT > 0.5 && state === 'play') {   // los saltos pagan
+      const mega = c.aireT > 1.3, plata = Math.round(c.aireT * 35 * (mega ? 2 : 1));
+      addMoney(plata); sfx('cash'); pop((mega ? '¡MEGASALTO! ' : '¡SALTO! ') + c.aireT.toFixed(1).replace('.', ',') + ' S +$' + plata, c.x, 3.2, c.z, 'cash');
+    }
+  }
 }
 function updateCars(dt) {
   for (let i = cars.length - 1; i >= 0; i--) {
@@ -5781,7 +5791,8 @@ function updateAir(dt) {
   }
   const a = player.air; if (!a || state !== 'play') return;
   const S = AIR[a.type], turn = input.r - input.l, px = a.x, pz = a.z, pyaw = a.yaw;
-  let ground = hgt(a.x, a.z) + hRampa(a.x, a.z), alt = a.y - ground;
+  const pisoAU = (x, z, y) => { const d = deckAt(x, z); let h = d ? d.y : null; const ra = rampaAUEn(x, z); if (ra && (h === null || ra.y > h)) h = ra.y; return h !== null && y >= h - 1.5 ? h : 0; };   // el avión apoya sobre la autopista elevada si está a su altura
+  let ground = hgt(a.x, a.z) + Math.max(hRampa(a.x, a.z), pisoAU(a.x, a.z, a.y)), alt = a.y - ground;
   if (a.type === 'heli') {
     const tgt = player.gas && alt > 0.5 ? S.max : 0;
     a.speed += clamp(tgt - a.speed, -S.acc * dt, S.acc * dt);
@@ -5809,7 +5820,7 @@ function updateAir(dt) {
     }
   }
   a.x += -Math.sin(a.yaw) * a.speed * dt; a.z += -Math.cos(a.yaw) * a.speed * dt; a.y += a.vy * dt;
-  ground = hgt(a.x, a.z) + hRampa(a.x, a.z);
+  ground = hgt(a.x, a.z) + Math.max(hRampa(a.x, a.z), pisoAU(a.x, a.z, a.y + 0.6));
   if (a.y < ground) {
     if (a.vy < -9) { pop('¡ATERRIZAJE FORZOSO!', a.x, 3, a.z, 'got'); sfx('crash'); shake = 0.45; burst(a.x, 0.5, a.z, 0x8a7a6a, 10, 4); a.speed *= 0.2; }
     a.y = ground; a.vy = 0;
