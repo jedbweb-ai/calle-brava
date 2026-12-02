@@ -30,6 +30,7 @@ Juego 3D de calle en el navegador. Todo el juego vive en **un solo archivo: `ind
 
 ## Reglas fijas
 
+- **Todos los personajes son adultos** (pedido del 2/12/2026): nada de chicos ni rigs achicados; en las plazas hay gente trotando (`p.corre`), y los cuartos se llaman "SEGUNDO DORMITORIO" / "CUARTO DE HUÉSPEDES".
 - Three.js **r128** desde cdnjs (`https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js`). No cambiar de versión.
 - **No hay imágenes**: todas las texturas se pintan en `<canvas>` al cargar.
 - Todo el texto del juego en **español rioplatense** (voseo: "tocá", "rajá", "apuntá").
@@ -189,6 +190,7 @@ Cosas nuevas y dónde están: rampas del parque y `hRampa`/`hRestoLoma` cerca de
   Bajar a uno (solo si lo hizo el jugador, `knockOut(…, award)`) le resta 12 con esa banda y suma 3 con las otras (`repBanda`). Enemigos: te tiran apenas te ven en su zona. Amigos: sus miembros pelean contra las otras bandas que te atacan.
   Miembros por zona (`spawnGangster(k, Z)`, 7 en la grande, 4 en la chica), **rondas** de 2–3 por la ciudad (`spawnRonda`, `p.ronda`; cada uno con su carril de vereda a 1 m, si no caminan encimados), y **cruces** entre bandas (`buscarEncuentro`, `peleaB`, `updatePeleaB`): insultos (`INSULTOS`), 60 % tiros (si no se van); un testigo llama (`'polbandas'`), los policías a pie cercanos se meten y llega un patrullero (`patrulleroHacia`). Nada de eso te suma búsqueda.
   **Policía en las peleas de bandas:** el testigo llama y a los 5–8 s llega un patrullero (`E.pc`, lista `E.pcs`); los policías van contra los pandilleros, nunca contra vos. Con la policía metida, cada 11–17 s (`E.refT`) llega otro patrullero (hasta 3 + uno por auto de banda) y a veces (50 %) un auto de la banda que va perdiendo (`autoBandaHacia`, `E.autosB`, máx. 2) que se baja a pelear. La pelea dura hasta 110 s si vino la policía.
+  **Tiroteos asegurados (2/12/2026):** `provocarCruce()` (cada 55–85 s, `cruceT`) hace aparecer dos grupitos de bandas distintas de frente a media cuadra de vos; el cruce termina a los tiros el 85 % de las veces; llaman uno o dos testigos; los que pelean pasan a 9 de vida para que dure; a los 4–7 s (`E.bandaT`, con reintentos `E.bandaN`) cae un auto de la banda que va perdiendo aunque ya no quede nadie de pie, y la pelea no se cierra mientras ese auto esté viniendo (`porLlegar`, `ref`). Primer refuerzo policial a los 6–9 s.
   **Balas perdidas de NPCs** (`b.npc`): si no le pegan a nadie, rompen autos o pegan en la pared y nunca se cuentan como tuyas (antes caían en la lógica de tus tiros: autos que explotaban te sumaban búsqueda, desmayados y bronca de las bandas).
   Jefe de cada banda (`spawnJefe`, rombo amarillo, también en el minimapa) en la zona grande: "HABLAR CON …" ofrece misión. Reputación en la Pausa (`#repBox`, `dibujarRep`).
 - **Misiones** (`mision`, `generarMision`, `ofrecerMision` → `#misDlg`, `updateMision`, `objetivoMision`/`drawMision` con la flecha y la luz, `ctxMision` para acciones a pie, `completarMision`/`fallarMision`):
