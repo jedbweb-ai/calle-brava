@@ -4079,7 +4079,7 @@ function drawMap() {
   }
   for (const k in GANGS) for (const Z of GANGS[k].zonas) { mg.fillStyle = GANGS[k].css + '40'; mg.beginPath(); mg.arc((Z.x - player.x) * sc + cx, (Z.z - player.z) * sc + cy, Z.r * sc, 0, PI * 2); mg.fill(); }
   for (const k in GANGS) { const j = GANGS[k].jefe; if (j && vivoNPC(j) && actitud(k) !== 'enemigo' && !mision) { const x = (j.x - player.x) * sc + cx, y = (j.z - player.z) * sc + cy; mg.fillStyle = '#ffd23c'; mg.strokeStyle = '#1d1b2e'; mg.lineWidth = 2; mg.beginPath(); mg.moveTo(x, y - 9); mg.lineTo(x + 6, y); mg.lineTo(x, y + 9); mg.lineTo(x - 6, y); mg.closePath(); mg.fill(); mg.stroke(); } }
-  for (const p of peds) dot(p.x, p.z, 4, p.state === 'ko' ? '#777' : p.gang ? GANGS[p.gang].css : p.cop ? '#9fb4ff' : p.angry ? '#ef5a3c' : '#2bb3a3');
+  for (const p of peds) if ((p.cop || p.gang) && p.state !== 'ko') dot(p.x, p.z, 4, p.gang ? GANGS[p.gang].css : '#9fb4ff');   // solo policía y pandilleros (los civiles no ensucian el mapa)
   if (job && (job.spot || job.dest)) {   // where the current fare or patient is (clamped to the edge of the minimap)
     const t = job.stage === 'pickup' ? job.spot : job.dest; let x = (t.sx - player.x) * sc + cx, y = (t.sz - player.z) * sc + cy;
     x = clamp(x, 10, S - 10); y = clamp(y, 10, S - 10);
@@ -6484,6 +6484,7 @@ function updateRefuerzos(dt) {
   for (let k = 0; k < n; k++) {
     const x = atras ? R.puertaT.x + (k - 0.5) * 0.8 : (k - 0.5) * 0.9, z = atras ? R.puertaT.z + 0.7 : R.D / 2 - 0.5;
     const a = roomActor(R, wanted.level >= 4 && Math.random() < 0.5 ? soldierRig() : copRig(), 'cop', x, z, atras ? 0 : PI); setSt(a, 'shoot'); a.speed = 2.2; a.cd = 1.2 + k * 0.5; R.copsTotal = (R.copsTotal || 0) + 1;
+    decidirEspera(R, a, 0.4);
   }
   pop(atras ? '¡ENTRAN POR ATRÁS!' : pick(['¡REFUERZOS!', '¡ENTREN, ENTREN!', '¡RODEEN EL LUGAR!']), atras ? R.puertaT.x : 0, 2.8, atras ? R.puertaT.z + 1 : R.D / 2 - 1, 'talk'); sfx('siren');
 }
@@ -7112,10 +7113,31 @@ function witnessFled(R) {   // someone got out the door: maybe they call the pol
   if (!R.heist || R.alarmT !== null || R.copsIn || !settings.police) return;
   if (Math.random() < R.B.call) { pop('¡VOY A LLAMAR A LA POLICÍA!', 0, 2.6, R.D / 2 - 0.6, 'talk'); triggerAlarm(R, R.B.arrive + 4); }
 }
+/* la policía adentro: algunos se mandan y otros se apuestan "a la vuelta" de una puerta por la que tenés que pasar y te esperan */
+function decidirEspera(R, a, prob) {
+  const yaEsperan = R.actors.filter(o => o.st === 'espera').length, vanAlFrente = R.actors.filter(o => o.role === 'cop' && o.st === 'shoot').length;
+  if (yaEsperan >= 2 || vanAlFrente < 2 || Math.random() > prob) return;   // siempre queda alguno que se manda
+  const E = puestoEspera(R); if (!E) return;
+  a.espera = E; setSt(a, 'espera'); a.dijo = false;
+}
+function puestoEspera(R) {   // al costado de la próxima puerta de tu camino a la salida, del lado de afuera
+  const cj = R.cuartos && cuartoDe(R, R.px, R.pz), salon = R.cuartos && R.cuartos[0];
+  let lado = Math.random() < 0.5 ? -1 : 1, E;
+  for (let intento = 0; intento < 2; intento++, lado = -lado) {   // si ese costado ya lo ocupa otro, el del otro lado de la puerta
+  const p = cj && salon && cj !== salon ? siguientePuerta(R, cj, salon) : null;
+  if (p) {
+    if (p.o === 'h') { const sz = Math.sign(p.z - R.pz) || 1; E = { x: p.x + lado * (p.w / 2 + 0.8), z: p.z + sz * 1.1, face: faceTo(0, -sz) }; }
+    else { const sx = Math.sign(p.x - R.px) || 1; E = { x: p.x + sx * 1.1, z: p.z + lado * (p.w / 2 + 0.8), face: faceTo(-sx, 0) }; }
+  } else E = { x: lado * rand(1.8, Math.max(2, R.W / 2 - 1.2)), z: R.D / 2 - 1.1, face: PI };   // estás en el salón: te esperan al lado de la puerta de la calle
+  roomClamp(R, E, 0.35);
+  if (!R.actors.some(o => o.espera && Math.hypot(o.espera.x - E.x, o.espera.z - E.z) < 1.5)) return E;
+  }
+  return E;
+}
 function copsArrive(R) {
   if (R.copsIn) return; R.copsIn = true; R.alarmT = null;
   const n = R.B.cops || 2;
-  for (let k = 0; k < n; k++) { const a = roomActor(R, copRig(), 'cop', (k - (n - 1) / 2) * 0.9, R.D / 2 - 0.5, 0); setSt(a, R.heist || wanted.level >= 2 ? 'shoot' : 'fight'); a.speed = 2.2; a.cd = 1 + k * 0.5; }
+  for (let k = 0; k < n; k++) { const a = roomActor(R, copRig(), 'cop', (k - (n - 1) / 2) * 0.9, R.D / 2 - 0.5, 0); setSt(a, R.heist || wanted.level >= 2 ? 'shoot' : 'fight'); a.speed = 2.2; a.cd = 1 + k * 0.5; if (k > 0 && a.st === 'shoot') decidirEspera(R, a, 0.5); }
   if (R.heist) forceWanted(R.B.heat + R.heist.extra);
   pop('¡POLICÍA! ¡AL PISO!', 0, 2.8, R.D / 2 - 0.9, 'talk'); showZone('¡LLEGÓ LA POLICÍA!'); sfx('siren');
 }
@@ -7166,7 +7188,7 @@ function roomHit(kind) {
     if (a.hp <= 0) roomKO(R, a, kb * 0.8, fx, fz);
     else {
       a.hitT = 0.3; a.kbx = fx * kb * 0.7; a.kbz = fz * kb * 0.7;
-      if ((a.role === 'guard' || a.role === 'cop') && a.st === 'idle') setSt(a, 'shoot');
+      if ((a.role === 'guard' || a.role === 'cop') && (a.st === 'idle' || a.st === 'espera')) setSt(a, 'shoot');
       if (a.role === 'clerk' && (a.st === 'pay' || a.st === 'handsup') && Math.random() < 0.5) roomSay(a, ['¡YA VA, YA VA!', '¡NO ME PEGUES!', '¡TOMÁ, TOMÁ!']);
     }
   }
@@ -7312,6 +7334,17 @@ function updateRoomActors(dt) {
       r.armL.rotation.x = 0.9;
       if (!a.hitDone && a.t >= 0.38) { a.hitDone = true; if (dist < 1.7) { if (a.foe) { const f = a.foe; f.hp -= a.dmg + (r.held ? 1 : 0); f.flashT = 0.12; flash(f.rig, true); pop('¡PUM!', f.x, 2.2, f.z); if (f.hp <= 0) roomKO(R, f, 3, tx / (dist || 1), tz / (dist || 1), false); } else hurtPlayer(a.dmg + (r.held ? 1 : 0)); } }
       if (a.t >= 0.6) { a.st = 'fight'; a.cd = rand(0.9, 1.5); }
+    } else if (a.st === 'espera') {   // apostado a la vuelta de una puerta: espera a que pases
+      const E = a.espera, d0 = Math.hypot(E.x - a.x, E.z - a.z), ve = !muroEntre(R, a.x, a.z, gx, gz), llego = d0 <= 0.4;
+      if (!llego) { const [wx, wz] = roomRoute(R, a, E.x, E.z); roomStep(R, a, wx, wz, 2.6, dt, true); }
+      else {
+        walkPose(r, 0, 0); r.g.rotation.y = E.face; r.body.rotation.x = 0.22; r.armR.rotation.x = PI / 2 * 0.75; r.legL.rotation.x = r.legR.rotation.x = -0.3;   // agachado, apuntando a la puerta
+        if (!a.dijo) { a.dijo = true; roomSay(a, ['¡TE TENEMOS RODEADO!', '¡SALÍ CON LAS MANOS ARRIBA!', 'NO TENÉS POR DÓNDE ESCAPAR...', '¡ESTÁS ACORRALADO!', 'ACÁ TE ESPERAMOS, CAMPEÓN ;)']); }
+        a.charlaT = (a.charlaT || rand(6, 9)) - dt; if (a.charlaT <= 0) { a.charlaT = rand(7, 11); roomSay(a, ['¡ENTREGATE!', '¡NO TE VAMOS A HACER NADA! ...MUCHO', 'TARDE O TEMPRANO VAS A SALIR']); }
+      }
+      if (dist < 4.5 || (llego && ve && dist < 9) || a.t > 30 || player.down) {   // pasaste cerca o se cansaron: ¡ahora!
+        setSt(a, 'shoot'); a.cd = Math.min(a.cd, 0.25); r.body.rotation.x = 0; if (llego) roomSay(a, ['¡AHORA!', '¡FUEGO!', '¡TE AGARRAMOS!', '¡QUIETO AHÍ!']);
+      }
     } else if (a.st === 'shoot') {
       const [wx, wz] = roomRoute(R, a, gx, gz), direct = wx === gx && wz === gz, ve = !muroEntre(R, a.x, a.z, gx, gz);
       if (!direct) roomStep(R, a, wx, wz, 2.2, dt, true);
