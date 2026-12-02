@@ -1,0 +1,3431 @@
+{
+ "casa": [
+  {
+   "nombre": "CASA DE FAMILIA CON PATIO",
+   "cuartos": [
+    {
+     "uso": "pasillo",
+     "nombre": "PASILLO CENTRAL",
+     "rect": [
+      -1.8,
+      1.8,
+      -14.1,
+      -5.1
+     ],
+     "piso": "checker"
+    },
+    {
+     "uso": "dormitorio",
+     "nombre": "DORMITORIO MATRIMONIAL",
+     "rect": [
+      -6.3,
+      -1.8,
+      -9.6,
+      -5.1
+     ]
+    },
+    {
+     "uso": "pieza",
+     "nombre": "PIEZA DE LOS CHICOS",
+     "rect": [
+      1.8,
+      6.3,
+      -9.6,
+      -5.1
+     ]
+    },
+    {
+     "uso": "cocina",
+     "nombre": "COCINA",
+     "rect": [
+      -6.3,
+      -1.8,
+      -14.1,
+      -9.6
+     ]
+    },
+    {
+     "uso": "bano",
+     "nombre": "BAÑO",
+     "rect": [
+      1.8,
+      6.3,
+      -14.1,
+      -9.6
+     ],
+     "piso": "checker"
+    }
+   ],
+   "puertas": [
+    [
+     0,
+     -5.1,
+     "h",
+     2.4
+    ],
+    [
+     -1.8,
+     -7.4,
+     "v",
+     1.5
+    ],
+    [
+     1.8,
+     -7.4,
+     "v",
+     1.5
+    ],
+    [
+     -1.8,
+     -11.9,
+     "v",
+     1.5
+    ],
+    [
+     1.8,
+     -11.9,
+     "v",
+     1.5
+    ]
+   ],
+   "gente": [
+    {
+     "cuarto": "DORMITORIO MATRIMONIAL",
+     "rol": "vecino",
+     "cantidad": 2,
+     "frases": [
+      "¿QUIÉN ANDA AHÍ?",
+      "¡ESTAMOS DURMIENDO!"
+     ]
+    },
+    {
+     "cuarto": "PIEZA DE LOS CHICOS",
+     "rol": "vecino",
+     "cantidad": 2,
+     "frases": [
+      "¡MAMÁ, HAY ALGUIEN!"
+     ]
+    }
+   ],
+   "botin": [
+    {
+     "cuarto": "DORMITORIO MATRIMONIAL",
+     "nombre": "AHORROS DE LA FAMILIA",
+     "monto": 450
+    }
+   ]
+  },
+  {
+   "nombre": "CASA DE DOS PLANTAS CON TERRAZA",
+   "cuartos": [
+    {
+     "uso": "pasillo",
+     "nombre": "PASILLO INFERIOR",
+     "rect": [
+      -1.8,
+      1.8,
+      -14.1,
+      -5.1
+     ]
+    },
+    {
+     "uso": "living",
+     "nombre": "LIVING",
+     "rect": [
+      -6.3,
+      -1.8,
+      -9.6,
+      -5.1
+     ]
+    },
+    {
+     "uso": "cocina",
+     "nombre": "COCINA COMEDOR",
+     "rect": [
+      1.8,
+      6.3,
+      -9.6,
+      -5.1
+     ]
+    },
+    {
+     "uso": "bano",
+     "nombre": "BAÑO INFERIOR",
+     "rect": [
+      -6.3,
+      -1.8,
+      -14.1,
+      -9.6
+     ],
+     "piso": "checker"
+    },
+    {
+     "uso": "escalera",
+     "nombre": "ESCALERA A PLANTA ALTA",
+     "rect": [
+      -1.8,
+      1.8,
+      -20.1,
+      -14.1
+     ],
+     "sube": "-z"
+    },
+    {
+     "uso": "pasillo",
+     "nombre": "PASILLO SUPERIOR",
+     "rect": [
+      -1.8,
+      1.8,
+      -29.1,
+      -20.1
+     ],
+     "nivel": 1
+    },
+    {
+     "uso": "dormitorio",
+     "nombre": "DORMITORIO PRINCIPAL",
+     "rect": [
+      -6.3,
+      -1.8,
+      -24.6,
+      -20.1
+     ],
+     "nivel": 1
+    },
+    {
+     "uso": "pieza",
+     "nombre": "PIEZA JUVENIL",
+     "rect": [
+      1.8,
+      6.3,
+      -24.6,
+      -20.1
+     ],
+     "nivel": 1
+    },
+    {
+     "uso": "terraza",
+     "nombre": "TERRAZA CON PARRILLA",
+     "rect": [
+      -6.3,
+      -1.8,
+      -29.1,
+      -24.6
+     ],
+     "nivel": 1,
+     "piso": "terra"
+    }
+   ],
+   "puertas": [
+    [
+     0,
+     -5.1,
+     "h",
+     2.4
+    ],
+    [
+     -1.8,
+     -7.4,
+     "v",
+     1.5
+    ],
+    [
+     1.8,
+     -7.4,
+     "v",
+     1.5
+    ],
+    [
+     -1.8,
+     -11.9,
+     "v",
+     1.5
+    ],
+    [
+     0,
+     -14.1,
+     "h",
+     3.4
+    ],
+    [
+     0,
+     -20.1,
+     "h",
+     3.4
+    ],
+    [
+     -1.8,
+     -22.4,
+     "v",
+     1.5
+    ],
+    [
+     1.8,
+     -22.4,
+     "v",
+     1.5
+    ],
+    [
+     -1.8,
+     -26.9,
+     "v",
+     1.5
+    ]
+   ],
+   "gente": [
+    {
+     "cuarto": "DORMITORIO PRINCIPAL",
+     "rol": "vecino",
+     "cantidad": 1,
+     "frases": [
+      "¡ACÁ NO TENÉS NADA QUE HACER!"
+     ]
+    },
+    {
+     "cuarto": "TERRAZA CON PARRILLA",
+     "rol": "vecino",
+     "cantidad": 1,
+     "frases": [
+      "¡LA PARRILLA NO SE TOCA!"
+     ]
+    }
+   ],
+   "botin": [
+    {
+     "cuarto": "DORMITORIO PRINCIPAL",
+     "nombre": "CAJA FUERTE FAMILIAR",
+     "monto": 1800
+    }
+   ]
+  }
+ ],
+ "depto": [
+  {
+   "nombre": "DEPARTAMENTO DE MONOBLOCK",
+   "cuartos": [
+    {
+     "uso": "pasillo",
+     "nombre": "DISTRIBUIDOR",
+     "rect": [
+      -1.8,
+      1.8,
+      -13.2,
+      -4.4
+     ]
+    },
+    {
+     "uso": "dormitorio",
+     "nombre": "DORMITORIO PRINCIPAL",
+     "rect": [
+      -6.3,
+      -1.8,
+      -8.8,
+      -4.4
+     ]
+    },
+    {
+     "uso": "cocina",
+     "nombre": "COCINA",
+     "rect": [
+      1.8,
+      6.3,
+      -8.8,
+      -4.4
+     ]
+    },
+    {
+     "uso": "pieza",
+     "nombre": "PIEZA SECUNDARIA",
+     "rect": [
+      -6.3,
+      -1.8,
+      -13.2,
+      -8.8
+     ]
+    },
+    {
+     "uso": "bano",
+     "nombre": "BAÑO",
+     "rect": [
+      1.8,
+      6.3,
+      -13.2,
+      -8.8
+     ]
+    }
+   ],
+   "puertas": [
+    [
+     0,
+     -4.4,
+     "h",
+     2.4
+    ],
+    [
+     -1.8,
+     -6.6,
+     "v",
+     1.5
+    ],
+    [
+     1.8,
+     -6.6,
+     "v",
+     1.5
+    ],
+    [
+     -1.8,
+     -11,
+     "v",
+     1.5
+    ],
+    [
+     1.8,
+     -11,
+     "v",
+     1.5
+    ]
+   ],
+   "gente": [
+    {
+     "cuarto": "DORMITORIO PRINCIPAL",
+     "rol": "vecino",
+     "cantidad": 1,
+     "frases": [
+      "¡NO ES HORARIO PARA VISITAS!"
+     ]
+    }
+   ],
+   "botin": [
+    {
+     "cuarto": "DORMITORIO PRINCIPAL",
+     "nombre": "CAJA DE AHORROS",
+     "monto": 500
+    }
+   ]
+  },
+  {
+   "nombre": "DEPARTAMENTO CON BALCÓN CERRADO",
+   "cuartos": [
+    {
+     "uso": "pasillo",
+     "nombre": "DISTRIBUIDOR",
+     "rect": [
+      -1.8,
+      1.8,
+      -17.7,
+      -4.4
+     ]
+    },
+    {
+     "uso": "living",
+     "nombre": "LIVING COMEDOR",
+     "rect": [
+      -6.3,
+      -1.8,
+      -8.8,
+      -4.4
+     ]
+    },
+    {
+     "uso": "cocina",
+     "nombre": "COCINA",
+     "rect": [
+      1.8,
+      6.3,
+      -8.8,
+      -4.4
+     ]
+    },
+    {
+     "uso": "dormitorio",
+     "nombre": "DORMITORIO",
+     "rect": [
+      -6.3,
+      -1.8,
+      -13.2,
+      -8.8
+     ]
+    },
+    {
+     "uso": "bano",
+     "nombre": "BAÑO",
+     "rect": [
+      1.8,
+      6.3,
+      -13.2,
+      -8.8
+     ]
+    },
+    {
+     "uso": "deposito",
+     "nombre": "BALCÓN CERRADO",
+     "rect": [
+      -6.3,
+      -1.8,
+      -17.7,
+      -13.2
+     ]
+    }
+   ],
+   "puertas": [
+    [
+     0,
+     -4.4,
+     "h",
+     2.4
+    ],
+    [
+     -1.8,
+     -6.6,
+     "v",
+     1.5
+    ],
+    [
+     1.8,
+     -6.6,
+     "v",
+     1.5
+    ],
+    [
+     -1.8,
+     -11,
+     "v",
+     1.5
+    ],
+    [
+     1.8,
+     -11,
+     "v",
+     1.5
+    ],
+    [
+     -1.8,
+     -15.5,
+     "v",
+     1.5
+    ]
+   ],
+   "gente": [
+    {
+     "cuarto": "LIVING COMEDOR",
+     "rol": "vecino",
+     "cantidad": 2,
+     "frases": [
+      "¡ESTAMOS VIENDO LA TELE!",
+      "¡CERRÁ QUE ENTRA FRÍO!"
+     ]
+    }
+   ],
+   "botin": [
+    {
+     "cuarto": "DORMITORIO",
+     "nombre": "JOYERO ANTIGUO",
+     "monto": 700
+    }
+   ]
+  },
+  {
+   "nombre": "ENTRADA DE MONOBLOCK",
+   "cuartos": [
+    {
+     "uso": "pasillo",
+     "nombre": "PASILLO PB",
+     "rect": [
+      -1.8,
+      1.8,
+      -13.2,
+      -4.4
+     ]
+    },
+    {
+     "uso": "depto",
+     "nombre": "DEPTO PB A",
+     "rect": [
+      -6.3,
+      -1.8,
+      -8.8,
+      -4.4
+     ]
+    },
+    {
+     "uso": "depto",
+     "nombre": "DEPTO PB B",
+     "rect": [
+      1.8,
+      6.3,
+      -8.8,
+      -4.4
+     ]
+    },
+    {
+     "uso": "depto",
+     "nombre": "DEPTO PB C",
+     "rect": [
+      -6.3,
+      -1.8,
+      -13.2,
+      -8.8
+     ]
+    },
+    {
+     "uso": "escalera",
+     "nombre": "ESCALERA COMUNITARIA",
+     "rect": [
+      -1.8,
+      1.8,
+      -19.2,
+      -13.2
+     ],
+     "sube": "-z"
+    },
+    {
+     "uso": "pasillo",
+     "nombre": "PASILLO PRIMER PISO",
+     "rect": [
+      -1.8,
+      1.8,
+      -28.2,
+      -19.2
+     ],
+     "nivel": 1
+    },
+    {
+     "uso": "depto",
+     "nombre": "DEPTO 1 A",
+     "rect": [
+      -6.3,
+      -1.8,
+      -23.7,
+      -19.2
+     ],
+     "nivel": 1
+    },
+    {
+     "uso": "depto",
+     "nombre": "DEPTO 1 B",
+     "rect": [
+      1.8,
+      6.3,
+      -23.7,
+      -19.2
+     ],
+     "nivel": 1
+    },
+    {
+     "uso": "depto",
+     "nombre": "DEPTO 1 C",
+     "rect": [
+      -6.3,
+      -1.8,
+      -28.2,
+      -23.7
+     ],
+     "nivel": 1
+    },
+    {
+     "uso": "escalera",
+     "nombre": "ESCALERA A SEGUNDO PISO",
+     "rect": [
+      -1.8,
+      1.8,
+      -34.2,
+      -28.2
+     ],
+     "nivel": 1,
+     "sube": "-z"
+    },
+    {
+     "uso": "pasillo",
+     "nombre": "PASILLO SEGUNDO PISO",
+     "rect": [
+      -1.8,
+      1.8,
+      -43.2,
+      -34.2
+     ],
+     "nivel": 2
+    },
+    {
+     "uso": "depto",
+     "nombre": "DEPTO 2 A",
+     "rect": [
+      -6.3,
+      -1.8,
+      -38.7,
+      -34.2
+     ],
+     "nivel": 2
+    },
+    {
+     "uso": "depto",
+     "nombre": "DEPTO 2 B",
+     "rect": [
+      1.8,
+      6.3,
+      -38.7,
+      -34.2
+     ],
+     "nivel": 2
+    }
+   ],
+   "puertas": [
+    [
+     0,
+     -4.4,
+     "h",
+     2.4
+    ],
+    [
+     -1.8,
+     -6.6,
+     "v",
+     1.5
+    ],
+    [
+     1.8,
+     -6.6,
+     "v",
+     1.5
+    ],
+    [
+     -1.8,
+     -11,
+     "v",
+     1.5
+    ],
+    [
+     0,
+     -13.2,
+     "h",
+     3.4
+    ],
+    [
+     0,
+     -19.2,
+     "h",
+     3.4
+    ],
+    [
+     -1.8,
+     -21.45,
+     "v",
+     1.5
+    ],
+    [
+     1.8,
+     -21.45,
+     "v",
+     1.5
+    ],
+    [
+     -1.8,
+     -25.95,
+     "v",
+     1.5
+    ],
+    [
+     0,
+     -28.2,
+     "h",
+     3.4
+    ],
+    [
+     0,
+     -34.2,
+     "h",
+     3.4
+    ],
+    [
+     -1.8,
+     -36.45,
+     "v",
+     1.5
+    ],
+    [
+     1.8,
+     -36.45,
+     "v",
+     1.5
+    ]
+   ],
+   "gente": [
+    {
+     "cuarto": "DEPTO PB A",
+     "rol": "vecino",
+     "cantidad": 1,
+     "frases": [
+      "¡NO ME ROMPAS LAS PELOTAS!"
+     ]
+    },
+    {
+     "cuarto": "DEPTO 1 B",
+     "rol": "vecino",
+     "cantidad": 2,
+     "frases": [
+      "¡ESTAMOS ALQUILANDO, NO MOLESTES!"
+     ]
+    },
+    {
+     "cuarto": "DEPTO 2 A",
+     "rol": "vecino",
+     "cantidad": 1,
+     "frases": [
+      "¡OTRA VEZ SE ROMPIÓ EL ASCENSOR!"
+     ]
+    }
+   ],
+   "botin": [
+    {
+     "cuarto": "DEPTO 2 A",
+     "nombre": "CAJA DE AHORROS DEL VECINO",
+     "monto": 850
+    }
+   ]
+  }
+ ],
+ "edificio": [
+  {
+   "nombre": "Edificio con planta alta",
+   "cuartos": [
+    {
+     "uso": "pasillo",
+     "nombre": "PASILLO",
+     "rect": [
+      -2,
+      2,
+      -16.725,
+      -4.725
+     ],
+     "piso": "checker"
+    },
+    {
+     "uso": "depto",
+     "nombre": "DEPTO. A",
+     "rect": [
+      -6.75,
+      -2,
+      -10.725,
+      -4.725
+     ]
+    },
+    {
+     "uso": "depto",
+     "nombre": "DEPTO. B",
+     "rect": [
+      2,
+      6.75,
+      -10.725,
+      -4.725
+     ]
+    },
+    {
+     "uso": "expensas",
+     "nombre": "ADMINISTRACIÓN",
+     "rect": [
+      -6.75,
+      -2,
+      -16.725,
+      -10.725
+     ]
+    },
+    {
+     "uso": "lavadero",
+     "nombre": "LAVADERO",
+     "rect": [
+      2,
+      6.75,
+      -16.725,
+      -10.725
+     ]
+    },
+    {
+     "uso": "escalera",
+     "nombre": "ESCALERA",
+     "rect": [
+      -2,
+      2,
+      -22.725,
+      -16.725
+     ],
+     "sube": "-z"
+    },
+    {
+     "uso": "pasillo",
+     "nombre": "PRIMER PISO",
+     "rect": [
+      -2,
+      2,
+      -34.725,
+      -22.725
+     ],
+     "piso": "checker",
+     "nivel": 1
+    },
+    {
+     "uso": "depto",
+     "nombre": "DEPTO. C",
+     "rect": [
+      -6.75,
+      -2,
+      -28.725,
+      -22.725
+     ],
+     "nivel": 1
+    },
+    {
+     "uso": "depto",
+     "nombre": "DEPTO. D",
+     "rect": [
+      2,
+      6.75,
+      -28.725,
+      -22.725
+     ],
+     "nivel": 1
+    },
+    {
+     "uso": "depto",
+     "nombre": "DEPTO. E",
+     "rect": [
+      -6.75,
+      -2,
+      -34.725,
+      -28.725
+     ],
+     "nivel": 1
+    },
+    {
+     "uso": "terraza",
+     "nombre": "TERRAZA",
+     "rect": [
+      2,
+      6.75,
+      -34.725,
+      -28.725
+     ],
+     "nivel": 1,
+     "piso": "terra"
+    }
+   ],
+   "puertas": [
+    [
+     0,
+     -4.725,
+     "h",
+     2.4
+    ],
+    [
+     -2,
+     -7.7,
+     "v",
+     1.5
+    ],
+    [
+     2,
+     -7.7,
+     "v",
+     1.5
+    ],
+    [
+     -2,
+     -13.7,
+     "v",
+     1.5
+    ],
+    [
+     2,
+     -13.7,
+     "v",
+     1.5
+    ],
+    [
+     0,
+     -16.725,
+     "h",
+     3.4
+    ],
+    [
+     0,
+     -22.725,
+     "h",
+     3.4
+    ],
+    [
+     -2,
+     -25.7,
+     "v",
+     1.5
+    ],
+    [
+     2,
+     -25.7,
+     "v",
+     1.5
+    ],
+    [
+     -2,
+     -31.7,
+     "v",
+     1.5
+    ],
+    [
+     2,
+     -31.7,
+     "v",
+     1.8
+    ]
+   ]
+  },
+  {
+   "nombre": "CONSORCIO CON PATIO INTERNO",
+   "cuartos": [
+    {
+     "uso": "pasillo",
+     "nombre": "PASILLO PB",
+     "rect": [
+      -1.8,
+      1.8,
+      -13.8,
+      -4.8
+     ],
+     "piso": "checker"
+    },
+    {
+     "uso": "expensas",
+     "nombre": "ADMINISTRACIÓN",
+     "rect": [
+      -6.3,
+      -1.8,
+      -9.3,
+      -4.8
+     ]
+    },
+    {
+     "uso": "depto",
+     "nombre": "DEPTO A",
+     "rect": [
+      1.8,
+      6.3,
+      -9.3,
+      -4.8
+     ]
+    },
+    {
+     "uso": "patio",
+     "nombre": "PATIO DE AIRE Y LUZ",
+     "rect": [
+      -6.3,
+      -1.8,
+      -13.8,
+      -9.3
+     ],
+     "piso": "terra"
+    },
+    {
+     "uso": "depto",
+     "nombre": "DEPTO B",
+     "rect": [
+      1.8,
+      6.3,
+      -13.8,
+      -9.3
+     ]
+    },
+    {
+     "uso": "escalera",
+     "nombre": "ESCALERA AL PRIMER PISO",
+     "rect": [
+      -1.8,
+      1.8,
+      -19.8,
+      -13.8
+     ],
+     "sube": "-z"
+    },
+    {
+     "uso": "pasillo",
+     "nombre": "PALIER PRIMER PISO",
+     "rect": [
+      -1.8,
+      1.8,
+      -28.8,
+      -19.8
+     ],
+     "nivel": 1
+    },
+    {
+     "uso": "depto",
+     "nombre": "DEPTO C",
+     "rect": [
+      -6.3,
+      -1.8,
+      -24.3,
+      -19.8
+     ],
+     "nivel": 1
+    },
+    {
+     "uso": "depto",
+     "nombre": "DEPTO D",
+     "rect": [
+      1.8,
+      6.3,
+      -24.3,
+      -19.8
+     ],
+     "nivel": 1
+    }
+   ],
+   "puertas": [
+    [
+     0,
+     -4.8,
+     "h",
+     2.4
+    ],
+    [
+     -1.8,
+     -7.05,
+     "v",
+     1.5
+    ],
+    [
+     1.8,
+     -7.05,
+     "v",
+     1.5
+    ],
+    [
+     -1.8,
+     -11.55,
+     "v",
+     1.5
+    ],
+    [
+     1.8,
+     -11.55,
+     "v",
+     1.5
+    ],
+    [
+     0,
+     -13.8,
+     "h",
+     3.4
+    ],
+    [
+     0,
+     -19.8,
+     "h",
+     3.4
+    ],
+    [
+     -1.8,
+     -22.05,
+     "v",
+     1.5
+    ],
+    [
+     1.8,
+     -22.05,
+     "v",
+     1.5
+    ]
+   ],
+   "gente": [
+    {
+     "cuarto": "ADMINISTRACIÓN",
+     "rol": "empleado",
+     "cantidad": 1,
+     "frases": [
+      "LAS EXPENSAS SE PAGAN DEL 1 AL 10",
+      "SI NO PAGÁS, NO ME MIRES A MÍ"
+     ]
+    },
+    {
+     "cuarto": "DEPTO A",
+     "rol": "vecino",
+     "cantidad": 1,
+     "frases": [
+      "¿OTRA VEZ SE CORTÓ EL AGUA?"
+     ]
+    }
+   ],
+   "botin": [
+    {
+     "cuarto": "ADMINISTRACIÓN",
+     "nombre": "CAJA DE EXPENSAS",
+     "monto": 1200
+    }
+   ]
+  },
+  {
+   "nombre": "EDIFICIO CON COCHERA",
+   "cuartos": [
+    {
+     "uso": "pasillo",
+     "nombre": "CIRCULACIÓN PB",
+     "rect": [
+      -1.8,
+      1.8,
+      -13.8,
+      -4.8
+     ]
+    },
+    {
+     "uso": "garage",
+     "nombre": "COCHERA",
+     "rect": [
+      -6.3,
+      -1.8,
+      -9.3,
+      -4.8
+     ],
+     "piso": "concreto"
+    },
+    {
+     "uso": "porteria",
+     "nombre": "PORTERÍA",
+     "rect": [
+      1.8,
+      6.3,
+      -9.3,
+      -4.8
+     ]
+    },
+    {
+     "uso": "deposito",
+     "nombre": "DEPÓSITO DE MANTENIMIENTO",
+     "rect": [
+      -6.3,
+      -1.8,
+      -13.8,
+      -9.3
+     ],
+     "piso": "concreto"
+    },
+    {
+     "uso": "escalera",
+     "nombre": "ESCALERA PRINCIPAL",
+     "rect": [
+      -1.8,
+      1.8,
+      -19.8,
+      -13.8
+     ],
+     "sube": "-z"
+    },
+    {
+     "uso": "pasillo",
+     "nombre": "PALIER SUPERIOR",
+     "rect": [
+      -1.8,
+      1.8,
+      -28.8,
+      -19.8
+     ],
+     "nivel": 1
+    },
+    {
+     "uso": "depto",
+     "nombre": "DEPARTAMENTO 1",
+     "rect": [
+      -6.3,
+      -1.8,
+      -24.3,
+      -19.8
+     ],
+     "nivel": 1
+    },
+    {
+     "uso": "depto",
+     "nombre": "DEPARTAMENTO 2",
+     "rect": [
+      1.8,
+      6.3,
+      -24.3,
+      -19.8
+     ],
+     "nivel": 1
+    }
+   ],
+   "puertas": [
+    [
+     0,
+     -4.8,
+     "h",
+     2.4
+    ],
+    [
+     -1.8,
+     -7.05,
+     "v",
+     1.5
+    ],
+    [
+     1.8,
+     -7.05,
+     "v",
+     1.5
+    ],
+    [
+     -1.8,
+     -11.55,
+     "v",
+     1.5
+    ],
+    [
+     0,
+     -13.8,
+     "h",
+     3.4
+    ],
+    [
+     0,
+     -19.8,
+     "h",
+     3.4
+    ],
+    [
+     -1.8,
+     -22.05,
+     "v",
+     1.5
+    ],
+    [
+     1.8,
+     -22.05,
+     "v",
+     1.5
+    ]
+   ],
+   "gente": [
+    {
+     "cuarto": "PORTERÍA",
+     "rol": "empleado",
+     "cantidad": 1,
+     "frases": [
+      "¿A QUÉ DEPARTAMENTO VA?",
+      "EL ENCARGADO NO ESTÁ, VOLVÉ MÁS TARDE"
+     ]
+    },
+    {
+     "cuarto": "COCHERA",
+     "rol": "vecino",
+     "cantidad": 1,
+     "frases": [
+      "¡NO ME TOQUES EL AUTO!"
+     ]
+    }
+   ],
+   "botin": [
+    {
+     "cuarto": "PORTERÍA",
+     "nombre": "LLAVERO DEL EDIFICIO",
+     "monto": 100
+    },
+    {
+     "cuarto": "DEPÓSITO DE MANTENIMIENTO",
+     "nombre": "CAJA DE HERRAMIENTAS",
+     "monto": 300
+    }
+   ]
+  },
+  {
+   "nombre": "EDIFICIO CON LOCAL Y DEPARTAMENTO TOMADO",
+   "cuartos": [
+    {
+     "uso": "pasillo",
+     "nombre": "PASILLO PB",
+     "rect": [
+      -1.8,
+      1.8,
+      -13.8,
+      -4.8
+     ]
+    },
+    {
+     "uso": "local",
+     "nombre": "LOCAL CERRADO",
+     "rect": [
+      -6.3,
+      -1.8,
+      -9.3,
+      -4.8
+     ]
+    },
+    {
+     "uso": "depto",
+     "nombre": "DEPTO PB",
+     "rect": [
+      1.8,
+      6.3,
+      -9.3,
+      -4.8
+     ]
+    },
+    {
+     "uso": "deposito",
+     "nombre": "DEPÓSITO DEL LOCAL",
+     "rect": [
+      -6.3,
+      -1.8,
+      -13.8,
+      -9.3
+     ],
+     "piso": "terra"
+    },
+    {
+     "uso": "escalera",
+     "nombre": "ESCALERA",
+     "rect": [
+      -1.8,
+      1.8,
+      -19.8,
+      -13.8
+     ],
+     "sube": "-z"
+    },
+    {
+     "uso": "pasillo",
+     "nombre": "PASILLO PRIMER PISO",
+     "rect": [
+      -1.8,
+      1.8,
+      -33.3,
+      -19.8
+     ],
+     "nivel": 1
+    },
+    {
+     "uso": "depto",
+     "nombre": "DEPARTAMENTO TOMADO",
+     "rect": [
+      -6.3,
+      -1.8,
+      -24.3,
+      -19.8
+     ],
+     "nivel": 1,
+     "tomado": true
+    },
+    {
+     "uso": "depto",
+     "nombre": "DEPTO VECINO",
+     "rect": [
+      1.8,
+      6.3,
+      -24.3,
+      -19.8
+     ],
+     "nivel": 1
+    },
+    {
+     "uso": "terraza",
+     "nombre": "TERRAZA DE SERVICIO",
+     "rect": [
+      -6.3,
+      -1.8,
+      -33.3,
+      -28.8
+     ],
+     "nivel": 1,
+     "piso": "terra"
+    }
+   ],
+   "puertas": [
+    [
+     0,
+     -4.8,
+     "h",
+     2.4
+    ],
+    [
+     -1.8,
+     -7.05,
+     "v",
+     1.5
+    ],
+    [
+     1.8,
+     -7.05,
+     "v",
+     1.5
+    ],
+    [
+     -1.8,
+     -11.55,
+     "v",
+     1.5
+    ],
+    [
+     0,
+     -13.8,
+     "h",
+     3.4
+    ],
+    [
+     0,
+     -19.8,
+     "h",
+     3.4
+    ],
+    [
+     -1.8,
+     -22.05,
+     "v",
+     1.5
+    ],
+    [
+     1.8,
+     -22.05,
+     "v",
+     1.5
+    ],
+    [
+     -1.8,
+     -30.8,
+     "v",
+     1.5
+    ]
+   ],
+   "gente": [
+    {
+     "cuarto": "DEPARTAMENTO TOMADO",
+     "rol": "guardia",
+     "cantidad": 2,
+     "frases": [
+      "¡ESTE DEPARTAMENTO ESTÁ OCUPADO!",
+      "¡ANDÁ A MOLESTAR A OTRO!"
+     ]
+    },
+    {
+     "cuarto": "DEPTO VECINO",
+     "rol": "vecino",
+     "cantidad": 1,
+     "frases": [
+      "¡HACE MESES QUE NO PAGAN LAS EXPENSAS!"
+     ]
+    }
+   ],
+   "botin": [
+    {
+     "cuarto": "LOCAL CERRADO",
+     "nombre": "CAJA REGISTRADORA VIEJA",
+     "monto": 450
+    },
+    {
+     "cuarto": "DEPARTAMENTO TOMADO",
+     "nombre": "BOLSO CON PLATA",
+     "monto": 1600
+    }
+   ]
+  },
+  {
+   "nombre": "EDIFICIO CON SALA DE MÁQUINAS",
+   "cuartos": [
+    {
+     "uso": "pasillo",
+     "nombre": "PASILLO PB",
+     "rect": [
+      -1.8,
+      1.8,
+      -13.8,
+      -4.8
+     ]
+    },
+    {
+     "uso": "depto",
+     "nombre": "DEPTO PB A",
+     "rect": [
+      -6.3,
+      -1.8,
+      -9.3,
+      -4.8
+     ]
+    },
+    {
+     "uso": "depto",
+     "nombre": "DEPTO PB B",
+     "rect": [
+      1.8,
+      6.3,
+      -9.3,
+      -4.8
+     ]
+    },
+    {
+     "uso": "sala_de_maquinas",
+     "nombre": "SALA DE MÁQUINAS",
+     "rect": [
+      -6.3,
+      -1.8,
+      -13.8,
+      -9.3
+     ],
+     "piso": "concreto",
+     "privado": "¡EY! ¡A LA SALA DE MÁQUINAS NO SE PUEDE PASAR!"
+    },
+    {
+     "uso": "escalera",
+     "nombre": "ESCALERA PB A PISO 1",
+     "rect": [
+      -1.8,
+      1.8,
+      -19.8,
+      -13.8
+     ],
+     "sube": "-z"
+    },
+    {
+     "uso": "pasillo",
+     "nombre": "PALIER PISO 1",
+     "rect": [
+      -1.8,
+      1.8,
+      -28.8,
+      -19.8
+     ],
+     "nivel": 1
+    },
+    {
+     "uso": "depto",
+     "nombre": "DEPTO 1 A",
+     "rect": [
+      -6.3,
+      -1.8,
+      -24.3,
+      -19.8
+     ],
+     "nivel": 1
+    },
+    {
+     "uso": "depto",
+     "nombre": "DEPTO 1 B",
+     "rect": [
+      1.8,
+      6.3,
+      -24.3,
+      -19.8
+     ],
+     "nivel": 1
+    },
+    {
+     "uso": "escalera",
+     "nombre": "ESCALERA PISO 1 A PISO 2",
+     "rect": [
+      -1.8,
+      1.8,
+      -34.8,
+      -28.8
+     ],
+     "nivel": 1,
+     "sube": "-z"
+    },
+    {
+     "uso": "pasillo",
+     "nombre": "PALIER PISO 2",
+     "rect": [
+      -1.8,
+      1.8,
+      -43.8,
+      -34.8
+     ],
+     "nivel": 2
+    },
+    {
+     "uso": "depto",
+     "nombre": "DEPTO 2 A",
+     "rect": [
+      -6.3,
+      -1.8,
+      -39.3,
+      -34.8
+     ],
+     "nivel": 2
+    },
+    {
+     "uso": "terraza",
+     "nombre": "TERRAZA SUPERIOR",
+     "rect": [
+      1.8,
+      6.3,
+      -43.8,
+      -34.8
+     ],
+     "nivel": 2,
+     "piso": "terra"
+    }
+   ],
+   "puertas": [
+    [
+     0,
+     -4.8,
+     "h",
+     2.4
+    ],
+    [
+     -1.8,
+     -7.05,
+     "v",
+     1.5
+    ],
+    [
+     1.8,
+     -7.05,
+     "v",
+     1.5
+    ],
+    [
+     -1.8,
+     -11.55,
+     "v",
+     1.5
+    ],
+    [
+     0,
+     -13.8,
+     "h",
+     3.4
+    ],
+    [
+     0,
+     -19.8,
+     "h",
+     3.4
+    ],
+    [
+     -1.8,
+     -22.05,
+     "v",
+     1.5
+    ],
+    [
+     1.8,
+     -22.05,
+     "v",
+     1.5
+    ],
+    [
+     0,
+     -28.8,
+     "h",
+     3.4
+    ],
+    [
+     0,
+     -34.8,
+     "h",
+     3.4
+    ],
+    [
+     -1.8,
+     -37.05,
+     "v",
+     1.5
+    ],
+    [
+     1.8,
+     -39.3,
+     "v",
+     1.5
+    ]
+   ],
+   "gente": [
+    {
+     "cuarto": "SALA DE MÁQUINAS",
+     "rol": "empleado",
+     "cantidad": 1,
+     "frases": [
+      "¡NO TOQUES EL TABLERO!",
+      "¡ESTO NO ES UN JUGUETE!"
+     ]
+    },
+    {
+     "cuarto": "DEPTO 1 A",
+     "rol": "vecino",
+     "cantidad": 1,
+     "frases": [
+      "¡EL ASCENSOR NO ANDA DESDE HACE DOS SEMANAS!"
+     ]
+    }
+   ],
+   "botin": [
+    {
+     "cuarto": "SALA DE MÁQUINAS",
+     "nombre": "CAJA DE REPUESTOS",
+     "monto": 500
+    },
+    {
+     "cuarto": "DEPTO 2 A",
+     "nombre": "RELOJ DE COLECCIÓN",
+     "monto": 1100
+    }
+   ]
+  }
+ ],
+ "comisaria": [
+  {
+   "nombre": "COMISARÍA DE BARRIO",
+   "cuartos": [
+    {
+     "uso": "pasillo",
+     "nombre": "PASILLO DE ACCESO",
+     "rect": [
+      -1.8,
+      1.8,
+      -13.5,
+      -4.5
+     ],
+     "piso": "marble"
+    },
+    {
+     "uso": "oficina",
+     "nombre": "OFICINA DE DENUNCIAS",
+     "rect": [
+      -6.3,
+      -1.8,
+      -9,
+      -4.5
+     ]
+    },
+    {
+     "uso": "oficina_comisario",
+     "nombre": "DESPACHO DEL COMISARIO",
+     "rect": [
+      1.8,
+      6.3,
+      -9,
+      -4.5
+     ],
+     "piso": "marble"
+    },
+    {
+     "uso": "archivo",
+     "nombre": "ARCHIVO POLICIAL",
+     "rect": [
+      -6.3,
+      -1.8,
+      -13.5,
+      -9
+     ]
+    },
+    {
+     "uso": "pasillo",
+     "nombre": "PASILLO DE DETENCIÓN",
+     "rect": [
+      -1.8,
+      1.8,
+      -22.5,
+      -13.5
+     ]
+    },
+    {
+     "uso": "calabozo",
+     "nombre": "CELDA 1",
+     "rect": [
+      -6.3,
+      -1.8,
+      -18,
+      -13.5
+     ],
+     "piso": "terra"
+    },
+    {
+     "uso": "calabozo",
+     "nombre": "CELDA 2",
+     "rect": [
+      1.8,
+      6.3,
+      -18,
+      -13.5
+     ],
+     "piso": "terra"
+    },
+    {
+     "uso": "armeria",
+     "nombre": "ARMERÍA",
+     "rect": [
+      -6.3,
+      -1.8,
+      -22.5,
+      -18
+     ]
+    },
+    {
+     "uso": "vestuario",
+     "nombre": "VESTUARIO POLICIAL",
+     "rect": [
+      1.8,
+      6.3,
+      -22.5,
+      -18
+     ],
+     "piso": "checker"
+    }
+   ],
+   "puertas": [
+    [
+     0,
+     -4.5,
+     "h",
+     2.4
+    ],
+    [
+     -1.8,
+     -6.75,
+     "v",
+     1.5
+    ],
+    [
+     1.8,
+     -6.75,
+     "v",
+     1.5
+    ],
+    [
+     -1.8,
+     -11.25,
+     "v",
+     1.5
+    ],
+    [
+     0,
+     -13.5,
+     "h",
+     2.4
+    ],
+    [
+     -1.8,
+     -15.75,
+     "v",
+     1.5
+    ],
+    [
+     1.8,
+     -15.75,
+     "v",
+     1.5
+    ],
+    [
+     -1.8,
+     -20.25,
+     "v",
+     1.5
+    ],
+    [
+     1.8,
+     -20.25,
+     "v",
+     1.5
+    ]
+   ],
+   "gente": [
+    {
+     "cuarto": "OFICINA DE DENUNCIAS",
+     "rol": "policia",
+     "cantidad": 1,
+     "frases": [
+      "¿QUÉ PASÓ, VECINO?",
+      "HACÉ LA DENUNCIA Y ESPERÁ"
+     ]
+    },
+    {
+     "cuarto": "CELDA 1",
+     "rol": "preso",
+     "cantidad": 1,
+     "frases": [
+      "¡SOY INOCENTE!",
+      "¡QUIERO HACER UNA LLAMADA!"
+     ]
+    },
+    {
+     "cuarto": "CELDA 2",
+     "rol": "preso",
+     "cantidad": 2,
+     "frases": [
+      "¡YO NO FUI!"
+     ]
+    }
+   ],
+   "botin": [
+    {
+     "cuarto": "DESPACHO DEL COMISARIO",
+     "nombre": "CAJA FUERTE DEL COMISARIO",
+     "monto": 2500
+    }
+   ]
+  },
+  {
+   "nombre": "COMISARÍA CON OFICINAS SUPERIORES",
+   "cuartos": [
+    {
+     "uso": "pasillo",
+     "nombre": "PASILLO PB",
+     "rect": [
+      -1.8,
+      1.8,
+      -13.5,
+      -4.5
+     ]
+    },
+    {
+     "uso": "mesa_de_entradas",
+     "nombre": "MESA DE ENTRADAS",
+     "rect": [
+      -6.3,
+      -1.8,
+      -9,
+      -4.5
+     ]
+    },
+    {
+     "uso": "oficina",
+     "nombre": "OFICINA DE GUARDIA",
+     "rect": [
+      1.8,
+      6.3,
+      -9,
+      -4.5
+     ]
+    },
+    {
+     "uso": "calabozo",
+     "nombre": "CELDA DE DETENCIÓN",
+     "rect": [
+      -6.3,
+      -1.8,
+      -13.5,
+      -9
+     ],
+     "piso": "terra"
+    },
+    {
+     "uso": "armeria",
+     "nombre": "ARMERÍA",
+     "rect": [
+      1.8,
+      6.3,
+      -13.5,
+      -9
+     ]
+    },
+    {
+     "uso": "escalera",
+     "nombre": "ESCALERA A PLANTA ALTA",
+     "rect": [
+      -1.8,
+      1.8,
+      -19.5,
+      -13.5
+     ],
+     "sube": "-z"
+    },
+    {
+     "uso": "pasillo",
+     "nombre": "PASILLO SUPERIOR",
+     "rect": [
+      -1.8,
+      1.8,
+      -28.5,
+      -19.5
+     ],
+     "nivel": 1
+    },
+    {
+     "uso": "oficina_comisario",
+     "nombre": "DESPACHO DEL COMISARIO",
+     "rect": [
+      -6.3,
+      -1.8,
+      -24,
+      -19.5
+     ],
+     "nivel": 1,
+     "piso": "marble"
+    },
+    {
+     "uso": "archivo",
+     "nombre": "ARCHIVO CENTRAL",
+     "rect": [
+      1.8,
+      6.3,
+      -24,
+      -19.5
+     ],
+     "nivel": 1
+    },
+    {
+     "uso": "sala",
+     "nombre": "SALA DE REUNIONES",
+     "rect": [
+      -6.3,
+      -1.8,
+      -28.5,
+      -24
+     ],
+     "nivel": 1
+    },
+    {
+     "uso": "vestuario",
+     "nombre": "VESTUARIO",
+     "rect": [
+      1.8,
+      6.3,
+      -28.5,
+      -24
+     ],
+     "nivel": 1,
+     "piso": "checker"
+    }
+   ],
+   "puertas": [
+    [
+     0,
+     -4.5,
+     "h",
+     2.4
+    ],
+    [
+     -1.8,
+     -6.75,
+     "v",
+     1.5
+    ],
+    [
+     1.8,
+     -6.75,
+     "v",
+     1.5
+    ],
+    [
+     -1.8,
+     -11.25,
+     "v",
+     1.5
+    ],
+    [
+     1.8,
+     -11.25,
+     "v",
+     1.5
+    ],
+    [
+     0,
+     -13.5,
+     "h",
+     3.4
+    ],
+    [
+     0,
+     -19.5,
+     "h",
+     3.4
+    ],
+    [
+     -1.8,
+     -21.75,
+     "v",
+     1.5
+    ],
+    [
+     1.8,
+     -21.75,
+     "v",
+     1.5
+    ],
+    [
+     -1.8,
+     -26.25,
+     "v",
+     1.5
+    ],
+    [
+     1.8,
+     -26.25,
+     "v",
+     1.5
+    ]
+   ],
+   "gente": [
+    {
+     "cuarto": "OFICINA DE GUARDIA",
+     "rol": "policia",
+     "cantidad": 2,
+     "frases": [
+      "IDENTIFÍQUESE, POR FAVOR",
+      "ACÁ NO PUEDE PASAR"
+     ]
+    },
+    {
+     "cuarto": "CELDA DE DETENCIÓN",
+     "rol": "preso",
+     "cantidad": 2,
+     "frases": [
+      "¡SOY INOCENTE!"
+     ]
+    }
+   ],
+   "botin": [
+    {
+     "cuarto": "DESPACHO DEL COMISARIO",
+     "nombre": "CAJA FUERTE",
+     "monto": 3000
+    }
+   ]
+  },
+  {
+   "nombre": "COMISARÍA DE SEGURIDAD REFORZADA",
+   "cuartos": [
+    {
+     "uso": "pasillo",
+     "nombre": "PASILLO PRINCIPAL",
+     "rect": [
+      -1.8,
+      1.8,
+      -13.5,
+      -4.5
+     ]
+    },
+    {
+     "uso": "seguridad",
+     "nombre": "SALA DE MONITOREO",
+     "rect": [
+      -6.3,
+      -1.8,
+      -9,
+      -4.5
+     ]
+    },
+    {
+     "uso": "oficina_comisario",
+     "nombre": "OFICINA DEL COMISARIO",
+     "rect": [
+      1.8,
+      6.3,
+      -9,
+      -4.5
+     ]
+    },
+    {
+     "uso": "armeria",
+     "nombre": "ARMERÍA",
+     "rect": [
+      -6.3,
+      -1.8,
+      -13.5,
+      -9
+     ]
+    },
+    {
+     "uso": "pasillo",
+     "nombre": "PASILLO RESTRINGIDO",
+     "rect": [
+      -1.8,
+      1.8,
+      -22.5,
+      -13.5
+     ]
+    },
+    {
+     "uso": "sala_interrogatorios",
+     "nombre": "SALA DE INTERROGATORIOS",
+     "rect": [
+      -6.3,
+      -1.8,
+      -18,
+      -13.5
+     ]
+    },
+    {
+     "uso": "calabozo",
+     "nombre": "CELDA INDIVIDUAL",
+     "rect": [
+      1.8,
+      6.3,
+      -18,
+      -13.5
+     ],
+     "piso": "terra"
+    },
+    {
+     "uso": "vestuario",
+     "nombre": "VESTUARIO",
+     "rect": [
+      -6.3,
+      -1.8,
+      -22.5,
+      -18
+     ],
+     "piso": "checker"
+    },
+    {
+     "uso": "descanso",
+     "nombre": "SALA DE DESCANSO",
+     "rect": [
+      1.8,
+      6.3,
+      -22.5,
+      -18
+     ]
+    }
+   ],
+   "puertas": [
+    [
+     0,
+     -4.5,
+     "h",
+     2.4
+    ],
+    [
+     -1.8,
+     -6.75,
+     "v",
+     1.5
+    ],
+    [
+     1.8,
+     -6.75,
+     "v",
+     1.5
+    ],
+    [
+     -1.8,
+     -11.25,
+     "v",
+     1.5
+    ],
+    [
+     0,
+     -13.5,
+     "h",
+     2.4
+    ],
+    [
+     -1.8,
+     -15.75,
+     "v",
+     1.5
+    ],
+    [
+     1.8,
+     -15.75,
+     "v",
+     1.5
+    ],
+    [
+     -1.8,
+     -20.25,
+     "v",
+     1.5
+    ],
+    [
+     1.8,
+     -20.25,
+     "v",
+     1.5
+    ]
+   ],
+   "gente": [
+    {
+     "cuarto": "SALA DE DESCANSO",
+     "rol": "policia",
+     "cantidad": 2,
+     "frases": [
+      "¡ESTAMOS TOMANDO UN CAFÉ!",
+      "¿NO TENÉS NADA MEJOR QUE HACER?"
+     ]
+    },
+    {
+     "cuarto": "CELDA INDIVIDUAL",
+     "rol": "preso",
+     "cantidad": 1,
+     "frases": [
+      "¡QUIERO HABLAR CON MI ABOGADO!"
+     ]
+    }
+   ],
+   "botin": [
+    {
+     "cuarto": "OFICINA DEL COMISARIO",
+     "nombre": "CAJA FUERTE",
+     "monto": 2800
+    },
+    {
+     "cuarto": "SALA DE MONITOREO",
+     "nombre": "DISCO DE GRABACIONES",
+     "monto": 300
+    }
+   ]
+  }
+ ],
+ "mansion": [
+  {
+   "nombre": "MANSIÓN FAMILIAR CLÁSICA",
+   "cuartos": [
+    {
+     "uso": "pasillo",
+     "nombre": "GALERÍA PRINCIPAL",
+     "rect": [
+      -2,
+      2,
+      -19.5,
+      -7.5
+     ],
+     "piso": "marble"
+    },
+    {
+     "uso": "living",
+     "nombre": "LIVING PRINCIPAL",
+     "rect": [
+      -8,
+      -2,
+      -13.5,
+      -7.5
+     ],
+     "piso": "marble"
+    },
+    {
+     "uso": "comedor",
+     "nombre": "COMEDOR FORMAL",
+     "rect": [
+      2,
+      8,
+      -13.5,
+      -7.5
+     ],
+     "piso": "marble"
+    },
+    {
+     "uso": "estudio",
+     "nombre": "BIBLIOTECA",
+     "rect": [
+      -8,
+      -2,
+      -19.5,
+      -13.5
+     ],
+     "piso": "terra"
+    },
+    {
+     "uso": "cocina",
+     "nombre": "COCINA PRINCIPAL",
+     "rect": [
+      2,
+      8,
+      -19.5,
+      -13.5
+     ],
+     "piso": "terra"
+    },
+    {
+     "uso": "escalera",
+     "nombre": "ESCALERA PRINCIPAL",
+     "rect": [
+      -2,
+      2,
+      -25.5,
+      -19.5
+     ],
+     "sube": "-z"
+    },
+    {
+     "uso": "pasillo",
+     "nombre": "GALERÍA SUPERIOR",
+     "rect": [
+      -2,
+      2,
+      -37.5,
+      -25.5
+     ],
+     "nivel": 1,
+     "piso": "marble"
+    },
+    {
+     "uso": "dormitorio",
+     "nombre": "DORMITORIO PRINCIPAL",
+     "rect": [
+      -8,
+      -2,
+      -31.5,
+      -25.5
+     ],
+     "nivel": 1,
+     "piso": "marble"
+    },
+    {
+     "uso": "bano",
+     "nombre": "BAÑO PRINCIPAL",
+     "rect": [
+      2,
+      8,
+      -31.5,
+      -25.5
+     ],
+     "nivel": 1,
+     "piso": "marble"
+    },
+    {
+     "uso": "vestidor",
+     "nombre": "VESTIDOR",
+     "rect": [
+      -8,
+      -2,
+      -37.5,
+      -31.5
+     ],
+     "nivel": 1,
+     "piso": "marble"
+    }
+   ],
+   "puertas": [
+    [
+     0,
+     -7.5,
+     "h",
+     2.4
+    ],
+    [
+     -2,
+     -10.5,
+     "v",
+     1.5
+    ],
+    [
+     2,
+     -10.5,
+     "v",
+     1.5
+    ],
+    [
+     -2,
+     -16.5,
+     "v",
+     1.5
+    ],
+    [
+     2,
+     -16.5,
+     "v",
+     1.5
+    ],
+    [
+     0,
+     -19.5,
+     "h",
+     3.4
+    ],
+    [
+     0,
+     -25.5,
+     "h",
+     3.4
+    ],
+    [
+     -2,
+     -28.5,
+     "v",
+     1.5
+    ],
+    [
+     2,
+     -28.5,
+     "v",
+     1.5
+    ],
+    [
+     -2,
+     -34.5,
+     "v",
+     1.5
+    ]
+   ],
+   "gente": [
+    {
+     "cuarto": "LIVING PRINCIPAL",
+     "rol": "vecino",
+     "cantidad": 1,
+     "frases": [
+      "ESTA CASA PERTENECE A MI FAMILIA",
+      "¡NO TOQUES LAS ANTIGÜEDADES!"
+     ]
+    },
+    {
+     "cuarto": "DORMITORIO PRINCIPAL",
+     "rol": "vecino",
+     "cantidad": 1,
+     "frases": [
+      "¡SALÍ DE MI HABITACIÓN!"
+     ]
+    }
+   ],
+   "botin": [
+    {
+     "cuarto": "DORMITORIO PRINCIPAL",
+     "nombre": "CAJA FUERTE FAMILIAR",
+     "monto": 8500
+    }
+   ]
+  },
+  {
+   "nombre": "MANSIÓN CON SALÓN DE JUEGOS",
+   "cuartos": [
+    {
+     "uso": "pasillo",
+     "nombre": "GALERÍA PRINCIPAL",
+     "rect": [
+      -2,
+      2,
+      -19.5,
+      -7.5
+     ],
+     "piso": "marble"
+    },
+    {
+     "uso": "living",
+     "nombre": "SALA DE RECEPCIÓN",
+     "rect": [
+      -8,
+      -2,
+      -13.5,
+      -7.5
+     ],
+     "piso": "marble"
+    },
+    {
+     "uso": "comedor",
+     "nombre": "COMEDOR",
+     "rect": [
+      2,
+      8,
+      -13.5,
+      -7.5
+     ],
+     "piso": "marble"
+    },
+    {
+     "uso": "juegos",
+     "nombre": "SALA DE BILLAR",
+     "rect": [
+      -8,
+      -2,
+      -19.5,
+      -13.5
+     ],
+     "piso": "terra"
+    },
+    {
+     "uso": "bar",
+     "nombre": "BAR PRIVADO",
+     "rect": [
+      2,
+      8,
+      -19.5,
+      -13.5
+     ],
+     "piso": "terra"
+    },
+    {
+     "uso": "escalera",
+     "nombre": "ESCALERA PRINCIPAL",
+     "rect": [
+      -2,
+      2,
+      -25.5,
+      -19.5
+     ],
+     "sube": "-z"
+    },
+    {
+     "uso": "pasillo",
+     "nombre": "GALERÍA SUPERIOR",
+     "rect": [
+      -2,
+      2,
+      -37.5,
+      -25.5
+     ],
+     "nivel": 1,
+     "piso": "marble"
+    },
+    {
+     "uso": "dormitorio",
+     "nombre": "SUITE PRINCIPAL",
+     "rect": [
+      -8,
+      -2,
+      -31.5,
+      -25.5
+     ],
+     "nivel": 1,
+     "piso": "marble"
+    },
+    {
+     "uso": "bano",
+     "nombre": "BAÑO EN SUITE",
+     "rect": [
+      2,
+      8,
+      -31.5,
+      -25.5
+     ],
+     "nivel": 1,
+     "piso": "marble"
+    },
+    {
+     "uso": "pieza",
+     "nombre": "DORMITORIO DE HUÉSPEDES",
+     "rect": [
+      -8,
+      -2,
+      -37.5,
+      -31.5
+     ],
+     "nivel": 1,
+     "piso": "marble"
+    }
+   ],
+   "puertas": [
+    [
+     0,
+     -7.5,
+     "h",
+     2.4
+    ],
+    [
+     -2,
+     -10.5,
+     "v",
+     1.5
+    ],
+    [
+     2,
+     -10.5,
+     "v",
+     1.5
+    ],
+    [
+     -2,
+     -16.5,
+     "v",
+     1.5
+    ],
+    [
+     2,
+     -16.5,
+     "v",
+     1.5
+    ],
+    [
+     0,
+     -19.5,
+     "h",
+     3.4
+    ],
+    [
+     0,
+     -25.5,
+     "h",
+     3.4
+    ],
+    [
+     -2,
+     -28.5,
+     "v",
+     1.5
+    ],
+    [
+     2,
+     -28.5,
+     "v",
+     1.5
+    ],
+    [
+     -2,
+     -34.5,
+     "v",
+     1.5
+    ]
+   ],
+   "gente": [
+    {
+     "cuarto": "SALA DE BILLAR",
+     "rol": "vecino",
+     "cantidad": 2,
+     "frases": [
+      "¡ESTAMOS JUGANDO!",
+      "¡NO ME DISTRAIGAS!"
+     ]
+    },
+    {
+     "cuarto": "BAR PRIVADO",
+     "rol": "vecino",
+     "cantidad": 1,
+     "frases": [
+      "¡SERVITE ALGO Y CERRÁ LA PUERTA!"
+     ]
+    }
+   ],
+   "botin": [
+    {
+     "cuarto": "BAR PRIVADO",
+     "nombre": "CAJA DEL BAR",
+     "monto": 1500
+    },
+    {
+     "cuarto": "SUITE PRINCIPAL",
+     "nombre": "JOYERO DE LUJO",
+     "monto": 9000
+    }
+   ]
+  },
+  {
+   "nombre": "MANSIÓN ANTIGUA CON SECTOR PRIVADO",
+   "cuartos": [
+    {
+     "uso": "pasillo",
+     "nombre": "GALERÍA PRINCIPAL",
+     "rect": [
+      -2,
+      2,
+      -19.5,
+      -7.5
+     ],
+     "piso": "marble"
+    },
+    {
+     "uso": "living",
+     "nombre": "LIVING ANTIGUO",
+     "rect": [
+      -8,
+      -2,
+      -13.5,
+      -7.5
+     ],
+     "piso": "marble"
+    },
+    {
+     "uso": "comedor",
+     "nombre": "COMEDOR ANTIGUO",
+     "rect": [
+      2,
+      8,
+      -13.5,
+      -7.5
+     ],
+     "piso": "marble"
+    },
+    {
+     "uso": "estudio",
+     "nombre": "ESTUDIO PRIVADO",
+     "rect": [
+      -8,
+      -2,
+      -19.5,
+      -13.5
+     ],
+     "piso": "terra"
+    },
+    {
+     "uso": "archivo",
+     "nombre": "ARCHIVO DE LA FAMILIA",
+     "rect": [
+      2,
+      8,
+      -19.5,
+      -13.5
+     ],
+     "piso": "terra"
+    },
+    {
+     "uso": "escalera",
+     "nombre": "ESCALERA PRINCIPAL",
+     "rect": [
+      -2,
+      2,
+      -25.5,
+      -19.5
+     ],
+     "sube": "-z"
+    },
+    {
+     "uso": "pasillo",
+     "nombre": "GALERÍA SUPERIOR",
+     "rect": [
+      -2,
+      2,
+      -37.5,
+      -25.5
+     ],
+     "nivel": 1,
+     "piso": "marble"
+    },
+    {
+     "uso": "dormitorio",
+     "nombre": "DORMITORIO DEL PROPIETARIO",
+     "rect": [
+      -8,
+      -2,
+      -31.5,
+      -25.5
+     ],
+     "nivel": 1,
+     "piso": "marble"
+    },
+    {
+     "uso": "bano",
+     "nombre": "BAÑO ANTIGUO",
+     "rect": [
+      2,
+      8,
+      -31.5,
+      -25.5
+     ],
+     "nivel": 1,
+     "piso": "marble"
+    },
+    {
+     "uso": "colecciones",
+     "nombre": "SALA DE COLECCIONES",
+     "rect": [
+      -8,
+      -2,
+      -37.5,
+      -31.5
+     ],
+     "nivel": 1,
+     "piso": "marble"
+    }
+   ],
+   "puertas": [
+    [
+     0,
+     -7.5,
+     "h",
+     2.4
+    ],
+    [
+     -2,
+     -10.5,
+     "v",
+     1.5
+    ],
+    [
+     2,
+     -10.5,
+     "v",
+     1.5
+    ],
+    [
+     -2,
+     -16.5,
+     "v",
+     1.5
+    ],
+    [
+     2,
+     -16.5,
+     "v",
+     1.5
+    ],
+    [
+     0,
+     -19.5,
+     "h",
+     3.4
+    ],
+    [
+     0,
+     -25.5,
+     "h",
+     3.4
+    ],
+    [
+     -2,
+     -28.5,
+     "v",
+     1.5
+    ],
+    [
+     2,
+     -28.5,
+     "v",
+     1.5
+    ],
+    [
+     -2,
+     -34.5,
+     "v",
+     1.5
+    ]
+   ],
+   "gente": [
+    {
+     "cuarto": "ESTUDIO PRIVADO",
+     "rol": "vecino",
+     "cantidad": 1,
+     "frases": [
+      "NO TENÉS AUTORIZACIÓN PARA ENTRAR",
+      "ESTE LUGAR ES PRIVADO"
+     ]
+    },
+    {
+     "cuarto": "SALA DE COLECCIONES",
+     "rol": "guardia",
+     "cantidad": 1,
+     "frases": [
+      "¡NO TOQUES NADA, ES UNA PIEZA ÚNICA!"
+     ]
+    }
+   ],
+   "botin": [
+    {
+     "cuarto": "DORMITORIO DEL PROPIETARIO",
+     "nombre": "CAJA FUERTE OCULTA",
+     "monto": 12000
+    },
+    {
+     "cuarto": "SALA DE COLECCIONES",
+     "nombre": "RELOJ DE ORO ANTIGUO",
+     "monto": 2500
+    }
+   ]
+  }
+ ],
+ "hotel": [
+  {
+   "nombre": "HOTEL DE BARRIO",
+   "cuartos": [
+    {
+     "uso": "pasillo",
+     "nombre": "PASILLO PB",
+     "rect": [
+      -2,
+      2,
+      -17.1,
+      -6.1
+     ],
+     "piso": "marble"
+    },
+    {
+     "uso": "admin",
+     "nombre": "RECEPCIÓN INTERNA",
+     "rect": [
+      -7,
+      -2,
+      -11.6,
+      -6.1
+     ]
+    },
+    {
+     "uso": "deposito",
+     "nombre": "DEPÓSITO DE ROPA",
+     "rect": [
+      2,
+      7,
+      -11.6,
+      -6.1
+     ]
+    },
+    {
+     "uso": "hab",
+     "nombre": "HABITACIÓN 01",
+     "rect": [
+      -7,
+      -2,
+      -17.1,
+      -11.6
+     ]
+    },
+    {
+     "uso": "hab",
+     "nombre": "HABITACIÓN 02",
+     "rect": [
+      2,
+      7,
+      -17.1,
+      -11.6
+     ]
+    },
+    {
+     "uso": "escalera",
+     "nombre": "ESCALERA DEL HOTEL",
+     "rect": [
+      -2,
+      2,
+      -23.1,
+      -17.1
+     ],
+     "sube": "-z"
+    },
+    {
+     "uso": "pasillo",
+     "nombre": "PASILLO PRIMER PISO",
+     "rect": [
+      -2,
+      2,
+      -34.1,
+      -23.1
+     ],
+     "nivel": 1,
+     "piso": "marble"
+    },
+    {
+     "uso": "hab",
+     "nombre": "HABITACIÓN 03",
+     "rect": [
+      -7,
+      -2,
+      -28.6,
+      -23.1
+     ],
+     "nivel": 1
+    },
+    {
+     "uso": "hab",
+     "nombre": "HABITACIÓN 04",
+     "rect": [
+      2,
+      7,
+      -28.6,
+      -23.1
+     ],
+     "nivel": 1
+    },
+    {
+     "uso": "hab",
+     "nombre": "HABITACIÓN 05",
+     "rect": [
+      -7,
+      -2,
+      -34.1,
+      -28.6
+     ],
+     "nivel": 1
+    },
+    {
+     "uso": "hab",
+     "nombre": "HABITACIÓN 06",
+     "rect": [
+      2,
+      7,
+      -34.1,
+      -28.6
+     ],
+     "nivel": 1
+    }
+   ],
+   "puertas": [
+    [
+     0,
+     -6.1,
+     "h",
+     2.4
+    ],
+    [
+     -2,
+     -8.85,
+     "v",
+     1.5
+    ],
+    [
+     2,
+     -8.85,
+     "v",
+     1.5
+    ],
+    [
+     -2,
+     -14.35,
+     "v",
+     1.5
+    ],
+    [
+     2,
+     -14.35,
+     "v",
+     1.5
+    ],
+    [
+     0,
+     -17.1,
+     "h",
+     3.4
+    ],
+    [
+     0,
+     -23.1,
+     "h",
+     3.4
+    ],
+    [
+     -2,
+     -25.85,
+     "v",
+     1.5
+    ],
+    [
+     2,
+     -25.85,
+     "v",
+     1.5
+    ],
+    [
+     -2,
+     -31.35,
+     "v",
+     1.5
+    ],
+    [
+     2,
+     -31.35,
+     "v",
+     1.5
+    ]
+   ],
+   "gente": [
+    {
+     "cuarto": "HABITACIÓN 03",
+     "rol": "cliente",
+     "cantidad": 1,
+     "frases": [
+      "¡ME DESPERTASTE!",
+      "¡ESTOY PAGANDO LA HABITACIÓN!"
+     ]
+    },
+    {
+     "cuarto": "HABITACIÓN 05",
+     "rol": "cliente",
+     "cantidad": 1,
+     "frases": [
+      "¡NO ENTRE SIN GOLPEAR!"
+     ]
+    }
+   ],
+   "botin": [
+    {
+     "cuarto": "HABITACIÓN 05",
+     "nombre": "CAJA DE SEGURIDAD DEL HUÉSPED",
+     "monto": 1800
+    }
+   ]
+  },
+  {
+   "nombre": "HOTEL ANTIGUO CON SECTOR VIP",
+   "cuartos": [
+    {
+     "uso": "pasillo",
+     "nombre": "PASILLO PB",
+     "rect": [
+      -2,
+      2,
+      -17.1,
+      -6.1
+     ],
+     "piso": "marble"
+    },
+    {
+     "uso": "admin",
+     "nombre": "OFICINA DE ADMINISTRACIÓN",
+     "rect": [
+      -7,
+      -2,
+      -11.6,
+      -6.1
+     ]
+    },
+    {
+     "uso": "deposito",
+     "nombre": "DEPÓSITO DE EQUIPAJE",
+     "rect": [
+      2,
+      7,
+      -11.6,
+      -6.1
+     ]
+    },
+    {
+     "uso": "hab",
+     "nombre": "HABITACIÓN ECONÓMICA 01",
+     "rect": [
+      -7,
+      -2,
+      -17.1,
+      -11.6
+     ]
+    },
+    {
+     "uso": "hab",
+     "nombre": "HABITACIÓN ECONÓMICA 02",
+     "rect": [
+      2,
+      7,
+      -17.1,
+      -11.6
+     ]
+    },
+    {
+     "uso": "escalera",
+     "nombre": "ESCALERA DEL HOTEL",
+     "rect": [
+      -2,
+      2,
+      -23.1,
+      -17.1
+     ],
+     "sube": "-z"
+    },
+    {
+     "uso": "pasillo",
+     "nombre": "PASILLO VIP",
+     "rect": [
+      -2,
+      2,
+      -34.1,
+      -23.1
+     ],
+     "nivel": 1,
+     "piso": "marble"
+    },
+    {
+     "uso": "hab",
+     "nombre": "SUITE VIP 01",
+     "rect": [
+      -7,
+      -2,
+      -28.6,
+      -23.1
+     ],
+     "nivel": 1
+    },
+    {
+     "uso": "hab",
+     "nombre": "SUITE VIP 02",
+     "rect": [
+      2,
+      7,
+      -28.6,
+      -23.1
+     ],
+     "nivel": 1
+    },
+    {
+     "uso": "hab",
+     "nombre": "SUITE PRESIDENCIAL",
+     "rect": [
+      -7,
+      -2,
+      -34.1,
+      -28.6
+     ],
+     "nivel": 1
+    },
+    {
+     "uso": "bano",
+     "nombre": "BAÑO DE SUITE",
+     "rect": [
+      2,
+      7,
+      -34.1,
+      -28.6
+     ],
+     "nivel": 1
+    }
+   ],
+   "puertas": [
+    [
+     0,
+     -6.1,
+     "h",
+     2.4
+    ],
+    [
+     -2,
+     -8.85,
+     "v",
+     1.5
+    ],
+    [
+     2,
+     -8.85,
+     "v",
+     1.5
+    ],
+    [
+     -2,
+     -14.35,
+     "v",
+     1.5
+    ],
+    [
+     2,
+     -14.35,
+     "v",
+     1.5
+    ],
+    [
+     0,
+     -17.1,
+     "h",
+     3.4
+    ],
+    [
+     0,
+     -23.1,
+     "h",
+     3.4
+    ],
+    [
+     -2,
+     -25.85,
+     "v",
+     1.5
+    ],
+    [
+     2,
+     -25.85,
+     "v",
+     1.5
+    ],
+    [
+     -2,
+     -31.35,
+     "v",
+     1.5
+    ],
+    [
+     2,
+     -31.35,
+     "v",
+     1.5
+    ]
+   ],
+   "gente": [
+    {
+     "cuarto": "SUITE VIP 01",
+     "rol": "cliente",
+     "cantidad": 1,
+     "frases": [
+      "¡NO MOLESTAR!"
+     ]
+    },
+    {
+     "cuarto": "SUITE PRESIDENCIAL",
+     "rol": "guardia",
+     "cantidad": 1,
+     "frases": [
+      "¡USTED NO TIENE PERMISO PARA ESTAR ACÁ!"
+     ]
+    }
+   ],
+   "botin": [
+    {
+     "cuarto": "SUITE PRESIDENCIAL",
+     "nombre": "CAJA FUERTE VIP",
+     "monto": 12000
+    }
+   ]
+  }
+ ]
+}

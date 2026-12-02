@@ -364,7 +364,7 @@ const pick = a => a[(Math.random() * a.length) | 0];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 const hash = (i, j) => (Math.imul(i, 73856093) ^ Math.imul(j, 19349663) ^ 0x5bd1e995) >>> 0;
-const settings = { police: true, heli: false, gangs: true, races: true, traffic: true, sound: true, mouseSens: 1, sombras: false, detalle: false, horizonte: false, ciclo: false };   // los tres de gráficos vienen apagados
+const settings = { police: true, heli: false, gangs: true, races: true, traffic: true, sound: true, mouseSens: 1, sombras: false, detalle: false, horizonte: false, ciclo: false, nocheFija: false };   // los tres de gráficos vienen apagados
 try { Object.assign(settings, JSON.parse(localStorage.getItem('calle-brava-settings') || '{}')); } catch (e) {}
 settings.races = true;
 if (!settings.v5) { settings.heli = false; settings.v5 = 1; try { localStorage.setItem('calle-brava-settings', JSON.stringify(settings)); } catch (e) {} }   // el helicóptero ahora viene apagado
@@ -718,7 +718,7 @@ sun.position.set(-6, 10, 4); scene.add(sun); scene.add(sun.target);
 /* sombras (opción de gráficos, apagada por defecto): el sol sigue al jugador y solo cubre lo cercano */
 { const fino = matchMedia('(hover: hover) and (pointer: fine)').matches, sc = sun.shadow.camera;
   sun.shadow.mapSize.set(fino ? 2048 : 1024, fino ? 2048 : 1024); sc.near = 1; sc.far = 200; sc.left = sc.bottom = -52; sc.right = sc.top = 52; sun.shadow.bias = -0.0007; sun.shadow.normalBias = 0.04; }
-const sombrear = (o, recibe = true) => o.traverse(m => { if (m.isMesh) { m.castShadow = true; if (recibe) m.receiveShadow = true; } });
+const sombrear = (o, recibe = true) => o.traverse(m => { if (m.isMesh && m.material !== luzPisoMat && m.material !== faroMat) { m.castShadow = true; if (recibe) m.receiveShadow = true; } });
 function aplicarSombras() {
   const on = !!settings.sombras; if (renderer.shadowMap.enabled === on) return;
   renderer.shadowMap.enabled = on; sun.castShadow = on;
@@ -726,13 +726,23 @@ function aplicarSombras() {
 }
 aplicarSombras();
 /* día y noche (opción, apagada por defecto): el día es el atardecer de siempre; de noche bajan las luces, cambia el cielo y se prenden más ventanas */
-let reloj = 0, nocheK = 0, faseCiclo = 'dia';
+let reloj = settings.ciclo ? 0.6 : 0, nocheK = 0, faseCiclo = 'dia', cicloHecho = !!settings.ciclo;
+const esNoche = () => nocheK > 0.6;
+/* luces de la noche: un charco de luz debajo de cada farol y los faros de los autos (dos materiales compartidos que se apagan de día) */
+const luzPisoMat = new THREE.MeshBasicMaterial({ color: 0xffe2a0, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, visible: false });
+const faroMat = (() => { const [c, g] = cv(32, 128), gr = g.createLinearGradient(0, 128, 0, 0); gr.addColorStop(0, 'rgba(255,240,190,1)'); gr.addColorStop(1, 'rgba(255,240,190,0)'); g.fillStyle = gr; g.beginPath(); g.moveTo(8, 128); g.lineTo(24, 128); g.lineTo(32, 0); g.lineTo(0, 0); g.fill(); const m = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, visible: false }); m.userData.cv = c; return m; })();
+const luzPisoGeo = new THREE.CircleGeometry(3.4, 18); luzPisoGeo.rotateX(-PI / 2);
+const faroGeo = new THREE.PlaneGeometry(1, 1); faroGeo.rotateX(-PI / 2);
+const CIERRA_NOCHE = new Set(['panaderia', 'joyeria', 'cambio', 'oficinas', 'muni', 'muniG', 'almacen', 'farmacia', 'bancoC', 'bancoM', 'bancoG']);
+const cerradoNoche = s => esNoche() && !s.trasera && CIERRA_NOCHE.has(s.kind);
 const CIELO_DIA = new THREE.Color(SKY), CIELO_NOCHE = new THREE.Color(0x151a36), HEMI_DIA = new THREE.Color(0xffe9cf), HEMI_NOCHE = new THREE.Color(0x8ea2dc), SOL_DIA = new THREE.Color(0xffd2a0), SOL_NOCHE = new THREE.Color(0x9fb4ff);
 function aplicarCielo() {
   const k = nocheK; scene.background.copy(CIELO_DIA).lerp(CIELO_NOCHE, k); scene.fog.color.copy(scene.background);
-  hemi.color.copy(HEMI_DIA).lerp(HEMI_NOCHE, k); hemi.intensity = 0.95 - 0.42 * k; sun.color.copy(SOL_DIA).lerp(SOL_NOCHE, k); sun.intensity = 0.75 - 0.53 * k;
+  hemi.color.copy(HEMI_DIA).lerp(HEMI_NOCHE, k); if (k > 0 && !faroMat.map) { faroMat.map = texOf(faroMat.userData.cv); faroMat.needsUpdate = true; }
+  hemi.intensity = 0.95 - 0.42 * k; luzPisoMat.opacity = 0.34 * k; luzPisoMat.visible = k > 0.03; faroMat.opacity = 0.6 * k; faroMat.visible = k > 0.03; sun.color.copy(SOL_DIA).lerp(SOL_NOCHE, k); sun.intensity = 0.75 - 0.53 * k;
 }
 function updateCiclo(dt) {
+  if (settings.nocheFija) { if (nocheK !== 1) { nocheK = 1; faseCiclo = 'noche'; aplicarCielo(); } return; }
   if (!settings.ciclo) { if (nocheK) { nocheK = 0; reloj = 0; faseCiclo = 'dia'; aplicarCielo(); } return; }
   reloj = (reloj + dt / 600) % 1;   // 5 min de día, 1 de atardecer, 3 de noche y 1 de amanecer
   let k = reloj < 0.5 ? 0 : reloj < 0.6 ? (reloj - 0.5) / 0.1 : reloj < 0.9 ? 1 : 1 - (reloj - 0.9) / 0.1; k = k * k * (3 - 2 * k);
@@ -2223,6 +2233,7 @@ function makeProp(type, x, z, nx, nz, leafMat) {
   } else {
     const pole = new THREE.Mesh(poleGeo, mat(0x2b2838)); pole.position.y = 2.1; content.add(pole);
     const head = box(0.5, 0.22, 0.5, lampHeadMat); head.position.set(nx * 0.4, 4.15, nz * 0.4); content.add(head);
+    const charco = new THREE.Mesh(luzPisoGeo, luzPisoMat); charco.position.set(nx * 1.3, 0.07, nz * 1.3); charco.renderOrder = 2; g.add(charco);
   }
   return { g, tilt, content, type, x, z, state: 'up', ang: 0, av: 0, t: 0, landed: false,
     len: { tree: 3.6, lamp: 4.3, palm: 5.2 }[type], color: type === 'tree' ? leafMat.color.getHex() : type === 'palm' ? 0x4f9a4e : 0x2b2838, byPlayer: false, dx: 0, dz: 0 };
@@ -3625,7 +3636,7 @@ function alarm(x, z, rad, shot, except) {
   let said = 0;
   for (const p of peds) {
     if (p === except || p.state === 'ko' || p.cop || p.gang || p.angry || p.scared > 0 || p.phone > 0 || p.medic || Math.hypot(p.x - x, p.z - z) > rad) continue;
-    if (p.mood !== 'fight' && !p.tough && policeCallCd <= 0 && settings.police && Math.random() < 0.3) { policeCallCd = 12; startPhone(p, 'pol', x, z); continue; }
+    if (p.mood !== 'fight' && !p.tough && policeCallCd <= 0 && settings.police && Math.random() < 0.3 - 0.17 * nocheK) { policeCallCd = 12; startPhone(p, 'pol', x, z); continue; }
     if (p.mood === 'fight' && (!shot || p.tough)) { p.angry = true; p.cd = 0.6; p.speed = Math.max(p.speed, 2.2); p.post = null; if (said++ < 2) pop(pick(TAUNTS), p.x, 2.7 * p.rig.s, p.z, 'talk'); }
     else if (p.mood === 'flee' || shot) { p.scared = rand(6, 10); p.post = null; if (said++ < 2) pop(pick(SCREAMS), p.x, 2.7 * p.rig.s, p.z, 'talk'); }
   }
@@ -3661,7 +3672,7 @@ function spawnPed() {
   const pos = streetSpot(same ? rand(busy ? 8 : 14, 24) : rand(busy ? 22 : 32, 46), lat);
   if (fuera(pos.x, pos.z, 9) || onHwy(pos.x, pos.z)) return;
   const tourist = districtOf(Math.floor(pos.x / P), Math.floor(pos.z / P)) === 'paseo';
-  const tough = Math.random() < Math.min(0.35, 0.08 + elapsed * 0.003) * (tourist ? 0.4 : 1);
+  const tough = Math.random() < Math.min(0.35 + 0.25 * nocheK, (0.08 + elapsed * 0.003) * (1 + 1.5 * nocheK)) * (tourist ? 0.4 : 1);   // de noche hay más pesados
   const rig = randomRig(tough, tourist);
   const weapon = tough && Math.random() < 0.45 ? pick(['bate', 'cano', 'palo']) : null;
   if (weapon) hold(rig, weapon);
@@ -3684,7 +3695,7 @@ function updateTerrazas() {
     if (T.pob || d > 60 || elapsed - T.robadaT < 90) continue;
     T.pob = true; T.peds = [];
     for (const s of T.sillas) {
-      if (Math.random() > 0.6) continue;
+      if (Math.random() > 0.6 + 0.32 * nocheK) continue;   // de noche las terrazas están llenas
       const p = makePed(randomRig(Math.random() < 0.12), s.x, s.z, 0, 1);
       p.post = { x: s.x, z: s.z, face: s.face }; p.sentado = true; p.tried = true; p.terraza = T; p.chat = true; p.cash = Math.round(T.rico ? rand(90, 240) : rand(25, 70)); T.peds.push(p);
     }
@@ -3748,7 +3759,7 @@ function updateAmbienteLocales(dt) {
     }
   }
   flujoT -= dt; if (flujoT > 0) return; flujoT = rand(2, 4.5);
-  const cerca = bizSpots.filter(s => { if (s.trasera || !BIZ[s.kind] || BIZ[s.kind].noRobo) return false; const d = Math.hypot(s.x - player.x, s.z - player.z), t = robbedAt.get(s.id); return d > 12 && d < 50 && (t === undefined || elapsed - t > 150); });
+  const cerca = bizSpots.filter(s => { if (s.trasera || !BIZ[s.kind] || BIZ[s.kind].noRobo) return false; const d = Math.hypot(s.x - player.x, s.z - player.z), t = robbedAt.get(s.id); return d > 12 && d < 50 && (t === undefined || elapsed - t > 150) && !cerradoNoche(s); });
   if (!cerca.length) return;
   const s = pick(cerca);
   if (Math.random() < 0.5) {   // sale alguien y se va por la vereda
@@ -3953,13 +3964,14 @@ function makeCar(x, z, th, st, type, color) {
   type = type || pickCarType(zoneAt(x, z));
   const spec = CAR_TYPES[type], g = new THREE.Group(), col = color || pick(spec.colors || CAR_COLORS), bm = mat(col);
   buildCar(g, type, bm, carSkin(col));
+  const faro = new THREE.Mesh(faroGeo, faroMat); faro.scale.set(spec.hw * 2 + 2.2, 1, 9); faro.position.set(0, 0.09, -(spec.hl + 4.4)); faro.renderOrder = 2; faro.visible = st !== 'parked'; g.add(faro);
   const sh = new THREE.Mesh(shadowGeo, shadowMat); sh.rotation.x = -PI / 2; sh.position.y = 0.012; sh.scale.set(spec.hw * 2, spec.hl * 2.1, 1); g.add(sh);
   g.rotation.order = 'YXZ'; g.position.set(x, hgt(x, z), z); g.rotation.y = th; scene.add(g);
   const c = { g, type, spec, hl: spec.hl, hw: spec.hw, x, z, th, speed: 0, state: st, driver: null, cruise: rand(spec.cruise[0], spec.cruise[1]),
     hp: carMaxHp(spec), maxHp: carMaxHp(spec), smokeT: 0, wreck: false, byPlayer: false,
     polite: Math.random() < 0.5, stopT: 0, force: 0, t: 0, honkT: 0, angryExit: false,
     rev: 0, dodge: 0, dodgeT: 0, turn: null, planKey: null, plan: 0, latV: 0, vis: 0, tries: 0, forceNext: false, vx: 0, vz: 0, w: 0, roll: 0 };
-  sombrear(g, false); cars.push(c); return c;
+  sombrear(g, false); c.faro = faro; cars.push(c); return c;
 }
 function seat(c, rig) {
   c.driver = rig; c.g.add(rig.g);
@@ -4091,6 +4103,7 @@ function setupCars() {
 }
 function enterCar(c) {
   if (state !== 'play' || player.car || player.down || c.wreck || cars.indexOf(c) < 0) return;
+  if (c.faro) c.faro.visible = true;
   const prestado = c.police && !c.driver && wanted.level === 0;
   if (c.driver) { driverOut(c, true); addHeat(c.police ? 3 : 1, c.police); } else if (c.police && !prestado && !c.prestado) addHeat(2);
   player.attack = null; player.walking = false; input.l = input.r = input.fwd = false;
@@ -6099,7 +6112,7 @@ function updateIncidentes(dt) {
 
 /* ---------- police ---------- */
 const wanted = { heat: 0, pending: 0, level: 0, unseen: 0, seen: false, lx: null, lz: null };   // lx/lz: dónde te vieron por última vez
-let policeT = 0, sirenT = 0, blinkT = 0, patrolT = 5;
+let policeT = 0, sirenT = 0, blinkT = 0, patrolT = 5, nochePatT = 20;
 const wantedEl = document.getElementById('wanted'), wantedTxt = document.getElementById('wantedTxt');
 /* Crimes only raise the alarm when an officer sees them (or you are already being chased).
    Unseen ones pile up as suspicion that fades; a patrol that spots you soon after will recognise you. */
@@ -6227,6 +6240,7 @@ function updatePolice(dt) {
   policeT -= dt; sirenT -= dt; blinkT += dt; patrolT -= dt;
   manStations();
   const lv = wanted.level;
+  nochePatT -= dt; if (esNoche() && nochePatT <= 0 && state === 'play') { nochePatT = rand(26, 42); spawnPatrolCarTowards(player.x, player.z); }   // de noche pasan más patrulleros
   if (patrolT <= 0) {   // policías a pie: pocos sin búsqueda, más cuanto más alto el nivel
     patrolT = lv >= 3 ? rand(8, 12) : rand(24, 40);
     if (peds.filter(p => p.cop && !p.station && !p.military && p.state !== 'ko').length < (lv >= 5 ? 5 : lv >= 3 ? 3 : 2)) spawnPatrol();
@@ -6986,25 +7000,20 @@ const ESCALA_SALA = 1.35, ESC_PASILLO = 2, ESC_CUARTO = 1.6, PUERTA_P = 2.4, PUE
    escaleras (`uso: 'escalera'`, `sube: '-z' | '+z' | '-x' | '+x'`). Todo el motor de adentro es 2D, así que la planta alta NO va encima:
    va al fondo o al costado, 3 m más arriba, y se llega caminando por la escalera (`ySala` da la altura del piso en cada punto). */
 const ALTO_PISO = 3;
-const PLANOS_EXTRA = {
-  edificio: [{ nombre: 'Edificio con planta alta', cuartos: [
-      { uso: 'pasillo', nombre: 'PASILLO', rect: [-2, 2, -16.725, -4.725], piso: 'checker' },
-      { uso: 'depto', nombre: 'DEPTO. A', rect: [-6.75, -2, -10.725, -4.725] }, { uso: 'depto', nombre: 'DEPTO. B', rect: [2, 6.75, -10.725, -4.725] },
-      { uso: 'expensas', nombre: 'ADMINISTRACIÓN', rect: [-6.75, -2, -16.725, -10.725] }, { uso: 'lavadero', nombre: 'LAVADERO', rect: [2, 6.75, -16.725, -10.725] },
-      { uso: 'escalera', nombre: 'ESCALERA', rect: [-2, 2, -22.725, -16.725], sube: '-z' },
-      { uso: 'pasillo', nombre: 'PRIMER PISO', rect: [-2, 2, -34.725, -22.725], piso: 'checker', nivel: 1 },
-      { uso: 'depto', nombre: 'DEPTO. C', rect: [-6.75, -2, -28.725, -22.725], nivel: 1 }, { uso: 'depto', nombre: 'DEPTO. D', rect: [2, 6.75, -28.725, -22.725], nivel: 1 },
-      { uso: 'depto', nombre: 'DEPTO. E', rect: [-6.75, -2, -34.725, -28.725], nivel: 1 }, { uso: 'terraza', nombre: 'TERRAZA', rect: [2, 6.75, -34.725, -28.725], nivel: 1, piso: 'terra' }],
-    puertas: [[0, -4.725, 'h', 2.4], [-2, -7.7, 'v', 1.5], [2, -7.7, 'v', 1.5], [-2, -13.7, 'v', 1.5], [2, -13.7, 'v', 1.5], [0, -16.725, 'h', 3.4], [0, -22.725, 'h', 3.4], [-2, -25.7, 'v', 1.5], [2, -25.7, 'v', 1.5], [-2, -31.7, 'v', 1.5], [2, -31.7, 'v', 1.8]] }]
-};
+const PLANOS_EXTRA = {"casa":[{"nombre":"CASA DE FAMILIA CON PATIO","cuartos":[{"uso":"pasillo","nombre":"PASILLO CENTRAL","rect":[-1.8,1.8,-14.1,-5.1],"piso":"checker"},{"uso":"dormitorio","nombre":"DORMITORIO MATRIMONIAL","rect":[-6.3,-1.8,-9.6,-5.1]},{"uso":"pieza","nombre":"PIEZA DE LOS CHICOS","rect":[1.8,6.3,-9.6,-5.1]},{"uso":"cocina","nombre":"COCINA","rect":[-6.3,-1.8,-14.1,-9.6]},{"uso":"bano","nombre":"BAÑO","rect":[1.8,6.3,-14.1,-9.6],"piso":"checker"}],"puertas":[[0,-5.1,"h",2.4],[-1.8,-7.4,"v",1.5],[1.8,-7.4,"v",1.5],[-1.8,-11.9,"v",1.5],[1.8,-11.9,"v",1.5]],"gente":[{"cuarto":"DORMITORIO MATRIMONIAL","rol":"vecino","cantidad":2,"frases":["¿QUIÉN ANDA AHÍ?","¡ESTAMOS DURMIENDO!"]},{"cuarto":"PIEZA DE LOS CHICOS","rol":"vecino","cantidad":2,"frases":["¡MAMÁ, HAY ALGUIEN!"]}],"botin":[{"cuarto":"DORMITORIO MATRIMONIAL","nombre":"AHORROS DE LA FAMILIA","monto":450}]},{"nombre":"CASA DE DOS PLANTAS CON TERRAZA","cuartos":[{"uso":"pasillo","nombre":"PASILLO INFERIOR","rect":[-1.8,1.8,-14.1,-5.1]},{"uso":"living","nombre":"LIVING","rect":[-6.3,-1.8,-9.6,-5.1]},{"uso":"cocina","nombre":"COCINA COMEDOR","rect":[1.8,6.3,-9.6,-5.1]},{"uso":"bano","nombre":"BAÑO INFERIOR","rect":[-6.3,-1.8,-14.1,-9.6],"piso":"checker"},{"uso":"escalera","nombre":"ESCALERA A PLANTA ALTA","rect":[-1.8,1.8,-20.1,-14.1],"sube":"-z"},{"uso":"pasillo","nombre":"PASILLO SUPERIOR","rect":[-1.8,1.8,-29.1,-20.1],"nivel":1},{"uso":"dormitorio","nombre":"DORMITORIO PRINCIPAL","rect":[-6.3,-1.8,-24.6,-20.1],"nivel":1},{"uso":"pieza","nombre":"PIEZA JUVENIL","rect":[1.8,6.3,-24.6,-20.1],"nivel":1},{"uso":"terraza","nombre":"TERRAZA CON PARRILLA","rect":[-6.3,-1.8,-29.1,-24.6],"nivel":1,"piso":"terra"}],"puertas":[[0,-5.1,"h",2.4],[-1.8,-7.4,"v",1.5],[1.8,-7.4,"v",1.5],[-1.8,-11.9,"v",1.5],[0,-14.1,"h",3.4],[0,-20.1,"h",3.4],[-1.8,-22.4,"v",1.5],[1.8,-22.4,"v",1.5],[-1.8,-26.9,"v",1.5]],"gente":[{"cuarto":"DORMITORIO PRINCIPAL","rol":"vecino","cantidad":1,"frases":["¡ACÁ NO TENÉS NADA QUE HACER!"]},{"cuarto":"TERRAZA CON PARRILLA","rol":"vecino","cantidad":1,"frases":["¡LA PARRILLA NO SE TOCA!"]}],"botin":[{"cuarto":"DORMITORIO PRINCIPAL","nombre":"CAJA FUERTE FAMILIAR","monto":1800}]}],"depto":[{"nombre":"DEPARTAMENTO DE MONOBLOCK","cuartos":[{"uso":"pasillo","nombre":"DISTRIBUIDOR","rect":[-1.8,1.8,-13.2,-4.4]},{"uso":"dormitorio","nombre":"DORMITORIO PRINCIPAL","rect":[-6.3,-1.8,-8.8,-4.4]},{"uso":"cocina","nombre":"COCINA","rect":[1.8,6.3,-8.8,-4.4]},{"uso":"pieza","nombre":"PIEZA SECUNDARIA","rect":[-6.3,-1.8,-13.2,-8.8]},{"uso":"bano","nombre":"BAÑO","rect":[1.8,6.3,-13.2,-8.8]}],"puertas":[[0,-4.4,"h",2.4],[-1.8,-6.6,"v",1.5],[1.8,-6.6,"v",1.5],[-1.8,-11,"v",1.5],[1.8,-11,"v",1.5]],"gente":[{"cuarto":"DORMITORIO PRINCIPAL","rol":"vecino","cantidad":1,"frases":["¡NO ES HORARIO PARA VISITAS!"]}],"botin":[{"cuarto":"DORMITORIO PRINCIPAL","nombre":"CAJA DE AHORROS","monto":500}]},{"nombre":"DEPARTAMENTO CON BALCÓN CERRADO","cuartos":[{"uso":"pasillo","nombre":"DISTRIBUIDOR","rect":[-1.8,1.8,-17.7,-4.4]},{"uso":"living","nombre":"LIVING COMEDOR","rect":[-6.3,-1.8,-8.8,-4.4]},{"uso":"cocina","nombre":"COCINA","rect":[1.8,6.3,-8.8,-4.4]},{"uso":"dormitorio","nombre":"DORMITORIO","rect":[-6.3,-1.8,-13.2,-8.8]},{"uso":"bano","nombre":"BAÑO","rect":[1.8,6.3,-13.2,-8.8]},{"uso":"deposito","nombre":"BALCÓN CERRADO","rect":[-6.3,-1.8,-17.7,-13.2]}],"puertas":[[0,-4.4,"h",2.4],[-1.8,-6.6,"v",1.5],[1.8,-6.6,"v",1.5],[-1.8,-11,"v",1.5],[1.8,-11,"v",1.5],[-1.8,-15.5,"v",1.5]],"gente":[{"cuarto":"LIVING COMEDOR","rol":"vecino","cantidad":2,"frases":["¡ESTAMOS VIENDO LA TELE!","¡CERRÁ QUE ENTRA FRÍO!"]}],"botin":[{"cuarto":"DORMITORIO","nombre":"JOYERO ANTIGUO","monto":700}]},{"nombre":"ENTRADA DE MONOBLOCK","cuartos":[{"uso":"pasillo","nombre":"PASILLO PB","rect":[-1.8,1.8,-13.2,-4.4]},{"uso":"depto","nombre":"DEPTO PB A","rect":[-6.3,-1.8,-8.8,-4.4]},{"uso":"depto","nombre":"DEPTO PB B","rect":[1.8,6.3,-8.8,-4.4]},{"uso":"depto","nombre":"DEPTO PB C","rect":[-6.3,-1.8,-13.2,-8.8]},{"uso":"escalera","nombre":"ESCALERA COMUNITARIA","rect":[-1.8,1.8,-19.2,-13.2],"sube":"-z"},{"uso":"pasillo","nombre":"PASILLO PRIMER PISO","rect":[-1.8,1.8,-28.2,-19.2],"nivel":1},{"uso":"depto","nombre":"DEPTO 1 A","rect":[-6.3,-1.8,-23.7,-19.2],"nivel":1},{"uso":"depto","nombre":"DEPTO 1 B","rect":[1.8,6.3,-23.7,-19.2],"nivel":1},{"uso":"depto","nombre":"DEPTO 1 C","rect":[-6.3,-1.8,-28.2,-23.7],"nivel":1},{"uso":"escalera","nombre":"ESCALERA A SEGUNDO PISO","rect":[-1.8,1.8,-34.2,-28.2],"nivel":1,"sube":"-z"},{"uso":"pasillo","nombre":"PASILLO SEGUNDO PISO","rect":[-1.8,1.8,-43.2,-34.2],"nivel":2},{"uso":"depto","nombre":"DEPTO 2 A","rect":[-6.3,-1.8,-38.7,-34.2],"nivel":2},{"uso":"depto","nombre":"DEPTO 2 B","rect":[1.8,6.3,-38.7,-34.2],"nivel":2}],"puertas":[[0,-4.4,"h",2.4],[-1.8,-6.6,"v",1.5],[1.8,-6.6,"v",1.5],[-1.8,-11,"v",1.5],[0,-13.2,"h",3.4],[0,-19.2,"h",3.4],[-1.8,-21.45,"v",1.5],[1.8,-21.45,"v",1.5],[-1.8,-25.95,"v",1.5],[0,-28.2,"h",3.4],[0,-34.2,"h",3.4],[-1.8,-36.45,"v",1.5],[1.8,-36.45,"v",1.5]],"gente":[{"cuarto":"DEPTO PB A","rol":"vecino","cantidad":1,"frases":["¡NO ME ROMPAS LAS PELOTAS!"]},{"cuarto":"DEPTO 1 B","rol":"vecino","cantidad":2,"frases":["¡ESTAMOS ALQUILANDO, NO MOLESTES!"]},{"cuarto":"DEPTO 2 A","rol":"vecino","cantidad":1,"frases":["¡OTRA VEZ SE ROMPIÓ EL ASCENSOR!"]}],"botin":[{"cuarto":"DEPTO 2 A","nombre":"CAJA DE AHORROS DEL VECINO","monto":850}]}],"edificio":[{"nombre":"Edificio con planta alta","cuartos":[{"uso":"pasillo","nombre":"PASILLO","rect":[-2,2,-16.725,-4.725],"piso":"checker"},{"uso":"depto","nombre":"DEPTO. A","rect":[-6.75,-2,-10.725,-4.725]},{"uso":"depto","nombre":"DEPTO. B","rect":[2,6.75,-10.725,-4.725]},{"uso":"expensas","nombre":"ADMINISTRACIÓN","rect":[-6.75,-2,-16.725,-10.725]},{"uso":"lavadero","nombre":"LAVADERO","rect":[2,6.75,-16.725,-10.725]},{"uso":"escalera","nombre":"ESCALERA","rect":[-2,2,-22.725,-16.725],"sube":"-z"},{"uso":"pasillo","nombre":"PRIMER PISO","rect":[-2,2,-34.725,-22.725],"piso":"checker","nivel":1},{"uso":"depto","nombre":"DEPTO. C","rect":[-6.75,-2,-28.725,-22.725],"nivel":1},{"uso":"depto","nombre":"DEPTO. D","rect":[2,6.75,-28.725,-22.725],"nivel":1},{"uso":"depto","nombre":"DEPTO. E","rect":[-6.75,-2,-34.725,-28.725],"nivel":1},{"uso":"terraza","nombre":"TERRAZA","rect":[2,6.75,-34.725,-28.725],"nivel":1,"piso":"terra"}],"puertas":[[0,-4.725,"h",2.4],[-2,-7.7,"v",1.5],[2,-7.7,"v",1.5],[-2,-13.7,"v",1.5],[2,-13.7,"v",1.5],[0,-16.725,"h",3.4],[0,-22.725,"h",3.4],[-2,-25.7,"v",1.5],[2,-25.7,"v",1.5],[-2,-31.7,"v",1.5],[2,-31.7,"v",1.8]]},{"nombre":"CONSORCIO CON PATIO INTERNO","cuartos":[{"uso":"pasillo","nombre":"PASILLO PB","rect":[-1.8,1.8,-13.8,-4.8],"piso":"checker"},{"uso":"expensas","nombre":"ADMINISTRACIÓN","rect":[-6.3,-1.8,-9.3,-4.8]},{"uso":"depto","nombre":"DEPTO A","rect":[1.8,6.3,-9.3,-4.8]},{"uso":"patio","nombre":"PATIO DE AIRE Y LUZ","rect":[-6.3,-1.8,-13.8,-9.3],"piso":"terra"},{"uso":"depto","nombre":"DEPTO B","rect":[1.8,6.3,-13.8,-9.3]},{"uso":"escalera","nombre":"ESCALERA AL PRIMER PISO","rect":[-1.8,1.8,-19.8,-13.8],"sube":"-z"},{"uso":"pasillo","nombre":"PALIER PRIMER PISO","rect":[-1.8,1.8,-28.8,-19.8],"nivel":1},{"uso":"depto","nombre":"DEPTO C","rect":[-6.3,-1.8,-24.3,-19.8],"nivel":1},{"uso":"depto","nombre":"DEPTO D","rect":[1.8,6.3,-24.3,-19.8],"nivel":1}],"puertas":[[0,-4.8,"h",2.4],[-1.8,-7.05,"v",1.5],[1.8,-7.05,"v",1.5],[-1.8,-11.55,"v",1.5],[1.8,-11.55,"v",1.5],[0,-13.8,"h",3.4],[0,-19.8,"h",3.4],[-1.8,-22.05,"v",1.5],[1.8,-22.05,"v",1.5]],"gente":[{"cuarto":"ADMINISTRACIÓN","rol":"empleado","cantidad":1,"frases":["LAS EXPENSAS SE PAGAN DEL 1 AL 10","SI NO PAGÁS, NO ME MIRES A MÍ"]},{"cuarto":"DEPTO A","rol":"vecino","cantidad":1,"frases":["¿OTRA VEZ SE CORTÓ EL AGUA?"]}],"botin":[{"cuarto":"ADMINISTRACIÓN","nombre":"CAJA DE EXPENSAS","monto":1200}]},{"nombre":"EDIFICIO CON COCHERA","cuartos":[{"uso":"pasillo","nombre":"CIRCULACIÓN PB","rect":[-1.8,1.8,-13.8,-4.8]},{"uso":"garage","nombre":"COCHERA","rect":[-6.3,-1.8,-9.3,-4.8],"piso":"concreto"},{"uso":"porteria","nombre":"PORTERÍA","rect":[1.8,6.3,-9.3,-4.8]},{"uso":"deposito","nombre":"DEPÓSITO DE MANTENIMIENTO","rect":[-6.3,-1.8,-13.8,-9.3],"piso":"concreto"},{"uso":"escalera","nombre":"ESCALERA PRINCIPAL","rect":[-1.8,1.8,-19.8,-13.8],"sube":"-z"},{"uso":"pasillo","nombre":"PALIER SUPERIOR","rect":[-1.8,1.8,-28.8,-19.8],"nivel":1},{"uso":"depto","nombre":"DEPARTAMENTO 1","rect":[-6.3,-1.8,-24.3,-19.8],"nivel":1},{"uso":"depto","nombre":"DEPARTAMENTO 2","rect":[1.8,6.3,-24.3,-19.8],"nivel":1}],"puertas":[[0,-4.8,"h",2.4],[-1.8,-7.05,"v",1.5],[1.8,-7.05,"v",1.5],[-1.8,-11.55,"v",1.5],[0,-13.8,"h",3.4],[0,-19.8,"h",3.4],[-1.8,-22.05,"v",1.5],[1.8,-22.05,"v",1.5]],"gente":[{"cuarto":"PORTERÍA","rol":"empleado","cantidad":1,"frases":["¿A QUÉ DEPARTAMENTO VA?","EL ENCARGADO NO ESTÁ, VOLVÉ MÁS TARDE"]},{"cuarto":"COCHERA","rol":"vecino","cantidad":1,"frases":["¡NO ME TOQUES EL AUTO!"]}],"botin":[{"cuarto":"PORTERÍA","nombre":"LLAVERO DEL EDIFICIO","monto":100},{"cuarto":"DEPÓSITO DE MANTENIMIENTO","nombre":"CAJA DE HERRAMIENTAS","monto":300}]},{"nombre":"EDIFICIO CON LOCAL Y DEPARTAMENTO TOMADO","cuartos":[{"uso":"pasillo","nombre":"PASILLO PB","rect":[-1.8,1.8,-13.8,-4.8]},{"uso":"local","nombre":"LOCAL CERRADO","rect":[-6.3,-1.8,-9.3,-4.8]},{"uso":"depto","nombre":"DEPTO PB","rect":[1.8,6.3,-9.3,-4.8]},{"uso":"deposito","nombre":"DEPÓSITO DEL LOCAL","rect":[-6.3,-1.8,-13.8,-9.3],"piso":"terra"},{"uso":"escalera","nombre":"ESCALERA","rect":[-1.8,1.8,-19.8,-13.8],"sube":"-z"},{"uso":"pasillo","nombre":"PASILLO PRIMER PISO","rect":[-1.8,1.8,-33.3,-19.8],"nivel":1},{"uso":"depto","nombre":"DEPARTAMENTO TOMADO","rect":[-6.3,-1.8,-24.3,-19.8],"nivel":1,"tomado":true},{"uso":"depto","nombre":"DEPTO VECINO","rect":[1.8,6.3,-24.3,-19.8],"nivel":1},{"uso":"terraza","nombre":"TERRAZA DE SERVICIO","rect":[-6.3,-1.8,-33.3,-28.8],"nivel":1,"piso":"terra"}],"puertas":[[0,-4.8,"h",2.4],[-1.8,-7.05,"v",1.5],[1.8,-7.05,"v",1.5],[-1.8,-11.55,"v",1.5],[0,-13.8,"h",3.4],[0,-19.8,"h",3.4],[-1.8,-22.05,"v",1.5],[1.8,-22.05,"v",1.5],[-1.8,-30.8,"v",1.5]],"gente":[{"cuarto":"DEPARTAMENTO TOMADO","rol":"guardia","cantidad":2,"frases":["¡ESTE DEPARTAMENTO ESTÁ OCUPADO!","¡ANDÁ A MOLESTAR A OTRO!"]},{"cuarto":"DEPTO VECINO","rol":"vecino","cantidad":1,"frases":["¡HACE MESES QUE NO PAGAN LAS EXPENSAS!"]}],"botin":[{"cuarto":"LOCAL CERRADO","nombre":"CAJA REGISTRADORA VIEJA","monto":450},{"cuarto":"DEPARTAMENTO TOMADO","nombre":"BOLSO CON PLATA","monto":1600}]},{"nombre":"EDIFICIO CON SALA DE MÁQUINAS","cuartos":[{"uso":"pasillo","nombre":"PASILLO PB","rect":[-1.8,1.8,-13.8,-4.8]},{"uso":"depto","nombre":"DEPTO PB A","rect":[-6.3,-1.8,-9.3,-4.8]},{"uso":"depto","nombre":"DEPTO PB B","rect":[1.8,6.3,-9.3,-4.8]},{"uso":"sala_de_maquinas","nombre":"SALA DE MÁQUINAS","rect":[-6.3,-1.8,-13.8,-9.3],"piso":"concreto","privado":"¡EY! ¡A LA SALA DE MÁQUINAS NO SE PUEDE PASAR!"},{"uso":"escalera","nombre":"ESCALERA PB A PISO 1","rect":[-1.8,1.8,-19.8,-13.8],"sube":"-z"},{"uso":"pasillo","nombre":"PALIER PISO 1","rect":[-1.8,1.8,-28.8,-19.8],"nivel":1},{"uso":"depto","nombre":"DEPTO 1 A","rect":[-6.3,-1.8,-24.3,-19.8],"nivel":1},{"uso":"depto","nombre":"DEPTO 1 B","rect":[1.8,6.3,-24.3,-19.8],"nivel":1},{"uso":"escalera","nombre":"ESCALERA PISO 1 A PISO 2","rect":[-1.8,1.8,-34.8,-28.8],"nivel":1,"sube":"-z"},{"uso":"pasillo","nombre":"PALIER PISO 2","rect":[-1.8,1.8,-43.8,-34.8],"nivel":2},{"uso":"depto","nombre":"DEPTO 2 A","rect":[-6.3,-1.8,-39.3,-34.8],"nivel":2},{"uso":"terraza","nombre":"TERRAZA SUPERIOR","rect":[1.8,6.3,-43.8,-34.8],"nivel":2,"piso":"terra"}],"puertas":[[0,-4.8,"h",2.4],[-1.8,-7.05,"v",1.5],[1.8,-7.05,"v",1.5],[-1.8,-11.55,"v",1.5],[0,-13.8,"h",3.4],[0,-19.8,"h",3.4],[-1.8,-22.05,"v",1.5],[1.8,-22.05,"v",1.5],[0,-28.8,"h",3.4],[0,-34.8,"h",3.4],[-1.8,-37.05,"v",1.5],[1.8,-39.3,"v",1.5]],"gente":[{"cuarto":"SALA DE MÁQUINAS","rol":"empleado","cantidad":1,"frases":["¡NO TOQUES EL TABLERO!","¡ESTO NO ES UN JUGUETE!"]},{"cuarto":"DEPTO 1 A","rol":"vecino","cantidad":1,"frases":["¡EL ASCENSOR NO ANDA DESDE HACE DOS SEMANAS!"]}],"botin":[{"cuarto":"SALA DE MÁQUINAS","nombre":"CAJA DE REPUESTOS","monto":500},{"cuarto":"DEPTO 2 A","nombre":"RELOJ DE COLECCIÓN","monto":1100}]}],"comisaria":[{"nombre":"COMISARÍA DE BARRIO","cuartos":[{"uso":"pasillo","nombre":"PASILLO DE ACCESO","rect":[-1.8,1.8,-13.5,-4.5],"piso":"marble"},{"uso":"oficina","nombre":"OFICINA DE DENUNCIAS","rect":[-6.3,-1.8,-9,-4.5]},{"uso":"oficina_comisario","nombre":"DESPACHO DEL COMISARIO","rect":[1.8,6.3,-9,-4.5],"piso":"marble"},{"uso":"archivo","nombre":"ARCHIVO POLICIAL","rect":[-6.3,-1.8,-13.5,-9]},{"uso":"pasillo","nombre":"PASILLO DE DETENCIÓN","rect":[-1.8,1.8,-22.5,-13.5]},{"uso":"calabozo","nombre":"CELDA 1","rect":[-6.3,-1.8,-18,-13.5],"piso":"terra"},{"uso":"calabozo","nombre":"CELDA 2","rect":[1.8,6.3,-18,-13.5],"piso":"terra"},{"uso":"armeria","nombre":"ARMERÍA","rect":[-6.3,-1.8,-22.5,-18]},{"uso":"vestuario","nombre":"VESTUARIO POLICIAL","rect":[1.8,6.3,-22.5,-18],"piso":"checker"}],"puertas":[[0,-4.5,"h",2.4],[-1.8,-6.75,"v",1.5],[1.8,-6.75,"v",1.5],[-1.8,-11.25,"v",1.5],[0,-13.5,"h",2.4],[-1.8,-15.75,"v",1.5],[1.8,-15.75,"v",1.5],[-1.8,-20.25,"v",1.5],[1.8,-20.25,"v",1.5]],"gente":[{"cuarto":"OFICINA DE DENUNCIAS","rol":"policia","cantidad":1,"frases":["¿QUÉ PASÓ, VECINO?","HACÉ LA DENUNCIA Y ESPERÁ"]},{"cuarto":"CELDA 1","rol":"preso","cantidad":1,"frases":["¡SOY INOCENTE!","¡QUIERO HACER UNA LLAMADA!"]},{"cuarto":"CELDA 2","rol":"preso","cantidad":2,"frases":["¡YO NO FUI!"]}],"botin":[{"cuarto":"DESPACHO DEL COMISARIO","nombre":"CAJA FUERTE DEL COMISARIO","monto":2500}]},{"nombre":"COMISARÍA CON OFICINAS SUPERIORES","cuartos":[{"uso":"pasillo","nombre":"PASILLO PB","rect":[-1.8,1.8,-13.5,-4.5]},{"uso":"mesa_de_entradas","nombre":"MESA DE ENTRADAS","rect":[-6.3,-1.8,-9,-4.5]},{"uso":"oficina","nombre":"OFICINA DE GUARDIA","rect":[1.8,6.3,-9,-4.5]},{"uso":"calabozo","nombre":"CELDA DE DETENCIÓN","rect":[-6.3,-1.8,-13.5,-9],"piso":"terra"},{"uso":"armeria","nombre":"ARMERÍA","rect":[1.8,6.3,-13.5,-9]},{"uso":"escalera","nombre":"ESCALERA A PLANTA ALTA","rect":[-1.8,1.8,-19.5,-13.5],"sube":"-z"},{"uso":"pasillo","nombre":"PASILLO SUPERIOR","rect":[-1.8,1.8,-28.5,-19.5],"nivel":1},{"uso":"oficina_comisario","nombre":"DESPACHO DEL COMISARIO","rect":[-6.3,-1.8,-24,-19.5],"nivel":1,"piso":"marble"},{"uso":"archivo","nombre":"ARCHIVO CENTRAL","rect":[1.8,6.3,-24,-19.5],"nivel":1},{"uso":"sala","nombre":"SALA DE REUNIONES","rect":[-6.3,-1.8,-28.5,-24],"nivel":1},{"uso":"vestuario","nombre":"VESTUARIO","rect":[1.8,6.3,-28.5,-24],"nivel":1,"piso":"checker"}],"puertas":[[0,-4.5,"h",2.4],[-1.8,-6.75,"v",1.5],[1.8,-6.75,"v",1.5],[-1.8,-11.25,"v",1.5],[1.8,-11.25,"v",1.5],[0,-13.5,"h",3.4],[0,-19.5,"h",3.4],[-1.8,-21.75,"v",1.5],[1.8,-21.75,"v",1.5],[-1.8,-26.25,"v",1.5],[1.8,-26.25,"v",1.5]],"gente":[{"cuarto":"OFICINA DE GUARDIA","rol":"policia","cantidad":2,"frases":["IDENTIFÍQUESE, POR FAVOR","ACÁ NO PUEDE PASAR"]},{"cuarto":"CELDA DE DETENCIÓN","rol":"preso","cantidad":2,"frases":["¡SOY INOCENTE!"]}],"botin":[{"cuarto":"DESPACHO DEL COMISARIO","nombre":"CAJA FUERTE","monto":3000}]},{"nombre":"COMISARÍA DE SEGURIDAD REFORZADA","cuartos":[{"uso":"pasillo","nombre":"PASILLO PRINCIPAL","rect":[-1.8,1.8,-13.5,-4.5]},{"uso":"seguridad","nombre":"SALA DE MONITOREO","rect":[-6.3,-1.8,-9,-4.5]},{"uso":"oficina_comisario","nombre":"OFICINA DEL COMISARIO","rect":[1.8,6.3,-9,-4.5]},{"uso":"armeria","nombre":"ARMERÍA","rect":[-6.3,-1.8,-13.5,-9]},{"uso":"pasillo","nombre":"PASILLO RESTRINGIDO","rect":[-1.8,1.8,-22.5,-13.5]},{"uso":"sala_interrogatorios","nombre":"SALA DE INTERROGATORIOS","rect":[-6.3,-1.8,-18,-13.5]},{"uso":"calabozo","nombre":"CELDA INDIVIDUAL","rect":[1.8,6.3,-18,-13.5],"piso":"terra"},{"uso":"vestuario","nombre":"VESTUARIO","rect":[-6.3,-1.8,-22.5,-18],"piso":"checker"},{"uso":"descanso","nombre":"SALA DE DESCANSO","rect":[1.8,6.3,-22.5,-18]}],"puertas":[[0,-4.5,"h",2.4],[-1.8,-6.75,"v",1.5],[1.8,-6.75,"v",1.5],[-1.8,-11.25,"v",1.5],[0,-13.5,"h",2.4],[-1.8,-15.75,"v",1.5],[1.8,-15.75,"v",1.5],[-1.8,-20.25,"v",1.5],[1.8,-20.25,"v",1.5]],"gente":[{"cuarto":"SALA DE DESCANSO","rol":"policia","cantidad":2,"frases":["¡ESTAMOS TOMANDO UN CAFÉ!","¿NO TENÉS NADA MEJOR QUE HACER?"]},{"cuarto":"CELDA INDIVIDUAL","rol":"preso","cantidad":1,"frases":["¡QUIERO HABLAR CON MI ABOGADO!"]}],"botin":[{"cuarto":"OFICINA DEL COMISARIO","nombre":"CAJA FUERTE","monto":2800},{"cuarto":"SALA DE MONITOREO","nombre":"DISCO DE GRABACIONES","monto":300}]}],"mansion":[{"nombre":"MANSIÓN FAMILIAR CLÁSICA","cuartos":[{"uso":"pasillo","nombre":"GALERÍA PRINCIPAL","rect":[-2,2,-19.5,-7.5],"piso":"marble"},{"uso":"living","nombre":"LIVING PRINCIPAL","rect":[-8,-2,-13.5,-7.5],"piso":"marble"},{"uso":"comedor","nombre":"COMEDOR FORMAL","rect":[2,8,-13.5,-7.5],"piso":"marble"},{"uso":"estudio","nombre":"BIBLIOTECA","rect":[-8,-2,-19.5,-13.5],"piso":"terra"},{"uso":"cocina","nombre":"COCINA PRINCIPAL","rect":[2,8,-19.5,-13.5],"piso":"terra"},{"uso":"escalera","nombre":"ESCALERA PRINCIPAL","rect":[-2,2,-25.5,-19.5],"sube":"-z"},{"uso":"pasillo","nombre":"GALERÍA SUPERIOR","rect":[-2,2,-37.5,-25.5],"nivel":1,"piso":"marble"},{"uso":"dormitorio","nombre":"DORMITORIO PRINCIPAL","rect":[-8,-2,-31.5,-25.5],"nivel":1,"piso":"marble"},{"uso":"bano","nombre":"BAÑO PRINCIPAL","rect":[2,8,-31.5,-25.5],"nivel":1,"piso":"marble"},{"uso":"vestidor","nombre":"VESTIDOR","rect":[-8,-2,-37.5,-31.5],"nivel":1,"piso":"marble"}],"puertas":[[0,-7.5,"h",2.4],[-2,-10.5,"v",1.5],[2,-10.5,"v",1.5],[-2,-16.5,"v",1.5],[2,-16.5,"v",1.5],[0,-19.5,"h",3.4],[0,-25.5,"h",3.4],[-2,-28.5,"v",1.5],[2,-28.5,"v",1.5],[-2,-34.5,"v",1.5]],"gente":[{"cuarto":"LIVING PRINCIPAL","rol":"vecino","cantidad":1,"frases":["ESTA CASA PERTENECE A MI FAMILIA","¡NO TOQUES LAS ANTIGÜEDADES!"]},{"cuarto":"DORMITORIO PRINCIPAL","rol":"vecino","cantidad":1,"frases":["¡SALÍ DE MI HABITACIÓN!"]}],"botin":[{"cuarto":"DORMITORIO PRINCIPAL","nombre":"CAJA FUERTE FAMILIAR","monto":8500}]},{"nombre":"MANSIÓN CON SALÓN DE JUEGOS","cuartos":[{"uso":"pasillo","nombre":"GALERÍA PRINCIPAL","rect":[-2,2,-19.5,-7.5],"piso":"marble"},{"uso":"living","nombre":"SALA DE RECEPCIÓN","rect":[-8,-2,-13.5,-7.5],"piso":"marble"},{"uso":"comedor","nombre":"COMEDOR","rect":[2,8,-13.5,-7.5],"piso":"marble"},{"uso":"juegos","nombre":"SALA DE BILLAR","rect":[-8,-2,-19.5,-13.5],"piso":"terra"},{"uso":"bar","nombre":"BAR PRIVADO","rect":[2,8,-19.5,-13.5],"piso":"terra"},{"uso":"escalera","nombre":"ESCALERA PRINCIPAL","rect":[-2,2,-25.5,-19.5],"sube":"-z"},{"uso":"pasillo","nombre":"GALERÍA SUPERIOR","rect":[-2,2,-37.5,-25.5],"nivel":1,"piso":"marble"},{"uso":"dormitorio","nombre":"SUITE PRINCIPAL","rect":[-8,-2,-31.5,-25.5],"nivel":1,"piso":"marble"},{"uso":"bano","nombre":"BAÑO EN SUITE","rect":[2,8,-31.5,-25.5],"nivel":1,"piso":"marble"},{"uso":"pieza","nombre":"DORMITORIO DE HUÉSPEDES","rect":[-8,-2,-37.5,-31.5],"nivel":1,"piso":"marble"}],"puertas":[[0,-7.5,"h",2.4],[-2,-10.5,"v",1.5],[2,-10.5,"v",1.5],[-2,-16.5,"v",1.5],[2,-16.5,"v",1.5],[0,-19.5,"h",3.4],[0,-25.5,"h",3.4],[-2,-28.5,"v",1.5],[2,-28.5,"v",1.5],[-2,-34.5,"v",1.5]],"gente":[{"cuarto":"SALA DE BILLAR","rol":"vecino","cantidad":2,"frases":["¡ESTAMOS JUGANDO!","¡NO ME DISTRAIGAS!"]},{"cuarto":"BAR PRIVADO","rol":"vecino","cantidad":1,"frases":["¡SERVITE ALGO Y CERRÁ LA PUERTA!"]}],"botin":[{"cuarto":"BAR PRIVADO","nombre":"CAJA DEL BAR","monto":1500},{"cuarto":"SUITE PRINCIPAL","nombre":"JOYERO DE LUJO","monto":9000}]},{"nombre":"MANSIÓN ANTIGUA CON SECTOR PRIVADO","cuartos":[{"uso":"pasillo","nombre":"GALERÍA PRINCIPAL","rect":[-2,2,-19.5,-7.5],"piso":"marble"},{"uso":"living","nombre":"LIVING ANTIGUO","rect":[-8,-2,-13.5,-7.5],"piso":"marble"},{"uso":"comedor","nombre":"COMEDOR ANTIGUO","rect":[2,8,-13.5,-7.5],"piso":"marble"},{"uso":"estudio","nombre":"ESTUDIO PRIVADO","rect":[-8,-2,-19.5,-13.5],"piso":"terra"},{"uso":"archivo","nombre":"ARCHIVO DE LA FAMILIA","rect":[2,8,-19.5,-13.5],"piso":"terra"},{"uso":"escalera","nombre":"ESCALERA PRINCIPAL","rect":[-2,2,-25.5,-19.5],"sube":"-z"},{"uso":"pasillo","nombre":"GALERÍA SUPERIOR","rect":[-2,2,-37.5,-25.5],"nivel":1,"piso":"marble"},{"uso":"dormitorio","nombre":"DORMITORIO DEL PROPIETARIO","rect":[-8,-2,-31.5,-25.5],"nivel":1,"piso":"marble"},{"uso":"bano","nombre":"BAÑO ANTIGUO","rect":[2,8,-31.5,-25.5],"nivel":1,"piso":"marble"},{"uso":"colecciones","nombre":"SALA DE COLECCIONES","rect":[-8,-2,-37.5,-31.5],"nivel":1,"piso":"marble"}],"puertas":[[0,-7.5,"h",2.4],[-2,-10.5,"v",1.5],[2,-10.5,"v",1.5],[-2,-16.5,"v",1.5],[2,-16.5,"v",1.5],[0,-19.5,"h",3.4],[0,-25.5,"h",3.4],[-2,-28.5,"v",1.5],[2,-28.5,"v",1.5],[-2,-34.5,"v",1.5]],"gente":[{"cuarto":"ESTUDIO PRIVADO","rol":"vecino","cantidad":1,"frases":["NO TENÉS AUTORIZACIÓN PARA ENTRAR","ESTE LUGAR ES PRIVADO"]},{"cuarto":"SALA DE COLECCIONES","rol":"guardia","cantidad":1,"frases":["¡NO TOQUES NADA, ES UNA PIEZA ÚNICA!"]}],"botin":[{"cuarto":"DORMITORIO DEL PROPIETARIO","nombre":"CAJA FUERTE OCULTA","monto":12000},{"cuarto":"SALA DE COLECCIONES","nombre":"RELOJ DE ORO ANTIGUO","monto":2500}]}],"hotel":[{"nombre":"HOTEL DE BARRIO","cuartos":[{"uso":"pasillo","nombre":"PASILLO PB","rect":[-2,2,-17.1,-6.1],"piso":"marble"},{"uso":"admin","nombre":"RECEPCIÓN INTERNA","rect":[-7,-2,-11.6,-6.1]},{"uso":"deposito","nombre":"DEPÓSITO DE ROPA","rect":[2,7,-11.6,-6.1]},{"uso":"hab","nombre":"HABITACIÓN 01","rect":[-7,-2,-17.1,-11.6]},{"uso":"hab","nombre":"HABITACIÓN 02","rect":[2,7,-17.1,-11.6]},{"uso":"escalera","nombre":"ESCALERA DEL HOTEL","rect":[-2,2,-23.1,-17.1],"sube":"-z"},{"uso":"pasillo","nombre":"PASILLO PRIMER PISO","rect":[-2,2,-34.1,-23.1],"nivel":1,"piso":"marble"},{"uso":"hab","nombre":"HABITACIÓN 03","rect":[-7,-2,-28.6,-23.1],"nivel":1},{"uso":"hab","nombre":"HABITACIÓN 04","rect":[2,7,-28.6,-23.1],"nivel":1},{"uso":"hab","nombre":"HABITACIÓN 05","rect":[-7,-2,-34.1,-28.6],"nivel":1},{"uso":"hab","nombre":"HABITACIÓN 06","rect":[2,7,-34.1,-28.6],"nivel":1}],"puertas":[[0,-6.1,"h",2.4],[-2,-8.85,"v",1.5],[2,-8.85,"v",1.5],[-2,-14.35,"v",1.5],[2,-14.35,"v",1.5],[0,-17.1,"h",3.4],[0,-23.1,"h",3.4],[-2,-25.85,"v",1.5],[2,-25.85,"v",1.5],[-2,-31.35,"v",1.5],[2,-31.35,"v",1.5]],"gente":[{"cuarto":"HABITACIÓN 03","rol":"cliente","cantidad":1,"frases":["¡ME DESPERTASTE!","¡ESTOY PAGANDO LA HABITACIÓN!"]},{"cuarto":"HABITACIÓN 05","rol":"cliente","cantidad":1,"frases":["¡NO ENTRE SIN GOLPEAR!"]}],"botin":[{"cuarto":"HABITACIÓN 05","nombre":"CAJA DE SEGURIDAD DEL HUÉSPED","monto":1800}]},{"nombre":"HOTEL ANTIGUO CON SECTOR VIP","cuartos":[{"uso":"pasillo","nombre":"PASILLO PB","rect":[-2,2,-17.1,-6.1],"piso":"marble"},{"uso":"admin","nombre":"OFICINA DE ADMINISTRACIÓN","rect":[-7,-2,-11.6,-6.1]},{"uso":"deposito","nombre":"DEPÓSITO DE EQUIPAJE","rect":[2,7,-11.6,-6.1]},{"uso":"hab","nombre":"HABITACIÓN ECONÓMICA 01","rect":[-7,-2,-17.1,-11.6]},{"uso":"hab","nombre":"HABITACIÓN ECONÓMICA 02","rect":[2,7,-17.1,-11.6]},{"uso":"escalera","nombre":"ESCALERA DEL HOTEL","rect":[-2,2,-23.1,-17.1],"sube":"-z"},{"uso":"pasillo","nombre":"PASILLO VIP","rect":[-2,2,-34.1,-23.1],"nivel":1,"piso":"marble"},{"uso":"hab","nombre":"SUITE VIP 01","rect":[-7,-2,-28.6,-23.1],"nivel":1},{"uso":"hab","nombre":"SUITE VIP 02","rect":[2,7,-28.6,-23.1],"nivel":1},{"uso":"hab","nombre":"SUITE PRESIDENCIAL","rect":[-7,-2,-34.1,-28.6],"nivel":1},{"uso":"bano","nombre":"BAÑO DE SUITE","rect":[2,7,-34.1,-28.6],"nivel":1}],"puertas":[[0,-6.1,"h",2.4],[-2,-8.85,"v",1.5],[2,-8.85,"v",1.5],[-2,-14.35,"v",1.5],[2,-14.35,"v",1.5],[0,-17.1,"h",3.4],[0,-23.1,"h",3.4],[-2,-25.85,"v",1.5],[2,-25.85,"v",1.5],[-2,-31.35,"v",1.5],[2,-31.35,"v",1.5]],"gente":[{"cuarto":"SUITE VIP 01","rol":"cliente","cantidad":1,"frases":["¡NO MOLESTAR!"]},{"cuarto":"SUITE PRESIDENCIAL","rol":"guardia","cantidad":1,"frases":["¡USTED NO TIENE PERMISO PARA ESTAR ACÁ!"]}],"botin":[{"cuarto":"SUITE PRESIDENCIAL","nombre":"CAJA FUERTE VIP","monto":12000}]}]};   // generado desde planos/planos.json
 const USO_ID = { depto: 'dep', hab: 'hab', consultorio: 'cons', oficinaMuni: 'of' };
 function planoDeJSON(J, W, D) {
-  const w2 = W / 2, d2 = D / 2, cuartos = [{ id: 'salon', r: [-w2, w2, -d2, d2] }], cuenta = {}, puertas = J.puertas.map(p => p.slice());
+  const w2 = W / 2, d2 = D / 2, cuartos = [{ id: 'salon', r: [-w2, w2, -d2, d2] }], cuenta = {};
+  const aj = (v, e) => Math.abs(Math.abs(v) - e) < 0.35 ? Math.sign(v) * e : v;   // los bordes que caen casi sobre los del salón se pegan al salón (los planos vienen con un decimal)
+  const puertas = J.puertas.map(p => [aj(p[0], w2), aj(p[1], d2), p[2], p[3]]);
   for (const q of J.cuartos) {
-    const r = q.rect.slice(), y = (q.nivel || 0) * ALTO_PISO, pre = USO_ID[q.uso];
+    const r = [aj(q.rect[0], w2), aj(q.rect[1], w2), aj(q.rect[2], d2), aj(q.rect[3], d2)], y = (q.nivel || 0) * ALTO_PISO, pre = USO_ID[q.uso];
     const n = cuenta[q.uso] = (cuenta[q.uso] || 0) + 1, id = q.id || (pre ? pre + n : n > 1 ? q.uso + n : q.uso);
     const c = { id, nombre: q.nombre, r, piso: q.piso || 'vinyl', y };
-    if (q.priv) c.priv = q.priv;
+    if (q.priv || q.privado) c.priv = q.priv || q.privado;
+    if (q.tomado) c.tomado = true;
+    const bo = (J.botin || []).find(b => b.cuarto === q.nombre); if (bo) c.botin = bo;
+    c.gente = (J.gente || []).filter(b => b.cuarto === q.nombre);
     if (q.uso === 'pasillo' || q.uso === 'escalera') c.corredor = true;
     if (q.uso === 'escalera') { const s = q.sube || '-z'; c.rampa = { eje: s[1], sg: s[0] === '-' ? -1 : 1, y0: y, y1: y + ALTO_PISO }; c.y = 0; }
     else {   // de qué lado tiene la puerta: los muebles van contra la pared de enfrente
@@ -7014,7 +7023,7 @@ function planoDeJSON(J, W, D) {
     cuartos.push(c);
   }
   const b = [Math.min(...cuartos.map(c => c.r[0])), Math.max(...cuartos.map(c => c.r[1])), Math.min(...cuartos.map(c => c.r[2])), d2];
-  return { b, cuartos, puertas, trasX: J.trasX === undefined ? b[1] - 2 : J.trasX, alto: Math.max(0, ...cuartos.map(c => c.rampa ? c.rampa.y1 : c.y || 0)) };
+  return { J, b, cuartos, puertas, trasX: J.trasX === undefined ? b[1] - 2 : J.trasX, alto: Math.max(0, ...cuartos.map(c => c.rampa ? c.rampa.y1 : c.y || 0)) };
 }
 function yCuarto(c, x, z) {   // altura del piso de un cuarto en un punto (las escaleras suben de a poco)
   if (!c) return 0; if (!c.rampa) return c.y || 0;
@@ -7067,7 +7076,7 @@ function cuartoActor(R, a) {   // en el marco de una puerta sigue contando el cu
 const cuartoDe = (R, x, z) => { for (const c of R.cuartos) if (x >= c.r[0] - 0.05 && x <= c.r[1] + 0.05 && z >= c.r[2] - 0.05 && z <= c.r[3] + 0.05) return c; return null; };
 function armarPlano(R, plano, put, wm) {
   const H = R.H, [bx0, bx1, bz0, bz1] = plano.b;
-  R.trasX = plano.trasX; R.cuartos = plano.cuartos; R.puertas = plano.puertas.map(([x, z, o, w]) => ({ x, z, o, w }));
+  R.trasX = plano.trasX; R.planoJ = plano.J || null; R.cuartos = plano.cuartos; R.puertas = plano.puertas.map(([x, z, o, w]) => ({ x, z, o, w }));
   const Y = plano.alto || 0, HT = H + Y; R.alto = Y;
   for (const c of R.cuartos.slice(1)) {
     const [x0, x1, z0, z1] = c.r;
@@ -7237,7 +7246,7 @@ const CHARLA = {
   oficinas: { cli: ['TENGO UNA REUNIÓN CON GERENCIA', 'VENGO POR LA ENTREVISTA', '¿DÓNDE ESTÁ EL BAÑO?'], emp: ['FIRME ACÁ, POR FAVOR', 'LA REUNIÓN SE PASÓ PARA EL LUNES', 'EL ASCENSOR NO ANDA -_-'] }
 };
 const charlaDe = kind => CHARLA[kind] || (BIZ[kind] && BIZ[kind].bank ? CHARLA.banco : kind === 'muniG' ? CHARLA.muni : null);
-const PRIVADO = { pieza: '¡EY! ¡ESA ES LA PIEZA DE LOS CHICOS!', dep1: '¡EY! ¿QUÉ HACÉS EN MI DEPARTAMENTO?', dep2: '¿Y VOS QUIÉN SOS? ¡SALÍ DE MI CASA!', dep3: '¡EY! ¿QUÉ HACÉS EN MI DEPARTAMENTO?', dep4: '¡EY! ¡ESTE ES MI DEPARTAMENTO!', dep5: '¿QUIÉN TE ABRIÓ? ¡SALÍ DE ACÁ!', expensas: '¿QUÉ BUSCÁS EN LA ADMINISTRACIÓN?', dormitorio: '¡EY! ¡ESE ES MI DORMITORIO!', estudio: '¿QUÉ HACÉS EN MI ESTUDIO?', juegos: '¡ESA SALA ES SOLO PARA LA FAMILIA!', cocina: '¡EY! ¡A LA COCINA NO SE PUEDE PASAR!', bodega: '¡EY! ¡LOS VINOS NO SE TOCAN!', deposito: '¿QUÉ HACÉS EN EL DEPÓSITO? ¡CHE!', boveda: '¡EY! ¡A LA BÓVEDA NO SE PUEDE PASAR!', gerencia: '¿USTED QUIÉN ES? ¡ES SOLO PARA EMPLEADOS!', despacho: '¡EY! ¡ESE ES UN DESPACHO PRIVADO!',
+const PRIVADO = { dep: '¡EY! ¿QUÉ HACÉS EN MI DEPARTAMENTO?', hab: '¡EY! ¡ESA HABITACIÓN ESTÁ OCUPADA!', vestidor: '¡EY! ¡ESE ES MI VESTIDOR!', colecciones: '¡NO TOQUES LA COLECCIÓN!', porteria: '¿QUÉ BUSCÁS EN LA PORTERÍA?', local: '¡EL LOCAL ESTÁ CERRADO!', oficina_comisario: '¡EL DESPACHO DEL COMISARIO ES PRIVADO!', sala_interrogatorios: '¡ESTAMOS EN UN INTERROGATORIO!', pieza: '¡EY! ¡ESA ES LA PIEZA DE LOS CHICOS!', dep1: '¡EY! ¿QUÉ HACÉS EN MI DEPARTAMENTO?', dep2: '¿Y VOS QUIÉN SOS? ¡SALÍ DE MI CASA!', dep3: '¡EY! ¿QUÉ HACÉS EN MI DEPARTAMENTO?', dep4: '¡EY! ¡ESTE ES MI DEPARTAMENTO!', dep5: '¿QUIÉN TE ABRIÓ? ¡SALÍ DE ACÁ!', expensas: '¿QUÉ BUSCÁS EN LA ADMINISTRACIÓN?', dormitorio: '¡EY! ¡ESE ES MI DORMITORIO!', estudio: '¿QUÉ HACÉS EN MI ESTUDIO?', juegos: '¡ESA SALA ES SOLO PARA LA FAMILIA!', cocina: '¡EY! ¡A LA COCINA NO SE PUEDE PASAR!', bodega: '¡EY! ¡LOS VINOS NO SE TOCAN!', deposito: '¿QUÉ HACÉS EN EL DEPÓSITO? ¡CHE!', boveda: '¡EY! ¡A LA BÓVEDA NO SE PUEDE PASAR!', gerencia: '¿USTED QUIÉN ES? ¡ES SOLO PARA EMPLEADOS!', despacho: '¡EY! ¡ESE ES UN DESPACHO PRIVADO!',
   archivo: '¿QUÉ BUSCÁS EN EL ARCHIVO?', armeria: '¿QUIÉN TE DEJÓ PASAR A LA ARMERÍA?', calabozo: '¿QUÉ HACÉS EN LOS CALABOZOS?', vestuario: '¡EY! ¡ES EL VESTUARIO DE LA POLICÍA!', descanso: '¿Y VOS QUIÉN SOS? ¡FUERA!',
   quirofano: '¡NO PUEDE ENTRAR AL QUIRÓFANO!', sacristia: '¡HIJO, LA SACRISTÍA ES PRIVADA!', admin: '¿QUÉ HACÉS EN ADMINISTRACIÓN?', hab1: '¡EY! ¡ESA HABITACIÓN ESTÁ OCUPADA!', hab2: '¡EY! ¡ESA HABITACIÓN ESTÁ OCUPADA!' };
 function updateCharla(dt) {
@@ -7255,7 +7264,7 @@ function updateCharla(dt) {
   if (R.B.noRobo && player.disfraz) return;
   const cu = R.cuartos ? cuartoDe(R, R.px, R.pz) : null, salon = !cu || cu === R.cuartos[0];
   const pasilloPriv = cu && cu.corredor && !PASILLO_PUBLICO.has(R.kind) ? (R.B.hogar ? '¡EY! ¿A DÓNDE VAS? ¡ESA ES LA PARTE DE ATRÁS DE MI CASA!' : '¡EY! ¡EL PASILLO ES SOLO PARA EMPLEADOS!') : null;   // el pasillo de atrás también es del personal
-  const priv = salon ? (R.pz < R.cz - 0.45 && !R.B.paso ? (R.B.hogar ? '¡EY! ¡SALÍ DE MI COCINA!' : '¡EY! ¡DEL MOSTRADOR PARA ALLÁ NO!') : null) : cu.priv || PRIVADO[cu.id] || pasilloPriv || null;
+  const priv = salon ? (R.pz < R.cz - 0.45 && !R.B.paso ? (R.B.hogar ? '¡EY! ¡SALÍ DE MI COCINA!' : '¡EY! ¡DEL MOSTRADOR PARA ALLÁ NO!') : null) : cu.priv || PRIVADO[cu.id] || PRIVADO[cu.id.replace(/\d+$/, '')] || pasilloPriv || null;
   if (!R.B.noRobo) { seguirPrivado(R, dt, priv, salon); return; }   // en los negocios: el empleado te sigue (la comisaría tiene lo suyo)
   if (!priv) { R.privT = Math.min(R.privT === undefined ? 0.6 : R.privT, 0.6); return; }
   R.privT = (R.privT === undefined ? 0.6 : R.privT) - dt; if (R.privT > 0) return;
@@ -7412,17 +7421,18 @@ function amueblarCuartos(R, kind, put) {
       if (w > 3) { const xp = X(1.1); put(box(0.06, 2, 1.1, mat(0x9aa3ad)), xp, 1, z1); R.obs.push([xp - 0.04, xp + 0.04, z1 - 0.55, z1 + 0.55]); }
     } else if (id === 'oficina') {   // escritorio, archivero y la caja
       escritorio(R, put, X(1.0), czr + 0.2, rotEsc); armario(R, put, X(1.6), zb - 0.3, 1.8, 0, 0x7a808c);
-      if (T) caja(cxr + dir * 0.3, za + 0.5, Math.round(rand(500, 900) / 10) * 10, 'CAJA CHICA', 3.5);
+      if (kind === 'comisaria') ex.push({ rol: 'cop', rig: copRig, x: X(1.9), z: czr + 0.2, face: mira });
+      else if (T) caja(cxr + dir * 0.3, za + 0.5, Math.round(rand(500, 900) / 10) * 10, 'CAJA CHICA', 3.5);
       else if (kind === 'galpon') { caja(cxr, za + 0.5, 6000, 'CAJA FUERTE'); ex.push({ rol: 'oficinista', rig: jefe(0xf2efe6, 0x1e1a22), x: X(1.8), z: czr + 0.2, face: mira, frase: ['¡ESA MERCADERÍA NO EXISTE, ¿ENTENDISTE?!', '¡NO SABÉS DE QUIÉN ES ESTO!'] }); }
       else if (kind === 'fabrica') { caja(cxr, za + 0.5, 4500, 'CAJA FUERTE'); ex.push({ rol: 'oficinista', rig: jefe(0x5b6aa8, 0x8a8494), x: X(1.8), z: czr + 0.2, face: mira, frase: ['¡LOS SUELDOS SON DEL MES QUE VIENE!', '¡ESTOY EN QUIEBRA, NO TENGO NADA! ...BUENO, ALGO'] }); }
       else if (kind === 'super') { caja(cxr, za + 0.5, Math.round(rand(1200, 1800) / 10) * 10, 'CAJA CHICA', 3.5); ex.push({ rol: 'oficinista', rig: () => staffRig(B.uni), x: X(1.8), z: czr + 0.2, face: mira }); }
     } else if (id === 'dormitorio') {   // cama grande, mesitas, placard y la caja fuerte
       cama(R, put, cxr - dir * 0.4, czr, 0, B.hogar ? pick([0x5b6aa8, 0x7a2a3a, 0x3f8c6a, 0xe0a63f]) : 0x7a2a3a); armario(R, put, X(1.2), zb - 0.3, 2.2, 0, 0x5a3a24);
       if (B.hogar) {   // casa de familia: los ahorros en una cajita y, a veces, alguien durmiendo la siesta
-        const tot = Math.round(rand(kind === 'casa' ? 900 : 500, kind === 'casa' ? 1800 : 1100) / 10) * 10;
-        caja(cxr + dir * 1.4, za + 0.5, tot, 'CAJA DE LOS AHORROS', 4);
+        const tot = c.botin ? Math.max(400, c.botin.monto) : Math.round(rand(kind === 'casa' ? 900 : 500, kind === 'casa' ? 1800 : 1100) / 10) * 10;
+        caja(cxr + dir * 1.4, za + 0.5, tot, c.botin ? c.botin.nombre : 'CAJA DE LOS AHORROS', 4); c.botinHecho = true;
         if (Math.random() < 0.45) ex.push({ rol: 'oficinista', rig: () => randomRig(Math.random() < 0.25), x: cxr + dir * 0.9, z: czr + 0.6, face: mira, frase: ['¡LOS AHORROS DE TODA LA VIDA!', '¡ESTABA DURMIENDO LA SIESTA! >:(', '¡ESO ES PARA LAS VACACIONES!'] });
-      } else caja(cxr + dir * 1.4, za + 0.5, Math.round(rand(4500, 6500) / 10) * 10, 'CAJA FUERTE', 6);
+      } else { caja(cxr + dir * 1.4, za + 0.5, c.botin ? c.botin.monto : Math.round(rand(4500, 6500) / 10) * 10, c.botin ? c.botin.nombre : 'CAJA FUERTE', 6); c.botinHecho = true; }
     } else if (id === 'pieza') {   // la pieza de los chicos: dos camas, juguetes y la alcancía
       cama(R, put, X(1.15), za + 1.5, -dir * PI / 2, 0x5b8bd9); if (d > 4.6) cama(R, put, X(1.15), zb - 1.5, -dir * PI / 2, 0xd96c9a);
       for (let k = 0; k < 5; k++) put(box(0.22, 0.22, 0.22, mat(pick([0xd62828, 0xffc93c, 0x2bb3a3, 0x5b6aa8]))), X(w - 0.8) + rand(-0.3, 0.3), 0.11, czr + rand(-1.2, 1.2), rand(0, 3));
@@ -7431,7 +7441,7 @@ function amueblarCuartos(R, kind, put) {
       accion(R, ax + dir * -0.9, az, 'ROMPER LA ALCANCÍA', () => { chancho.visible = false; R.alcancia = true; const m = Math.round(rand(60, 180) / 10) * 10; addMoney(m); sfx('cash'); pop('+$' + m + ' ...QUÉ BAJO CAÍSTE xD', R.px, 2.3, R.pz, 'cash'); if (!R.heist) startHeist('hit'); }, () => !R.alcancia, 1.3);
       if (Math.random() < 0.6) ex.push({ rol: 'oficinista', rig: () => { const r = randomRig(false); r.g.scale.multiplyScalar(0.72); return r; }, x: X(w - 1.1), z: czr + 0.4, face: mira, frase: ['¡MAMÁ! ¡HAY UN SEÑOR EN MI PIEZA!', '¡MI ALCANCÍA NO! :(', '¡PAPÁ TE VA A AGARRAR!'] });
     } else if (/^dep\d/.test(id)) {   // un departamento: cama, mesa, sillón, tele, el vecino y algo de plata guardada
-      const n = +id.slice(3), col = [0x5b6aa8, 0xc9483a, 0x3f8c6a, 0xe0a63f, 0x9b5a7a][n % 5], agu = R.aguantadero === n;
+      const n = +id.slice(3), col = [0x5b6aa8, 0xc9483a, 0x3f8c6a, 0xe0a63f, 0x9b5a7a][n % 5], agu = R.aguantadero === n || !!c.tomado; if (agu) c.botinHecho = true;
       cama(R, put, X(1.15), zb - 1.4, -dir * PI / 2, col);
       cobertura(R, put, X(0.75), za + 1.5, 0.9, 1.5, 0.76, woodMat); put(box(0.4, 0.86, 0.4, mat(0x3a2a20)), X(1.6), 0.43, za + 1.5);
       put(box(0.05, 0.6, 1.0, basic(agu ? 0x2a2633 : 0x5b8bd9)), xo - dir * 0.04, 1.6, czr + 0.2);
@@ -7440,11 +7450,11 @@ function amueblarCuartos(R, kind, put) {
       if (agu) {   // el aguantadero: dos pesados armados y un bolso con plata
         for (let k = 0; k < 3; k++) put(box(0.55, 0.4, 0.4, bagMat), cxr + (k - 1) * 0.6, 0.2, zb - 0.45);
         accion(R, cxr, zb - 1.1, 'AGARRAR EL BOLSO ESCONDIDO', () => abrir(R, cxr, zb - 0.6, 3, Math.round(rand(2200, 3600) / 10) * 10, 'BOLSO', () => { R.bolsoAgu = true; if (!R.heist) startHeist('hit'); }), () => !R.bolsoAgu, 1.5);
-        ex.push({ rol: 'guard', rig: pesado, x: X(2.0), z: czr, face: faceTo(-dir, 0), hp: 7 }, { rol: 'guard', rig: pesado, x: X(1.9), z: za + 1.2, face: faceTo(-dir, 0), hp: 7 });
+        if (!c.tomado) ex.push({ rol: 'guard', rig: pesado, x: X(2.0), z: czr, face: faceTo(-dir, 0), hp: 7 }, { rol: 'guard', rig: pesado, x: X(1.9), z: za + 1.2, face: faceTo(-dir, 0), hp: 7 });
       } else {
         accion(R, px, pz + 1.0, 'REVISAR EL PLACARD', () => { R['plac' + n] = true; const m = Math.round(rand(250, 750) / 10) * 10; addMoney(m); sfx('cash'); pop('+$' + m, R.px, 2.3, R.pz, 'cash'); if (!R.heist) startHeist('hit'); }, () => !R['plac' + n], 1.3);
         const frases = [['¡ESE ES MI DEPARTAMENTO!', '¡LLAMEN AL PORTERO!', '¡SOCORRO, VECINOS!'], ['¡ESTOY PAGANDO LAS EXPENSAS PARA ESTO!', '¡NO TENGO NADA, SOY JUBILADO!'], ['¡LLEVATE LA TELE PERO NO ME HAGAS NADA!', '¡VOY A LLAMAR AL CONSORCIO!']];
-        const cuantos = Math.random() < 0.25 ? 0 : Math.random() < 0.6 ? 1 : 2;
+        const cuantos = c.gente && c.gente.length ? 0 : Math.random() < 0.25 ? 0 : Math.random() < 0.6 ? 1 : 2;
         for (let k = 0; k < cuantos; k++) ex.push({ rol: 'oficinista', rig: () => randomRig(Math.random() < 0.15), x: X(2.2 + k * 0.9), z: czr + (k ? -0.8 : 0.5), face: k ? mira : faceTo(-dir, 0), frase: pick(frases) });
       }
     } else if (id === 'sala') {   // la sala del cine: pantalla, filas de butacas y gente mirando
@@ -7459,6 +7469,72 @@ function amueblarCuartos(R, kind, put) {
     } else if (id === 'boleteria') {   // administración del cine: la recaudación
       escritorio(R, put, X(1.0), czr, rotEsc); armario(R, put, X(1.6), zb - 0.3, 1.8, 0, 0x7a808c);
       caja(cxr, za + 0.5, Math.round(rand(1800, 2800) / 10) * 10, 'CAJA DE LA RECAUDACIÓN', 4.5);
+    } else if (id === 'living') {   // living de una casa: sillón contra la pared, tele al fondo, mesa ratona y alfombra
+      const tela = mat(pick([0x5b6aa8, 0x7a5a3a, 0x3f6a5a, 0x8a3a4a]));
+      put(box(0.95, 0.45, 2.3, tela), X(0.6), 0.23, czr + 0.3); put(box(0.28, 0.9, 2.3, tela), X(0.2), 0.45, czr + 0.3); R.obs.push([Math.min(X(0), X(1.1)), Math.max(X(0), X(1.1)), czr - 0.85, czr + 1.45]);
+      put(box(1.6, 0.5, 0.4, woodMat), cxr, 0.25, za + 0.25); put(box(1.3, 0.75, 0.06, basic(0x5b8bd9)), cxr, 1.05, za + 0.3); R.obs.push([cxr - 0.8, cxr + 0.8, za, za + 0.5]);
+      put(box(0.8, 0.36, 1.1, woodMat), X(1.9), 0.18, czr + 0.3); R.obs.push([X(1.9) - 0.4, X(1.9) + 0.4, czr - 0.25, czr + 0.85]); put(box(2.2, 0.02, 2.6, mat(pick([0x7a2a3a, 0x2f4a7a, 0xc9a070]))), X(1.6), 0.012, czr + 0.3);
+      roomPlant(R, X(0.5), zb - 0.5); cuadro(xo - dir * 0.03, czr + 0.3, dir * -PI / 2);
+    } else if (id === 'comedor') {   // comedor: mesa larga con sillas, aparador y araña
+      const L = Math.min(3.4, d - 2.2), osc2 = mat(0x2a1e1a); cobertura(R, put, cxr, czr, 1.3, L, 0.78, osc2); put(box(0.45, 0.02, L - 0.3, mat(0xf4f1ea)), cxr, 0.795, czr);
+      for (const s of [-1, 1]) for (let z = -L / 2 + 0.45; z < L / 2; z += 0.9) { put(box(0.44, 0.48, 0.44, mat(0x5a3a24)), cxr + s * 1.0, 0.24, czr + z); put(box(0.08, 0.6, 0.44, mat(0x5a3a24)), cxr + s * 1.22, 0.78, czr + z); }
+      put(box(0.5, 0.95, Math.min(2.6, d - 1.6), osc2), X(0.3), 0.48, czr); R.obs.push([Math.min(X(0), X(0.6)), Math.max(X(0), X(0.6)), czr - 1.3, czr + 1.3]); cuadro(xo - dir * 0.03, czr, dir * -PI / 2);
+      put(box(0.9, 0.1, 0.9, mat(0xe8c766)), cxr, R.H - 0.7, czr); put(box(0.06, 0.7, 0.06, mat(0xe8c766)), cxr, R.H - 0.35, czr);
+    } else if (id === 'bar') {   // bar privado: barra con banquetas y botellero
+      const L = Math.min(3.2, d - 1.8); roomShelf(R, X(0.3), czr, L, 0.4, 2.1, -dir * PI / 2, GOODS.restaurante); cobertura(R, put, X(1.6), czr, 0.6, L, 1.05, mat(0x2a1e1a)); put(box(0.7, 0.05, L + 0.1, mat(0xe8c766)), X(1.6), 1.08, czr);
+      for (let z = -L / 2 + 0.5; z < L / 2; z += 0.9) { put(new THREE.Mesh(onceGeo(new THREE.CylinderGeometry(0.2, 0.2, 0.06, 10)), mat(0x7a2a3a)), X(2.4), 0.72, czr + z); put(box(0.07, 0.7, 0.07, mat(0x2b2838)), X(2.4), 0.35, czr + z); }
+    } else if (id === 'vestidor') {   // vestidor: placares de madera, espejo y cómoda
+      for (let k = 0; 0.7 + k * 1.3 < w - 1.4; k++) armario(R, put, X(0.7 + k * 1.3), za + 0.3, 1.2, 0, 0x6b4a32);
+      put(box(0.05, 1.7, 0.9, basic(0xc8e0ee)), xo - dir * 0.03, 1.4, czr + 0.6); put(box(0.5, 0.8, 1.2, woodMat), X(0.3), 0.4, zb - 0.9); R.obs.push([Math.min(X(0), X(0.6)), Math.max(X(0), X(0.6)), zb - 1.5, zb - 0.3]);
+    } else if (id === 'colecciones') {   // sala de colecciones: vitrinas con piezas y cuadros
+      for (const z of [czr - 1.3, czr + 1.3]) { cobertura(R, put, cxr - dir * 0.2, z, 1.6, 0.7, 0.9, mat(0x2a1e1a)); put(box(1.5, 0.5, 0.6, glassMat), cxr - dir * 0.2, 1.16, z); for (let k = 0; k < 3; k++) put(box(0.18, 0.22, 0.18, mat(pick([0xe8c766, 0x9fd0ff, 0xc9483a]))), cxr - dir * 0.2 - 0.5 + k * 0.5, 1.02, z); }
+      cuadro(xo - dir * 0.03, czr - 1.2, dir * -PI / 2); cuadro(xo - dir * 0.03, czr + 1.2, dir * -PI / 2);
+    } else if (id === 'patio') {   // patio de aire y luz: macetas, tanque y un banco
+      for (let k = 0; k < 3; k++) roomPlant(R, X(0.5), za + 0.7 + k * 1.3);
+      put(new THREE.Mesh(tanqueGeo, mat(0x5a6a8a)), X(0.9), 0.6, zb - 0.9); R.obs.push([X(0.9) - 0.7, X(0.9) + 0.7, zb - 1.6, zb - 0.2]); roomBench(R, cxr + dir * 0.6, za + 0.5, 1.8, 0);
+      put(box(0.6, 0.02, 0.6, mat(0x3a3a44)), cxr, 0.012, czr);
+    } else if (id === 'garage') {   // cochera: un auto estacionado y bicis contra la pared
+      const tipo = pick(['comun', 'viejo', 'descapotable']), col = pick(CAR_COLORS), cg = roomGroup(R, X(1.5), czr, 0); buildCar(cg, tipo, mat(col), carSkin(col)); roomRect(R, X(1.5), czr, CAR_TYPES[tipo].hw * 2 + 0.2, Math.min(d - 0.6, CAR_TYPES[tipo].hl * 2 + 0.2), 0);
+      for (let k = 0; k < 2; k++) put(box(0.06, 0.9, 1.5, mat(pick([0xd62828, 0x2bb3a3, 0xffc93c]))), X(w - 0.4 - k * 0.4), 0.5, za + 1.1);
+    } else if (id === 'porteria') {   // portería: escritorio, tablero de llaves y monitor
+      escritorio(R, put, X(1.0), czr, rotEsc); put(box(0.05, 0.9, 1.3, mat(0x6b4a32)), xo - dir * 0.03, 1.7, czr + 1.3); for (let a2 = 0; a2 < 4; a2++) for (let b2 = 0; b2 < 3; b2++) put(box(0.04, 0.12, 0.06, mat(0xe8c766)), xo - dir * 0.07, 1.4 + b2 * 0.25, czr + 0.85 + a2 * 0.3);
+    } else if (id === 'local') {   // local cerrado: mostrador y estanterías casi vacías
+      cobertura(R, put, X(1.6), czr, 0.7, Math.min(3, d - 1.6), 1.0, woodMat); roomShelf(R, X(0.3), czr, Math.min(3, d - 1.4), 0.45, 2.1, -dir * PI / 2, [0x8a8494, 0x5a5660, 0xc9ccd2]);
+      put(box(0.05, 2.4, Math.min(3, d - 1), mat(0x9aa3ad)), xo - dir * (w - 0.04), 1.2, czr);
+    } else if (id === 'sala_de_maquinas') {   // sala de máquinas: tablero, generador, bombas y caños
+      armario(R, put, X(0.3), czr - 0.8, 1.6, -dir * PI / 2, 0x7a808c); for (let k = 0; k < 6; k++) put(box(0.04, 0.1, 0.1, basic(k % 2 ? 0x5fd068 : 0xd62828)), X(0.58), 1.5, czr - 1.3 + k * 0.2);
+      cobertura(R, put, cxr - dir * 0.3, czr + 0.9, 1.6, 1.0, 1.1, mat(0x3a5a2a)); put(new THREE.Mesh(onceGeo(new THREE.CylinderGeometry(0.3, 0.3, 1.4, 10)), mat(0x2f6f9a)), X(0.6), 0.7, zb - 0.6); R.obs.push([X(0.6) - 0.35, X(0.6) + 0.35, zb - 0.95, zb - 0.25]);
+      for (const y of [2.6, 3.0]) put(box(w - 0.3, 0.12, 0.12, mat(y > 2.8 ? 0xc9483a : 0x8a8494)), cxr, y, za + 0.15);
+    } else if (/^calabozo/.test(id)) {   // celda: reja en la puerta, litera, banco e inodoro
+      R.celdas = R.celdas || [];
+      const barra = mat(0x5a5f6a), pg = new THREE.Group(); pg.position.set(c.px, 0, c.pz); for (let k = -3; k <= 3; k++) { const bb = box(0.05, 2.5, 0.05, barra); bb.position.set(0, 1.25, k * 0.24); pg.add(bb); } for (const y of [0.15, 2.45]) { const bb = box(0.06, 0.06, 1.6, barra); bb.position.y = y; pg.add(bb); } R.scene.add(pg);
+      const ob = [c.px - 0.08, c.px + 0.08, c.pz - 0.85, c.pz + 0.85]; R.obs.push(ob); R.celdas.push({ obs: ob, puerta: pg });
+      cama(R, put, X(1.1), za + 1.2, -dir * PI / 2, 0x8a8494); put(box(0.5, 0.42, 0.5, mat(0xb8bcc4)), X(0.4), 0.21, zb - 0.5); roomBench(R, cxr, zb - 0.4, Math.min(1.8, w - 2), 0);
+      if (!R.accionCeldas) { R.accionCeldas = true; const ax = c.px - dir * 1.1, az = c.pz + 1.5; put(box(0.12, 0.6, 0.5, mat(0x3a3a44)), c.px - dir * 0.16, 1.4, c.pz + 1.5); put(box(0.14, 0.2, 0.12, basic(0xd62828)), c.px - dir * 0.2, 1.5, c.pz + 1.5); accion(R, ax, az, 'ABRIR LAS CELDAS', () => abrirCeldas(R), () => !R.celdasAbiertas, 1.4); }
+    } else if (id === 'armeria') {   // armería de la comisaría: armeros con fusiles y la caja de municiones
+      for (let k = 0; k < 2; k++) { const z = za + 1 + k * 1.6; put(box(0.3, 1.8, 1.2, mat(0x3a3a44)), X(0.2), 1.1, z); for (let j = 0; j < 3; j++) { const gm = makeGun(j % 2 ? 'fusil' : 'metralleta'); gm.rotation.z = PI / 2; gm.scale.setScalar(1.3); gm.position.set(X(0.42), 0.7 + j * 0.5, z); R.scene.add(gm); } }
+      R.obs.push([Math.min(X(0), X(0.45)), Math.max(X(0), X(0.45)), za + 0.3, za + 3.3]); cobertura(R, put, cxr - dir * 0.4, zb - 0.7, 1.0, 0.6, 0.6, mat(0x5a6a3a));
+      accion(R, X(1.4), za + 1.8, 'AGARRAR ARMAS', () => {
+        R.armasUsadas = true; equipGun('metralleta', false); equipGun('granada', false); player.guns.granada.ammo = Math.max(player.guns.granada.ammo, 4); equipGun('fusil', false);
+        for (const k of ['fusil', 'metralleta']) player.guns[k].reserve += GUNS[k].ammo * 2;
+        updateShootBtn(); sfx('pick'); pop('¡ARSENAL COMPLETO! XD', R.px, 2.8, R.pz, 'got');
+        if (B.noRobo) { if (R.actors.some(a => a.role === 'cop' && a.st !== 'ko')) comisariaHostil(R, ['¡ESTÁ VACIANDO LA ARMERÍA!', '¡ESE NO ES DE LOS NUESTROS!']); } else if (!R.heist) startHeist('hit');
+      }, () => !R.armasUsadas, 1.6);
+    } else if (id === 'oficina_comisario') {   // despacho del comisario: escritorio grande, bandera y la caja fuerte
+      escritorio(R, put, X(1.3), czr, rotEsc, false); put(box(1.2, 0.06, 2.4, mat(0x3a2a20)), X(1.3), 0.8, czr); put(box(0.05, 1.0, 1.5, labelMat('COMISARIO', '#24345c', '#ffc93c')), xo - dir * 0.04, 2.4, czr);
+      put(box(0.06, 2.2, 0.06, mat(0xe8c766)), X(0.4), 1.1, zb - 0.5); put(box(0.05, 0.6, 0.9, basic(0x8fc8f0)), X(0.4), 1.9, zb - 0.95);
+      const fx = cxr, fz = za + 0.5; cajaFuerteV(R, put, fx, fz, 0); c.botinHecho = true;
+      accion(R, fx, fz + 1.1, 'ABRIR LA CAJA FUERTE', () => abrir(R, fx, fz + 0.3, 5, c.botin ? c.botin.monto : 3500, 'CAJA FUERTE', () => { R.cajaUsada = true; if (B.noRobo) comisariaHostil(R, ['¡LA PLATA DE LOS ALLANAMIENTOS!', '¡ESO ES NUESTRO! >:(']); else if (!R.heist) startHeist('hit'); }), () => !R.cajaUsada, 1.6);
+      ex.push({ rol: 'cop', rig: () => { const r = copRig(); r.body.scale.multiplyScalar(1.1); return r; }, x: X(2.2), z: czr, face: mira, hp: 9 });
+    } else if (id === 'mesa_de_entradas') {   // mesa de entradas: mostrador, sillas de espera y el oficial de turno
+      cobertura(R, put, X(1.5), czr, 0.7, Math.min(3, d - 1.6), 1.0, woodMat); roomBench(R, cxr + dir * 0.9, zb - 0.4, 2, 0); ex.push({ rol: 'cop', rig: copRig, x: X(0.8), z: czr, face: faceTo(-dir, 0) });
+    } else if (id === 'sala_interrogatorios') {   // sala de interrogatorios: mesa de metal, dos sillas, lámpara y el espejo
+      cobertura(R, put, cxr, czr, 1.4, 0.8, 0.76, mat(0x8a8494)); for (const s of [-1, 1]) put(box(0.42, 0.86, 0.42, mat(0x3a3a44)), cxr, 0.43, czr + s * 0.85);
+      put(box(0.05, 1.1, 2.2, basic(0x2a3a58)), xo - dir * 0.03, 1.6, czr); put(box(0.4, 0.15, 0.4, basic(0xfff2b0)), cxr, R.H - 0.5, czr); put(box(0.04, 0.5, 0.04, mat(0x2b2838)), cxr, R.H - 0.25, czr);
+      ex.push({ rol: 'cop', rig: copRig, x: cxr, z: czr + 0.85, face: PI }, { rol: 'preso', rig: presoRig, x: cxr, z: czr - 0.85, face: 0, frase: ['¡YO NO SÉ NADA!', '¡QUIERO UN ABOGADO!'] });
+    } else if (id === 'descanso') {   // sala de descanso: sillón, mesa y la cafetera
+      cobertura(R, put, cxr, czr, 1.3, 1.3, 0.76, woodMat); roomBench(R, X(1.3), zb - 0.4, 2.2, 0); roomFridge(R, X(0.45), za + 0.9, 1.1, -dir * PI / 2);
+      put(box(1.2, 0.5, 0.05, labelMat('NO ROBAR LAS DONAS', '#f4f1ea', '#24345c')), cxr, 2.3, za + 0.05);
     } else if (id === 'lavadero') {   // lavadero del edificio: lavarropas, pileta y ropa colgada
       for (let k = 0; k < 3; k++) { put(box(0.7, 0.9, 0.65, mat(0xf4f1ea)), X(0.4), 0.45, za + 0.8 + k * 0.9); put(new THREE.Mesh(onceGeo(new THREE.CylinderGeometry(0.2, 0.2, 0.03, 12)), mat(0x5b6f92)), X(0.74), 0.5, za + 0.8 + k * 0.9).rotation.z = PI / 2; }
       R.obs.push([Math.min(X(0), X(0.75)), Math.max(X(0), X(0.75)), za + 0.4, za + 3.0]);
@@ -7536,6 +7612,7 @@ function amueblarCuartos(R, kind, put) {
     } else if (id === 'vestuario') {   // lockers y un banco
       for (let k = 0; k * 0.95 < w - 1.8; k++) armario(R, put, X(0.6 + k * 0.95), za + 0.3, 0.9, 0, 0x5b6aa8);
       roomBench(R, X(1.5), czr + 0.4, Math.min(2.4, w - 2.2), 0);
+      if (kind === 'comisaria') { accion(R, cxr, czr - 0.6, 'PONERTE EL UNIFORME', () => ponerUniforme(true), () => !player.disfraz, 1.6); accion(R, cxr, czr - 0.6, 'SACARTE EL UNIFORME', () => ponerUniforme(false), () => player.disfraz, 1.6); }
     } else if (id === 'gerencia') {   // gerente con su escritorio y un sillón
       escritorio(R, put, X(1.1), czr, rotEsc); armario(R, put, X(2.2), zb - 0.3, 2, 0, 0x6b4a32); roomPlant(R, X(0.5), zb - 0.5);
       if (kind === 'oficinas') { caja(cxr + dir * 0.5, za + 0.5, 5000, 'CAJA FUERTE'); ex.push({ rol: 'oficinista', rig: jefe(0x1d1b2e, 0x8a8494), x: X(1.9), z: czr, face: mira, frase: ['¡ESA PLATA ES DE LOS ACCIONISTAS!', '¡ESTÁS DESPEDIDO! ...AH, NO TRABAJÁS ACÁ'] }); }
@@ -7543,7 +7620,7 @@ function amueblarCuartos(R, kind, put) {
     } else if (id === 'seguridad') {   // monitores de las cámaras y un guardia
       put(box(Math.min(2.4, w - 1.5), 0.8, 0.7, mat(0x3a3a44)), X(1.6), 0.4, za + 0.45); R.obs.push([X(1.6) - 1.2, X(1.6) + 1.2, za, za + 0.85]);
       for (let k = 0; k < 4; k++) put(box(0.55, 0.4, 0.05, basic(pick([0x5b8bd9, 0x5fd068, 0x9fb3a8]))), X(1.0 + (k % 2) * 0.65), 1.3 + Math.floor(k / 2) * 0.45, za + 0.06);
-      ex.push({ rol: 'guard', rig: () => guardRig(false), x: X(1.6), z: za + 1.4, face: 0 });
+      ex.push(kind === 'comisaria' ? { rol: 'cop', rig: copRig, x: X(1.6), z: za + 1.4, face: 0 } : { rol: 'guard', rig: () => guardRig(false), x: X(1.6), z: za + 1.4, face: 0 });
     } else if (id === 'boveda') {   // la puerta redonda de la bóveda y los bolsos
       put(box(2.4, 2.4, 0.3, mat(0x9aa3ad)), cxr, 1.3, za + 0.16); put(new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 0.12, 20), mat(0xc9ccd2)), cxr, 1.3, za + 0.36).rotation.x = PI / 2;
       for (let k = 0; k < 4; k++) put(box(0.6, 0.45, 0.45, bagMat), X(0.6) - dir * (k % 2) * 0.65, 0.23 + Math.floor(k / 2) * 0.45, zb - 0.6);
@@ -7608,6 +7685,12 @@ function amueblarCuartos(R, kind, put) {
       put(box(1.0, 1.6, 0.6, mat(0x5a5f6a)), X(0.5), 0.8, zb - 0.5); R.obs.push([Math.min(X(0), X(1)), Math.max(X(0), X(1)), zb - 0.8, zb - 0.2]); roomPlant(R, X(w - 0.6), za + 0.6);
     }
   }
+  for (const c of R.cuartos) {   // lo que traen los planos a medida: gente con sus frases y botín en cuartos que no tenían
+    if (!c.lado) continue;
+    const [x0, x1, za, zb] = c.r, cxr = (x0 + x1) / 2, czr = (za + zb) / 2;
+    for (const G of c.gente || []) for (let k = 0; k < (G.cantidad || 1); k++) ex.push({ rol: G.rol === 'guardia' ? 'guard' : G.rol === 'policia' ? 'cop' : G.rol === 'preso' ? 'preso' : 'oficinista', rig: G.rol === 'guardia' ? () => guardRig(false) : G.rol === 'policia' ? copRig : G.rol === 'empleado' ? () => staffRig(B.uni) : () => randomRig(false), x: cxr + (k % 2 ? 0.9 : -0.3) + (c.lado === 'izq' ? 0.6 : -0.6), z: czr + (k > 1 ? -1 : 0.9) - k * 0.5, face: faceTo(c.lado === 'izq' ? 1 : -1, 0), frase: G.frases });
+    if (c.botin && !c.botinHecho && !/^(expensas|oficina|estudio|admin|boleteria|gerencia|despacho|boveda|dormitorio)/.test(c.id)) caja(cxr, za + 0.5, Math.max(300, c.botin.monto), c.botin.nombre, 4);
+  }
   if (kind === 'iglesia') {   // confesionario en la nave
     const w2 = R.W / 2;
     put(box(1.4, 2.4, 1.2, woodMat), -w2 + 0.8, 1.2, -3.2); roomRect(R, -w2 + 0.8, -3.2, 1.4, 1.2, 0); put(box(0.05, 1.6, 0.8, mat(0x5a2a4a)), -w2 + 1.52, 1.2, -3.2);
@@ -7628,7 +7711,8 @@ function amueblarPlano(R, kind, put) {
   if (R.alto) for (let k = n0; k < R.scene.children.length; k++) { const o = R.scene.children[k]; o.position.y += ySala(R, o.position.x, o.position.z); }
   if (kind === 'comisaria') {
     accion(R, 0, R.cz + 1.1, 'TRABAJAR PARA LA POLICÍA', () => ofrecerMision({ tipo: 'policia', station: R.spot.station }), () => !R.hostil && wanted.level === 0 && !mision && !job, 1.4);
-    ex.push({ rol: 'cop', rig: copRig, x: 0, z: R.cz - 0.95, face: PI });
+    ex.push({ rol: 'cop', rig: copRig, x: R.planoJ ? -3 : 0, z: R.cz - 0.95, face: PI });
+    if (!R.planoJ) {
     for (const [x, z] of [[-13, 2], [-9.5, 2], [-13, -1.6], [-9.5, -1.6]]) escritorio(R, put, x, z, PI);   // oficinas
     ex.push({ rol: 'cop', rig: copRig, x: -13, z: 2.7, face: PI }, { rol: 'cop', rig: copRig, x: -9.5, z: -0.9, face: PI });
     armario(R, put, -14.7, -2.8, 2.4, PI / 2, 0x7a808c);
@@ -7672,6 +7756,7 @@ function amueblarPlano(R, kind, put) {
     roomBench(R, 8, -10.5, 2.6, PI / 2); put(box(1.2, 0.8, 0.06, labelMat('NO ROBAR LAS DONAS', '#f4f1ea', '#24345c')), 10.5, 2.3, -12.45);
     ex.push({ rol: 'cop', rig: copRig, x: 11.5, z: -8.5, face: faceTo(-1, 0) });
     if (Math.random() < 0.6) ex.push({ rol: 'cop', rig: copRig, x: 12.5, z: 0, face: faceTo(-1, 0) });
+    }
   }
 }
 
@@ -7749,9 +7834,10 @@ function buildRoom(kind, sp) {
     put(box(2.6, H, 0.6, stoneMat), -3.4, H / 2, -d2 + 0.3); put(box(1.3, 0.95, 0.1, mat(0x1d1b2e)), -3.4, 0.5, -d2 + 0.61); put(box(1.0, 0.6, 0.1, basic(0xff8a2a)), -3.4, 0.36, -d2 + 0.63); put(box(0.5, 0.3, 0.1, basic(0xffd23c)), -3.4, 0.3, -d2 + 0.65);
     put(box(3.0, 0.12, 0.85, woodMat), -3.4, 1.15, -d2 + 0.42); for (const k of [-1, 1]) { put(box(0.1, 0.4, 0.1, oro), -3.4 + k * 1.1, 1.41, -d2 + 0.5); put(box(0.06, 0.1, 0.06, luz), -3.4 + k * 1.1, 1.66, -d2 + 0.5); }
     cuadro(-3.4, -d2 + 0.62, 0, 1.6, 1.1, 2.35); ob(-4.7, -2.1, -d2, -d2 + 0.75);
-    for (let k = 0; k < 8; k++) { put(box(0.6, 0.3 * (k + 1), 1.4, woodMat), 0.3 + k * 0.6, 0.15 * (k + 1), -d2 + 0.7); put(box(0.6, 0.03, 1.0, mat(0x7a2a3a)), 0.3 + k * 0.6, 0.3 * (k + 1) + 0.016, -d2 + 0.7); put(box(0.07, 0.9, 0.07, oscuro), 0.3 + k * 0.6, 0.3 * (k + 1) + 0.45, -d2 + 1.36); }
+    const ptaC = (R.puertas || []).some(p => p.o === 'h' && Math.abs(p.z + d2) < 0.05 && Math.abs(p.x) < 3);   // con plano a medida la escalera es de verdad y está atrás
+    if (!ptaC) { for (let k = 0; k < 8; k++) { put(box(0.6, 0.3 * (k + 1), 1.4, woodMat), 0.3 + k * 0.6, 0.15 * (k + 1), -d2 + 0.7); put(box(0.6, 0.03, 1.0, mat(0x7a2a3a)), 0.3 + k * 0.6, 0.3 * (k + 1) + 0.016, -d2 + 0.7); put(box(0.07, 0.9, 0.07, oscuro), 0.3 + k * 0.6, 0.3 * (k + 1) + 0.45, -d2 + 1.36); }
     put(box(1.6, 2.4, 1.4, woodMat), 5.9, 1.2, -d2 + 0.7); put(box(0.07, 0.9, 1.4, oscuro), 6.66, 2.85, -d2 + 0.7); put(box(1.5, 0.07, 0.07, oscuro), 5.9, 3.3, -d2 + 1.36); ob(0, 6.7, -d2, -d2 + 1.42);
-    put(box(1.2, 1.1, 0.06, mat(0x2a2633)), 5.9, 3.0, -d2 + 0.04);
+    put(box(1.2, 1.1, 0.06, mat(0x2a2633)), 5.9, 3.0, -d2 + 0.04); }
     /* comedor: mesa larga con ocho sillas, candelabros, araña y un aparador con la vajilla */
     const mx = 5.4, mz = 1.0; cobertura(R, put, mx, mz, 1.4, 3.8, 0.78, oscuro); put(box(0.5, 0.02, 3.6, mat(0xf4f1ea)), mx, 0.795, mz);
     for (const s2 of [-1, 1]) for (let k = 0; k < 4; k++) { const z = mz - 1.35 + k * 0.9; put(box(0.45, 0.48, 0.45, cuero), mx + s2 * 1.05, 0.24, z); put(box(0.08, 0.62, 0.45, cuero), mx + s2 * 1.27, 0.79, z); put(box(0.3, 0.02, 0.3, mat(0xf4f1ea)), mx + s2 * 0.4, 0.8, z); }
@@ -8047,22 +8133,27 @@ function enterBiz(s) {
   const t = robbedAt.get(s.id);
   if (t !== undefined && elapsed - t < 150) { pop('¡CERRADO! VOLVÉ MÁS TARDE', s.x, 2.6, s.z, 'got'); sfx('click'); return; }
   if (s.trasera && !s.abierta) return;
-  const R = buildRoom(s.kind, s), B = R.B; room = R;
+  const R = buildRoom(s.kind, s), B = R.B, noct = cerradoNoche(s); room = R; R.nocturno = noct;
   if (s.trasera && R.puertaT) { R.px = R.puertaT.x; R.pz = R.puertaT.z + 1.0; R.porAtras = true; if (s.forzada && Math.random() < 0.4) setTimeout(() => { if (room === R) triggerAlarm(R, B.arrive); }, 2500); }
   scene.remove(player.rig.g); R.scene.add(player.rig.g);
   player.attack = null; player.walking = false; player.pull = 0; input.l = input.r = input.fwd = false; bF.classList.remove('on');
   player.h = 0; player.yaw = player.aim = R.porAtras ? PI : 0; camYaw = player.yaw; camLook = 0; shootHeld = false;
   player.rig.g.position.set(R.px, 0, R.pz); player.rig.g.rotation.y = player.yaw;
   while (bullets.length) scene.remove(bullets.pop().m);
-  for (const c of R.clerkSpots) roomActor(R, B.hogar ? randomRig(Math.random() < 0.2) : R.sinM ? staffRig(pick([0x2f4a3a, 0x7a2a3a, 0xf4f1ea, 0x24345c])) : staffRig(B.uni), 'clerk', c.x, c.z, c.face);
-  R.guardSpots.forEach(c => roomActor(R, guardRig(!!B.gArm), 'guard', c.x, c.z, c.face));
-  const n = Math.round(rand(B.cust[0], B.cust[1])), spots = R.browse.slice().sort(() => Math.random() - 0.5);
+  if (!noct) for (const c of R.clerkSpots) roomActor(R, B.hogar ? randomRig(Math.random() < 0.2) : R.sinM ? staffRig(pick([0x2f4a3a, 0x7a2a3a, 0xf4f1ea, 0x24345c])) : staffRig(B.uni), 'clerk', c.x, c.z, c.face);
+  R.guardSpots.forEach((c, k) => { if (!noct || (B.bank && k === 0)) roomActor(R, guardRig(!!B.gArm), 'guard', c.x, c.z, c.face); });   // de noche solo queda el sereno del banco
+  const n = noct ? 0 : Math.round(rand(B.cust[0], B.cust[1])), spots = R.browse.slice().sort(() => Math.random() - 0.5);
   for (let k = 0; k < n && k < spots.length; k++) { const p = spots[k], a = roomActor(R, randomRig(Math.random() < 0.15), 'customer', p.x, p.z, rand(0, 6.28)); a.tx = p.x; a.tz = p.z; }
-  for (const e of R.extras) { const a = roomActor(R, e.rig(), e.rol, e.x, e.z, e.face); if (e.hp) a.hp = e.hp; if (e.intendente) a.intendente = true; if (e.frase) a.frase = e.frase; }
+  for (const e of noct ? R.extras.filter(e => e.rol === 'guard' && Math.random() < 0.5) : R.extras) { const a = roomActor(R, e.rig(), e.rol, e.x, e.z, e.face); if (e.hp) a.hp = e.hp; if (e.intendente) a.intendente = true; if (e.frase) a.frase = e.frase; }
   if (B.noRobo && wanted.level > 0) setTimeout(() => { if (room === R) comisariaHostil(R, ['¡ES EL QUE BUSCAMOS!', '¡SE METIÓ SOLO! JAJA']); }, 900);
-  state = 'inside'; setCtx(null); showZone(B.name); sfx('door'); updateShootBtn();
+  state = 'inside'; setCtx(null); showZone(noct ? 'ENTRASTE DE NOCHE: NO HAY NADIE... ¿O SÍ?' : B.name); sfx('door'); updateShootBtn();
+  if (noct) {   // robo nocturno: la caja registradora queda sola y puede saltar la alarma
+    const cx0 = R.clerkSpots[0] ? R.clerkSpots[0].x : 0, plata = Math.round((B.cash[0] + B.cash[1]) * 0.22 / 10) * 10;
+    accion(R, cx0, R.sinM ? -1.4 : R.cz + 1.0, 'VACIAR LA CAJA REGISTRADORA', () => abrir(R, cx0, R.sinM ? -2 : R.cz + 0.5, 4, plata, 'CAJA REGISTRADORA', () => { R.cajaReg = true; if (!R.heist) startHeist('hit'); }), () => !R.cajaReg, 1.5);
+    if (settings.police && Math.random() < Math.max(0.4, B.alarm * 0.8)) setTimeout(() => { if (room === R) triggerAlarm(R, B.arrive * 1.3); }, 3000);
+  }
   const c0 = R.porAtras ? cercano(R, { x: R.px, z: R.pz }, o => o.role !== 'customer' && o.role !== 'preso') : R.actors[0];
-  if (c0) setTimeout(() => { if (room === R && !R.heist && state === 'inside') roomSay(c0, R.porAtras ? ['¿Y VOS POR DÓNDE ENTRASTE?', '¡EY! ¿QUÉ HACÉS ACÁ ATRÁS?', '¡CHE! ¡POR ACÁ NO SE ENTRA!'] : B.hello); }, 700);
+  if (c0 && !noct) setTimeout(() => { if (room === R && !R.heist && state === 'inside') roomSay(c0, R.porAtras ? ['¿Y VOS POR DÓNDE ENTRASTE?', '¡EY! ¿QUÉ HACÉS ACÁ ATRÁS?', '¡CHE! ¡POR ACÁ NO SE ENTRA!'] : B.hello); }, 700);
   if (R.porAtras) { R.privT = 3; R.avisos = 1; }
   if (settings.police && wanted.level > 0 && wanted.seen && !B.noRobo) R.chaseT = 6;   // they saw you go in
 }
@@ -8125,7 +8216,7 @@ function startHeist(cause) {
   if (R.B.noRobo) { comisariaHostil(R); return; }
   const B = R.B, total = Math.round(rand(B.cash[0], B.cash[1]) / 10) * 10, aimed = cause !== 'hit';
   R.heist = { total, left: total, paid: 0, extra: 0, payT: 0.7, done: false, far: false };
-  pop(pick(aimed ? ['¡ARRIBA LAS MANOS!', '¡QUIETOS TODOS!', '¡ESTO ES UN ASALTO!'] : ['¡ESTO ES UN ASALTO!', '¡LA PLATA, YA!', '¡NADIE SE MUEVE!']), R.px, 2.8, R.pz, 'talk');
+  if (!R.nocturno) pop(pick(aimed ? ['¡ARRIBA LAS MANOS!', '¡QUIETOS TODOS!', '¡ESTO ES UN ASALTO!'] : ['¡ESTO ES UN ASALTO!', '¡LA PLATA, YA!', '¡NADIE SE MUEVE!']), R.px, 2.8, R.pz, 'talk');
   if (settings.police && Math.random() < B.alarm) triggerAlarm(R, B.arrive * rand(0.85, 1.15));
   const guarded = R.actors.some(o => o.role === 'guard');
   let said = 0;
@@ -8474,7 +8565,7 @@ function drawHeist() {
   else if (H && H.far) sub = 'ACERCATE AL MOSTRADOR';
   else if (H && !R.actors.some(a => a.role === 'clerk' && a.st === 'pay')) sub = 'NADIE TE QUIERE DAR LA PLATA';
   else if (H) sub = 'QUEDATE CERCA HASTA QUE TE DEN TODO';
-  const title = H ? 'ASALTO · $' + H.paid + ' DE $' + H.total : R.B.name;
+  const title = H ? (R.nocturno ? 'ROBO NOCTURNO' : 'ASALTO · $' + H.paid + ' DE $' + H.total) : R.B.name;
   if (heistTxt.textContent !== title) heistTxt.textContent = title;
   if (heistSub.textContent !== sub) heistSub.textContent = sub;
   heistBar.style.width = (R.abriendo ? (1 - R.abriendo.t / R.abriendo.seg) * 100 : H ? H.paid / H.total * 100 : 0) + '%';
@@ -8868,7 +8959,8 @@ const SETTINGS_UI = [
   ['sound', 'Sonido', 'Golpes, motores y sirenas'],
   ['sombras', 'Gráficos: sombras', 'El sol proyecta sombras de edificios, árboles, autos y gente. Más pesado (viene apagado)'],
   ['detalle', 'Gráficos: edificios con detalle', 'Balcones, cornisas, terrazas con tanques y carteles, obras, cocheras, cines y casonas (viene apagado)'],
-  ['ciclo', 'Día y noche', 'Atardece, se hace de noche (se prenden las ventanas) y amanece. Una vuelta dura 10 minutos (viene apagado)'],
+  ['ciclo', 'Día y noche', 'Arranca de noche y va pasando: noche, amanecer, día y atardecer. Una vuelta dura 10 minutos (viene apagado)'],
+  ['nocheFija', 'Siempre de noche', 'La ciudad se queda de noche todo el tiempo (viene apagado)'],
   ['horizonte', 'Gráficos: ver más lejos', 'Menos niebla y más cuadras a la vista. El más pesado (viene apagado)']
 ];
 const pauseOv = document.getElementById('pauseOv'), helpOv = document.getElementById('helpOv'), pauseBtn = document.getElementById('pauseBtn');
@@ -8896,6 +8988,7 @@ function setSetting(k, v) {
 }
 function applySettings() {
   aplicarSombras();
+  if (cicloHecho !== !!settings.ciclo) { cicloHecho = !!settings.ciclo; if (cicloHecho) reloj = 0.6; }   // al prenderlo, se hace de noche ahí nomás
   if (detalleHecho !== !!settings.detalle) { detalleHecho = !!settings.detalle; for (const [k, b] of [...blocks]) quitarCuadra(k, b); }   // se rehacen las cuadras con o sin detalle
   if (!settings.police) {
     wanted.heat = 0; wanted.pending = 0; wanted.level = 0; wanted.unseen = 0; wanted.seen = false; drawWanted(); removeHeli();
@@ -8940,6 +9033,7 @@ let best = 0;
 try { best = +localStorage.getItem('calle-brava-best') || 0; } catch (e) {}
 const menuEl = document.getElementById('menu'), overEl = document.getElementById('over');
 function startGame() {
+  if (settings.ciclo) reloj = 0.6;   // con día y noche, la partida arranca de noche
   player.nivel = 0;
   initAudio(); closeRoom();
   if (player.car) { unseat(player.car); player.car = null; }
@@ -9109,6 +9203,7 @@ function updatePlayer(dt) {
     if (cm) setCtx(cm[0], cm[1]);
     else if (nearShop) setCtx('ENTRAR A LA ARMERÍA', openShop);
     else if (nearBiz && nearBiz.trasera) setCtx(nearBiz.abierta ? 'ENTRAR POR ATRÁS' : 'FORZAR LA PUERTA DE ATRÁS', nearBiz.abierta ? () => enterBiz(nearBiz) : () => forzarTrasera(nearBiz));
+    else if (nearBiz && cerradoNoche(nearBiz)) setCtx('CERRADO · FORZAR LA PUERTA', () => { sfx('clank'); enterBiz(nearBiz); });
     else if (nearBiz) setCtx(BIZ[nearBiz.kind].enter, () => enterBiz(nearBiz));
     else if (cf) setCtx(cf[0], cf[1]);
     else if (player.gun && restoCerca()) { const T = restoCerca(); setCtx('ROBAR LA CAJA DE LA BARRA', () => robarCajaResto(T)); }
@@ -9279,7 +9374,7 @@ function frame(now) {
     spawnT -= dt;
     const alive = peds.filter(p => p.state !== 'ko').length;
     const busy = curZone === 'paseo';
-    if (spawnT <= 0 && alive < (busy ? 26 : 16)) { if (enSierra(player.x, player.z)) spawnAldeanos(); else if (Math.random() < 0.16) spawnChat(); else spawnPed(); spawnT = Math.max(0.8, 2.2 - elapsed * 0.01) * rand(0.7, 1.3) * (busy ? 0.3 : 1); }   // más gente en la calle
+    if (spawnT <= 0 && alive < (busy ? 26 : 16) * (1 - 0.35 * nocheK)) { if (enSierra(player.x, player.z)) spawnAldeanos(); else if (Math.random() < 0.16) spawnChat(); else spawnPed(); spawnT = Math.max(0.8, 2.2 - elapsed * 0.01) * rand(0.7, 1.3) * (busy ? 0.3 : 1); }   // más gente en la calle
     updateTerrazas(); updateFerias(dt); updateVidaPlazas(dt); updateAmbienteLocales(dt);
     itemT -= dt * (player.walking ? 1 : 0.3);
     if (itemT <= 0 && pickups.length < 4) { spawnPickup(); itemT = rand(9, 16); }
