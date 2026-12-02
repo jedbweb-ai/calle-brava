@@ -9375,7 +9375,7 @@ function startGame() {
   while (pickups.length) scene.remove(pickups.pop().g);
   kos = 0; koEl.textContent = 0; elapsed = 0; spawnT = 2.5; itemT = 4;
   player.hp = player.maxHp; player.invuln = 0; player.attack = null; player.down = 0; player.kickBonus = 0;
-  player.money = 500; player.earned = 0; addMoney(0);   // you start with $500 in your pocket
+  player.money = 3500; player.earned = 0; addMoney(0);   // se arranca con $3500 en el bolsillo
   player.rig.body.rotation.set(0, 0, 0); player.rig.body.position.y = 0;
   medicEv = null; medicCd = 12; policeCallCd = 0;
   equip(null); dropGun(); equipGun('pistola'); resetJob();   // arrancás con una pistola cargada
