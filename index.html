@@ -294,7 +294,7 @@ body.menu-open #hud,body.menu-open #controls,body.menu-open #hint,body.menu-open
     <h2>La ciudad</h2>
     <div class="mapwrap"><canvas id="bigMap" width="800" height="640" aria-label="Mapa completo de la ciudad"></canvas>
       <div class="mapzoom"><button id="mapIn" aria-label="Acercar">+</button><button id="mapOut" aria-label="Alejar">−</button></div></div>
-    <span class="sub">Naranja: autopistas · Azul: comisarías · Círculos: territorio de bandas · $ verde: negocios para robar · $ grande: bancos · H hospital · M municipalidad · S supermercado · N nafta · ✚ iglesia · F cancha · Rueda, pellizco o + / − para acercar; arrastrá para moverte</span>
+    <span class="sub">Flecha rosa: vos · Naranja: autopistas · Azul: comisarías · Círculos: territorio de bandas · $ verde: negocios para robar · $ grande: bancos · H hospital · M municipalidad · S supermercado · N nafta · ✚ iglesia · F cancha · Rueda, pellizco o + / − para acercar; arrastrá para moverte</span>
     <button id="mapClose" class="big">VOLVER</button>
   </div>
 </div>
@@ -3864,10 +3864,7 @@ function drawMap() {
     mg.fillStyle = Math.floor(heli.t * 6) % 2 ? '#ff3b3b' : '#3b6aff'; mg.beginPath(); mg.arc(hx, hy, 9, 0, PI * 2); mg.fill();
     mg.strokeStyle = '#fff4e2'; mg.lineWidth = 3; mg.beginPath(); mg.moveTo(hx - 12, hy); mg.lineTo(hx + 12, hy); mg.moveTo(hx, hy - 12); mg.lineTo(hx, hy + 12); mg.stroke();
   }
-  mg.save(); mg.translate(cx, cy); mg.rotate(-player.yaw);
-  mg.fillStyle = '#ffc93c'; mg.strokeStyle = '#1d1b2e'; mg.lineWidth = 3;
-  mg.beginPath(); mg.moveTo(0, -12); mg.lineTo(9, 9); mg.lineTo(0, 4); mg.lineTo(-9, 9); mg.closePath(); mg.fill(); mg.stroke();
-  mg.restore();
+  flechaJugador(mg, cx, cy, 1);
   mg.fillStyle = 'rgba(29,27,46,.8)'; mg.beginPath(); mg.arc(22, 22, 15, 0, PI * 2); mg.fill();
   mg.fillStyle = '#ef5a3c'; mg.beginPath(); mg.moveTo(22, 9); mg.lineTo(27, 21); mg.lineTo(17, 21); mg.fill();
   mg.fillStyle = '#fff4e2'; mg.font = '900 13px sans-serif'; mg.textAlign = 'center'; mg.textBaseline = 'middle'; mg.fillText('N', 22, 28);
@@ -3914,8 +3911,18 @@ function drawBigMap() {
     });
     g.textAlign = 'center';
   }
-  g.save(); g.translate(clamp(X(player.x), 8, 792), clamp(Y(player.z), 8, 632)); g.rotate(-player.yaw);
-  g.fillStyle = '#ffc93c'; g.strokeStyle = '#1d1b2e'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, -13); g.lineTo(10, 10); g.lineTo(0, 4); g.lineTo(-10, 10); g.closePath(); g.fill(); g.stroke(); g.restore();
+  flechaJugador(g, clamp(X(player.x), 22, 778), clamp(Y(player.z), 22, 618), 1.05, false);
+}
+/* vos en los mapas: flecha grande rosa con borde blanco y un círculo que late (ningún otro ícono usa ese color) */
+function flechaJugador(g, x, y, k, anim = true) {
+  const pul = anim ? (performance.now() / 1000 * 1.2) % 1 : 0.35;   // el mapa grande no se redibuja solo: halo fijo
+  g.save(); g.translate(x, y);
+  g.globalAlpha = 0.55 * (1 - pul); g.fillStyle = '#ff3d8b'; g.beginPath(); g.arc(0, 0, (14 + pul * 22) * k, 0, PI * 2); g.fill();
+  g.globalAlpha = 1; g.fillStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.arc(0, 0, 15 * k, 0, PI * 2); g.fill();
+  g.rotate(-player.yaw);
+  g.lineJoin = 'round'; g.fillStyle = '#ff3d8b'; g.strokeStyle = '#1d1b2e'; g.lineWidth = 4 * k;
+  g.beginPath(); g.moveTo(0, -22 * k); g.lineTo(16 * k, 15 * k); g.lineTo(0, 7 * k); g.lineTo(-16 * k, 15 * k); g.closePath(); g.fill(); g.stroke();
+  g.restore();
 }
 /* Zoom del mapa grande: rueda del mouse, pellizco con dos dedos, arrastre y botones + / −.
    mapView.x/z = punto del mundo en el centro del lienzo; k = aumento (1 = ciudad entera). */

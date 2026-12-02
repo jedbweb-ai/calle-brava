@@ -78,6 +78,7 @@ aeropuerto/aviones → **negocios y robos** (`BIZ`, `bizOf`, `buildRoom`, `enter
 - **Plata inicial:** se arranca cada partida con $500 (`startGame`; `player.earned` arranca en 0) y con una **pistola cargada** (`equipGun('pistola')`).
 - **Caminar:** velocidad a pie 4,6 → 6,2 m/s (sube con el tiempo de juego), de costado 6,8, para atrás 3,8; adentro de los locales 4,2.
 - **Municipalidades** (reemplazan a las escuelas): especial `muni` en `SPECIALS` (edificio de columnas con escalinata, banderas) y la **Municipalidad central** `muniG` fija en `(0,-7)` con cúpula, frente a una **plaza grande** de dos cuadras `(0,-6)` y `(1,-6)` (`zoneOf`). Se roban como un local (`BIZ.muni` $1300–2200, `BIZ.muniG` $2800–4500, con guardias; adentro escritorios, bolsos de plata y un cartel de "TRANSPARENCIA"). Icono M en el mapa.
+- **Flecha del jugador en los mapas** (`flechaJugador(g, x, y, k, anim)`): grande, rosa `#ff3d8b` con halo blanco y círculo que late (en el mapa grande el halo es fijo porque solo se redibuja al moverlo); ningún otro ícono usa ese color. Leyenda: "Flecha rosa: vos".
 - **Mapa grande:** cuadrito "TU RELACIÓN CON LAS BANDAS" (actitud y puntos) y cada zona dice su actitud (ej. "ROJOS · AMIGOS").
 - **Negocios robables:** kioscos, almacenes, farmacias, joyerías, casas de cambio (fachadas por `bizOf`, deterministas), minimercado de las nafta,
   supermercados y **3 bancos fijos**: chico `(-1,-1)` centro, mediano `(5,2)` paseo, grande `(6,-5)` microcentro.
