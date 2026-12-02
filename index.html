@@ -499,10 +499,10 @@ function hwySide(i, j, s) {   // does this face of the block look onto a motorwa
 const AP = { x0: -9 * P, x1: -5 * P, z0: -7 * P + HALF + 3, z1: 3 * P }, RWX = -400;   // agrandado: al norte hasta la autopista, al sur una cuadra más
 const AP_OBS = [[-263, -249, -205, -75], [-264.5, -259.5, -257.5, -252.5], [-274, -250, 5, 35], [-312, -288, 45, 75],   // terminal, torre, hangares
   [-282, -246, 92, 134], [-259, -251, 51, 59], [-259, -251, 66, 74],   // hangar de carga y tanques de combustible
-  [-283, -273, -316, -262], [-373, -371, -226, -224],   // tribuna del parque de saltos, radar
+  [-283, -273, -316, -216], [-375, -373, -187, -185],   // tribuna del parque de saltos (más larga), radar (corrido al sur)
   [-305, -301, -146, -134], [-325, -319, -121, -115], [-296, -284, -162, -158]];   // escalera, camión de combustible, carritos de valijas
 /* parque de saltos (al norte del aeropuerto): rampas con perfil [distancia, altura] a lo largo de (dx, dz) desde (x, z) */
-const PARQUE = { x0: -380, x1: -284, z0: -320, z1: -257 };
+const PARQUE = { x0: -380, x1: -284, z0: -320, z1: -212 };   // agrandado hacia el sur (antes llegaba a z = -257)
 const RAMPAS = [
   { x: -372, z: -306, dx: 1, dz: 0, w: 7, prof: [[0, 0], [9, 2.6], [11.5, 0]] },                          // salto chico
   { x: -346, z: -306, dx: 1, dz: 0, w: 8, prof: [[0, 0], [2, 2.2], [14, 0]] },                           // su bajada
@@ -511,7 +511,19 @@ const RAMPAS = [
   { x: -376, z: -273, dx: 1, dz: 0, w: 9, prof: [[0, 0], [20, 5.2], [23, 0]] },                          // megarrampa
   { x: -331, z: -273, dx: 1, dz: 0, w: 10, prof: [[0, 0], [3, 3.4], [24, 0]] },                          // su bajada larga (pozo de 21 m: hay que llegar a fondo, arrancando del otro lado de la pista)
   { x: -310, z: -306, dx: -1, dz: 0, w: 7, prof: [[0, 0], [9, 2.6], [11.5, 0]] },                         // salto chico de vuelta
-  { x: -300, z: -290, dx: -1, dz: 0, w: 7, prof: [[0, 0], [7, 2], [9.5, 0]] }
+  { x: -300, z: -290, dx: -1, dz: 0, w: 7, prof: [[0, 0], [7, 2], [9.5, 0]] },
+  /* la parte nueva (al sur): doble salto encadenado, mesa grande con olas, súper salto de vuelta y una línea que cruza de sur a norte */
+  { x: -374, z: -252, dx: 1, dz: 0, w: 8, prof: [[0, 0], [8, 2.8], [10, 0]] },                            // doble salto: primer lanzador
+  { x: -353, z: -252, dx: 1, dz: 0, w: 9, prof: [[0, 0], [2, 2.4], [13, 0]] },                           // su bajada
+  { x: -335, z: -252, dx: 1, dz: 0, w: 8, prof: [[0, 0], [7, 2.3], [9, 0]] },                             // segundo lanzador
+  { x: -316, z: -252, dx: 1, dz: 0, w: 9, prof: [[0, 0], [2, 2], [12, 0]] },                             // su bajada
+  { x: -376, z: -237, dx: 1, dz: 0, w: 9, prof: [[0, 0], [10, 3.4], [26, 3.4], [37, 0]] },                // mesa grande
+  { x: -333, z: -237, dx: 1, dz: 0, w: 8, prof: [[0, 0], [4, 1.3], [8, 0], [12, 1.3], [16, 0], [20, 1.3], [24, 0], [28, 1.3], [32, 0]] },   // olas
+  { x: -297, z: -222, dx: -1, dz: 0, w: 9, prof: [[0, 0], [14, 4.3], [16.5, 0]] },                        // súper salto de vuelta
+  { x: -327, z: -222, dx: -1, dz: 0, w: 10, prof: [[0, 0], [3, 3], [21, 0]] },                           // su bajada
+  { x: -355, z: -222, dx: -1, dz: 0, w: 8, prof: [[0, 0], [7, 2.1], [14, 0]] },                           // lomo
+  { x: -291, z: -262, dx: 0, dz: -1, w: 6, prof: [[0, 0], [9, 2.6], [11.5, 0]] },                         // línea de sur a norte, frente a la tribuna
+  { x: -291, z: -281, dx: 0, dz: -1, w: 7, prof: [[0, 0], [2, 2.2], [13, 0]] }
 ];
 for (const r of RAMPAS) r.len = r.prof[r.prof.length - 1][0];
 function hRampa(x, z) {   // altura de las rampas en (x, z) (0 fuera del parque) — también la terraza del restó de La Loma
@@ -1883,7 +1895,7 @@ function grupoCharla(cx, cz, flag, armas) {
   for (let k = 0; k < n; k++) {
     const a = a0 + k / n * PI * 2, x = cx + (n > 1 ? Math.cos(a) * 0.75 : 0), z = cz + (n > 1 ? Math.sin(a) * 0.75 : 0), tough = armas && Math.random() < 0.3;
     const rig = randomRig(tough, false);
-    if (flag === 'campista') { const mo = box(0.5, 0.62, 0.3, mat(pick([0x3a7ab8, 0xc9483a, 0x5aa85a, 0xe0a030]))); mo.position.set(0, 1.2, 0.3); rig.body.add(mo); }
+    if (flag === 'campista' || flag === 'paseante') { const mo = box(0.5, 0.62, 0.3, mat(pick([0x3a7ab8, 0xc9483a, 0x5aa85a, 0xe0a030]))); mo.position.set(0, 1.2, 0.3); rig.body.add(mo); }
     let weapon = null; if (armas && Math.random() < 0.3) { if (Math.random() < 0.45) darPistola(rig); else { weapon = pick(['bate', 'palo', 'cano']); hold(rig, weapon); } }
     const p = makePed(rig, x, z, 0, 1, { weapon });
     if (rig.pistolMesh) p.pistol = true;
@@ -1891,7 +1903,28 @@ function grupoCharla(cx, cz, flag, armas) {
     if (!armas && p.mood === 'fight' && Math.random() < 0.5) p.mood = 'flee';
   }
 }
+/* caminantes con mochila: andan por las rutas y senderos de la sierra (ida y vuelta), solos o de a dos o tres */
+const FRASES_SENDA = ['¡QUÉ VISTA!', '¿FALTA MUCHO?', 'ME DUELEN LAS PATAS', '¿TRAJISTE EL MATE?', 'POR ACÁ SE VA AL MIRADOR', '¡MIRÁ, UN CÓNDOR! ...AH, NO, UNA PALOMA', 'LA PRÓXIMA VENIMOS EN AUTO -_-', '¡QUÉ AIRE PURO!'];
+const SENDAS = () => RUTAS_S.filter(r => ['lazo', 'mirador', 'sendero', 'camping'].includes(r.id));
+function spawnCaminantes() {
+  const cand = [];
+  for (const r of SENDAS()) for (let k = 3; k < r.pts.length - 3; k += 4) { const d = Math.hypot(r.pts[k][0] - player.x, r.pts[k][1] - player.z); if (d > 30 && d < 64 && Math.hypot(r.pts[k][0] - PUEBLO.x, r.pts[k][1] - PUEBLO.z) > 70) cand.push([r, k]); }
+  if (!cand.length) return;
+  const [r, k] = pick(cand), n = Math.random() < 0.4 ? 1 : Math.random() < 0.65 ? 2 : 3, dir = Math.random() < 0.5 ? 1 : -1, lado = Math.random() < 0.5 ? 1 : -1, base = r.asf ? r.hw + 1.1 : 0.2, vel = rand(1.25, 1.7);
+  for (let q = 0; q < n; q++) {
+    const rig = randomRig(false, Math.random() < 0.5), mo = box(0.5, 0.66, 0.32, mat(pick([0x3a7ab8, 0xc9483a, 0x5aa85a, 0xe0a030, 0x7a5a8a]))); mo.position.set(0, 1.2, 0.3); rig.body.add(mo);
+    const rollo = box(0.56, 0.16, 0.16, mat(0x6a6672)); rollo.position.set(0, 1.58, 0.3); rig.body.add(rollo);
+    const kk = clamp(k - dir * q * 1, 2, r.pts.length - 3), p = makePed(rig, r.pts[kk][0], r.pts[kk][1], 0, 1, { speed: vel });
+    p.senda = { r, k: kk, dir, lat: lado * (base + (q % 2) * 0.8), pausa: 0 }; p.caminante = true; p.tried = true; if (p.mood === 'fight' && Math.random() < 0.6) p.mood = 'flee';
+  }
+}
+const PASEO_PUNTOS = () => [[MIRADOR_S.x - 4, MIRADOR_S.z - 3], [MIRADOR_S.x + 5, MIRADOR_S.z + 2], [MIRADOR_S.x, MIRADOR_S.z + 6], ...[0.6, 2.2, 3.6, 5.1].map(a => [LAGO.x + Math.cos(a) * (LAGO.r + 5), LAGO.z + Math.sin(a) * (LAGO.r + 5)])];
 function spawnAldeanos() {
+  if (peds.filter(p => p.caminante && p.state !== 'ko').length < 8 && Math.random() < 0.75) spawnCaminantes();
+  if (peds.filter(p => p.paseante && p.state !== 'ko').length < 7) {   // gente con mochila mirando el paisaje en el mirador y a la orilla del lago
+    const L = PASEO_PUNTOS().filter(([x, z]) => { const d = Math.hypot(x - player.x, z - player.z); return d > 12 && d < 70 && !peds.some(p => p.paseante && Math.hypot(p.x - x, p.z - z) < 3); });
+    if (L.length) { const [x, z] = pick(L); grupoCharla(x, z, 'paseante', false); }
+  }
   const dP = Math.hypot(player.x - PUEBLO.x, player.z - PUEBLO.z), dC = Math.hypot(player.x - CAMPING.x, player.z - CAMPING.z);
   if (dC < 90 && CAMPING_PUNTOS.length && peds.filter(p => p.campista && p.state !== 'ko').length < 9) {
     const [cx, cz] = pick(CAMPING_PUNTOS);
@@ -4692,7 +4725,7 @@ function drawMap() {
     mg.fillStyle = '#f4f1ea'; for (let z = AP.z0 + 24; z < AP.z1 - 24; z += 24) R(RWX - 0.6, z, RWX + 0.6, z + 8);
     mg.fillStyle = '#6f6b76'; for (const z of [-200, -140, -80]) R(RWX + 11, z - 4.5, RWX + 141, z + 4.5);
     mg.fillStyle = '#b89a72'; R(PARQUE.x0, PARQUE.z0, PARQUE.x1, PARQUE.z1);
-    mg.fillStyle = '#e0802a'; for (const r of RAMPAS) R(Math.min(r.x, r.x + r.dx * r.len), r.z - r.w / 2, Math.max(r.x, r.x + r.dx * r.len), r.z + r.w / 2);
+    mg.fillStyle = '#e0802a'; for (const r of RAMPAS) { if (r.dz) R(r.x - r.w / 2, Math.min(r.z, r.z + r.dz * r.len), r.x + r.w / 2, Math.max(r.z, r.z + r.dz * r.len)); else R(Math.min(r.x, r.x + r.dx * r.len), r.z - r.w / 2, Math.max(r.x, r.x + r.dx * r.len), r.z + r.w / 2); }
     mg.fillStyle = '#d9d4cc'; for (const b of AP_OBS) R(b[0], b[2], b[1], b[3]);
     mg.fillStyle = '#1d1b2e'; mg.font = '900 15px sans-serif'; mg.textAlign = 'center'; mg.textBaseline = 'middle';
     mg.fillText('PISTA', X(RWX), Y(player.z < AP.z0 ? AP.z0 + 30 : player.z > AP.z1 ? AP.z1 - 30 : clamp(player.z + 40, AP.z0 + 30, AP.z1 - 30)));
@@ -6499,14 +6532,14 @@ function initAirport() {   // pista larga al oeste, terminal grande al este, tor
     const hroof = new THREE.Mesh(new THREE.CylinderGeometry(15, 15, 30, 16, 1, false, 0, PI), lam(metalCv, 0xaeb3bd, 1, 10)); hroof.rotation.set(PI / 2, 0, PI / 2); hroof.scale.set(1, 1, 0.25); hroof.position.set(hx, 11, hz); g.add(hroof);
     const door = box(0.2, 9, 24, lam(metalCv, 0x5a5a66, 10, 1)); door.position.set(hx - 12.15, 4.5, hz); g.add(door);
   }
-  const sp = new THREE.Mesh(poleGeo, mat(0x2b2838)); sp.position.set(-372, 2.1, -250); g.add(sp);
-  const sock = new THREE.Mesh(new THREE.ConeGeometry(0.4, 2.2, 8, 1, true), mat(0xff7a2a)); sock.rotation.z = PI / 2; sock.position.set(-371, 4, -250); g.add(sock);
+  const sp = new THREE.Mesh(poleGeo, mat(0x2b2838)); sp.position.set(-384, 2.1, -206); g.add(sp);
+  const sock = new THREE.Mesh(new THREE.ConeGeometry(0.4, 2.2, 8, 1, true), mat(0xff7a2a)); sock.rotation.z = PI / 2; sock.position.set(-383, 4, -206); g.add(sock);
   armarAeropuertoNuevo(g);
   scene.add(g);
   addAircraft('linea', -298, -185, -PI / 2); addAircraft('linea', -298, -95, -PI / 2);   // en las mangas, con la trompa hacia la terminal
-  addAircraft('avioneta', -350, 100, 0); addAircraft('avioneta', -330, -230, PI / 2);
+  addAircraft('avioneta', -350, 100, 0); addAircraft('avioneta', -340, -172, PI / 2);   // los del norte, corridos al sur del parque
   addAircraft('jet', -350, 126, 0); addAircraft('jet', -372, 128, 0);
-  addAircraft('biplano', -372, 104, 0); addAircraft('biplano', -366, -248, 0);
+  addAircraft('biplano', -372, 104, 0); addAircraft('biplano', -362, -172, 0);
   addAircraft('carga', -320, 113, PI / 2);
   addAircraft('heli', -300, 22, 0); addAircraft('heli', -318, 22, 0);
 }
@@ -6526,8 +6559,8 @@ function armarAeropuertoNuevo(g) {
   flat(70, 46, mat(0x6f6b76), -318, 113, 0.05);   // plataforma de carga
   for (const z of [55, 70]) { put(new THREE.Mesh(new THREE.CylinderGeometry(4, 4, 6, 16), mat(0xe8e6e0)), -255, 3, z); put(new THREE.Mesh(new THREE.CylinderGeometry(4.05, 4.05, 0.6, 16), mat(0xd62828)), -255, 4.6, z); }
   // radar que gira
-  put(new THREE.Mesh(poleGeo, oscuro), -372, 2.1, -225); put(box(0.4, 4, 0.4, oscuro), -372, 2, -225);
-  const radar = new THREE.Group(); radar.position.set(-372, 4.6, -225); g.add(radar); radar.add(box(5, 1.4, 0.3, gris)); radar.add(box(0.4, 0.4, 1.2, oscuro)); spinners.push(radar);
+  put(new THREE.Mesh(poleGeo, oscuro), -374, 2.1, -186); put(box(0.4, 4, 0.4, oscuro), -374, 2, -186);
+  const radar = new THREE.Group(); radar.position.set(-374, 4.6, -186); g.add(radar); radar.add(box(5, 1.4, 0.3, gris)); radar.add(box(0.4, 0.4, 1.2, oscuro)); spinners.push(radar);
   // vehículos de pista: escalera, camión de combustible, tractor con carritos de valijas
   put(box(3, 0.9, 8, mat(0xf2efe6)), -303, 0.8, -140); put(box(2.6, 1.6, 2.4, mat(0xf2efe6)), -303, 1.6, -135.5);
   for (let k = 0; k < 6; k++) put(box(2.4, 0.25, 0.9, gris), -303, 1.5 + k * 0.6, -143.8 + k * 0.9);
@@ -6545,10 +6578,12 @@ function armarAeropuertoNuevo(g) {
   }
   const conoGeo = new THREE.ConeGeometry(0.35, 0.9, 8), conoMat = mat(0xff7a2a);
   for (let x = PARQUE.x0 + 2; x < PARQUE.x1; x += 6) for (const z of [PARQUE.z0 + 1, PARQUE.z1 - 1]) put(new THREE.Mesh(conoGeo, conoMat), x, 0.45, z);
-  for (let k = 0; k < 4; k++) put(box(10 - k * 2.2, 0.9, 54, mat(k % 2 ? 0x8a8494 : 0x9a94a4)), -278 + k * 1.1, 0.45 + k * 0.9, -289);   // tribuna escalonada
-  for (const [x, z] of [[-276, -312], [-276, -298], [-276, -284], [-276, -270]]) put(box(0.5, 0.5, 0.5, mat(0x5b8bd9)), x, 3.9, z);
+  for (let k = 0; k < 4; k++) put(box(10 - k * 2.2, 0.9, 100, mat(k % 2 ? 0x8a8494 : 0x9a94a4)), -278 + k * 1.1, 0.45 + k * 0.9, -266);   // tribuna escalonada
+  for (const [x, z] of [[-276, -312], [-276, -298], [-276, -284], [-276, -270], [-276, -256], [-276, -242], [-276, -228]]) put(box(0.5, 0.5, 0.5, mat(0x5b8bd9)), x, 3.9, z);
   const sp = new THREE.Mesh(new THREE.PlaneGeometry(30, 3.4), new THREE.MeshBasicMaterial({ map: signTexture('PARQUE DE SALTOS') })); sp.rotation.y = -PI / 2; sp.position.set(-283.6, 6.2, -289); g.add(sp);
   for (const z of [-305, -273]) put(box(0.4, 6, 0.4, oscuro), -283.6, 3, z);
+  for (const z of [-257, -240, -224]) { put(box(0.3, 7, 0.3, oscuro), PARQUE.x0 + 1, 3.5, z); put(box(1.4, 0.3, 0.5, basic(0xfff2c0)), PARQUE.x0 + 1.5, 7, z); }   // torres de luz del lado nuevo
+  for (let x = PARQUE.x0 + 3; x < PARQUE.x1 - 3; x += 12) put(box(6, 0.03, 0.5, raya), x, 0.08, -264.5);   // la raya que separaba el parque viejo
   fusionarGrupo(st);
 }
 function enterAir(a) {
@@ -9273,6 +9308,16 @@ function updatePeds(dt) {
         phonePed(p, dt);
       } else if (p.medic) {
         medicPed(p, dt);
+      } else if (p.senda && !p.angry && !(p.scared > 0)) {   // caminante: sigue la ruta por la banquina, ida y vuelta, y cada tanto para a descansar
+        const S = p.senda, pts = S.r.pts;
+        if (S.pausa > 0) { S.pausa -= dt; walkPose(r, 0, 0); r.armR.rotation.x = -1.9; }
+        else {
+          const q = pts[S.k], a = pts[Math.max(0, S.k - 1)], b = pts[Math.min(pts.length - 1, S.k + 1)], tl = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, tx = (b[0] - a[0]) / tl, tz = (b[1] - a[1]) / tl;
+          const ex = q[0] - tz * S.lat - p.x, ez = q[1] + tx * S.lat - p.z, d = Math.hypot(ex, ez) || 1, st = Math.min(d, p.speed * dt);
+          p.x += ex / d * st; p.z += ez / d * st; p.phase += dt * 5.5; walkPose(r, p.phase, 0.5); r.g.rotation.y = faceTo(ex / d, ez / d);
+          if (d < 0.8) { S.k += S.dir; if (S.k <= 2 || S.k >= pts.length - 3) { S.dir *= -1; S.k += S.dir * 2; } if (Math.random() < 0.015) S.pausa = rand(2, 5); }
+          if (dist < 22 && Math.random() < dt * 0.03) pop(pick(FRASES_SENDA), p.x, 2.8, p.z, 'talk');
+        }
       } else if (p.mozo && !p.angry && !(p.scared > 0)) {   // mozo del restó: va de mesa en mesa
         const Q = p.mozo; if (!p.dest || Math.hypot(p.dest.x - p.x, p.dest.z - p.z) < 0.4) { p.esperaM = p.chico ? rand(0, 0.5) : rand(1.5, 4); p.dest = { x: rand(Q.x0, Q.x1), z: rand(Q.z0, Q.z1) }; }
         if (p.esperaM > 0) { p.esperaM -= dt; walkPose(r, 0, 0); r.armR.rotation.x = 1.2; }
