@@ -9238,19 +9238,36 @@ function medicRig() {
   const r = makePerson({ shirt: 0xf4f1ea, skin: pick(SKINS), pants: 0x3f8c86, hair: pick(HAIRS), female, hairStyle: female ? pick(['pony', 'bun', 'bob']) : 'short', style: 0, shoe: 0xf4f1ea });
   r.tough = false; return r;
 }
+/* varias ambulancias a la vez: si hay muchos heridos, los enfermeros piden otra (hasta 3 en total). Cada una corre la misma lógica. */
+const medicExtra = [];
+const vicOcupada = p => (medicEv && medicEv.vic === p) || medicExtra.some(e => e.vic === p);
 function updateMedics(dt) {
   policeCallCd -= dt;
+  updateMedicsUna(dt);
+  for (let i = medicExtra.length - 1; i >= 0; i--) {   // las otras ambulancias en camino o trabajando
+    const principal = medicEv, cd = medicCd; medicEv = medicExtra[i]; updateMedicsUna(dt); if (!medicEv) medicExtra.splice(i, 1); medicEv = principal; medicCd = cd;
+  }
+  const E = medicEv; if (!E || !E.medics.length || medicExtra.length >= 2) return;
+  E.masT = (E.masT === undefined ? 2 : E.masT) - dt; if (E.masT > 0) return; E.masT = 5;
+  const c = E.car, heridos = peds.filter(p => p.state === 'ko' && !p.muerto && !p.jobPatient && !vicOcupada(p) && p.koT > 1.5 && Math.hypot(p.x - c.x, p.z - c.z) < 55 && !onHwy(p.x, p.z) && !solidAt(p.x, p.z));
+  if (heridos.length < 3 * (medicExtra.length + 1)) return;   // una ambulancia más cada tres heridos sin atender
+  const m = E.medics.find(q => peds.indexOf(q) >= 0); if (m) pop(pick(['¡CENTRAL, MANDEN OTRA AMBULANCIA!', '¡SON MUCHOS, NECESITAMOS OTRA UNIDAD!', '¡NO DAMOS ABASTO, MANDEN MÁS!']), m.x, 2.8, m.z, 'talk');
+  const vic = heridos.reduce((a, b) => Math.hypot(b.x - c.x, b.z - c.z) > Math.hypot(a.x - c.x, a.z - c.z) ? b : a); vic.attended = true;
+  medicExtra.push({ vic, stage: 'call', t: rand(5, 8), car: null, medics: [] });
+}
+function updateMedicsUna(dt) {
   if (!medicEv) {
     medicCd -= dt; if (medicCd > 0) return;
     medicCd = 2.5;
     const vic = peds.find(p => p.state === 'ko' && !p.attended && !p.jobPatient && p.koT > 4 && !fuera(p.x, p.z, 0) && Math.hypot(p.x - player.x, p.z - player.z) < 50 && !onHwy(p.x, p.z));
     if (!vic) return;
     vic.attended = true;
-    if (Math.random() < 0.4 && !vic.incidente) return;   // nobody bothered to call this time (si lo atropelló un NPC, siempre llaman)
+    const muchos = peds.filter(p => p.state === 'ko' && !p.muerto && Math.hypot(p.x - vic.x, p.z - vic.z) < 40).length >= 3;   // después de un tiroteo siempre viene alguna ambulancia
+    if (Math.random() < 0.4 && !vic.incidente && !muchos) return;   // nobody bothered to call this time (si lo atropelló un NPC, siempre llaman)
     let caller = null, cd = 26;
     for (const p of peds) if (p !== vic && p.state === 'walk' && !p.cop && !p.gang && !p.angry && !(p.scared > 0) && !p.phone && !p.medic && !p.tough && !p.chat) { const d = Math.hypot(p.x - vic.x, p.z - vic.z); if (d < cd) { cd = d; caller = p; } }
-    if (!caller) { vic.attended = false; medicCd = 4; return; }
-    startPhone(caller, 'amb', vic.x, vic.z);
+    if (!caller && !muchos) { vic.attended = false; medicCd = 4; return; }
+    if (caller) startPhone(caller, 'amb', vic.x, vic.z);   // si no quedó nadie en la calle, igual alguien avisó desde una ventana
     medicEv = { vic, stage: 'call', t: 3.6 + rand(5, 9), car: null, medics: [] };
     return;
   }
@@ -9273,7 +9290,7 @@ function updateMedics(dt) {
       const out = unseat(c), m1 = makePed(out.rig, out.x, out.z, 1, 0), [fx, fz] = carF(c), k = -(c.hw + 0.4);
       const m2 = makePed(medicRig(), c.x - fz * k - fx * 0.3, c.z + fx * k - fz * 0.3, 1, 0);
       const side = Math.hypot(v.x - c.x, v.z - c.z) || 1, px = -(v.z - c.z) / side, pz = (v.x - c.x) / side;
-      [m1, m2].forEach((m, i) => { m.tried = true; m.mood = 'calm'; m.medic = { spotX: v.x + px * (i ? 0.75 : -0.75), spotZ: v.z + pz * (i ? 0.75 : -0.75), t: 0 }; });
+      [m1, m2].forEach((m, i) => { m.tried = true; m.mood = 'calm'; m.medic = { spotX: v.x + px * (i ? 0.75 : -0.75), spotZ: v.z + pz * (i ? 0.75 : -0.75), t: 0, ev: E }; });
       E.medics = [m1, m2]; E.stage = 'walk'; sfx('door');
       pop(pick(['¡PERMISO, PERMISO!', '¡A UN LADO, DEJEN PASAR!']), m2.x, 2.7, m2.z, 'talk');
     }
@@ -9292,7 +9309,7 @@ function updateMedics(dt) {
     } else { pop(pick(['UY... ESTE ESTÁ MUERTO', 'NO HAY NADA QUE HACER', 'LO PERDIMOS...']), E.medics[0].x, 2.7, E.medics[0].z, 'talk'); v.muerto = true; (E.muertos = E.muertos || []).push(v); }
     /* ¿queda alguien más desmayado cerca? los enfermeros van uno por uno hasta que no quede nadie */
     let next = null, nd = 45;
-    for (const p of peds) { if (p === v || p.state !== 'ko' || p.muerto || p.jobPatient || p.medic || !(p.koT > 1.5)) continue; const d = Math.hypot(p.x - c.x, p.z - c.z); if (d < nd && !onHwy(p.x, p.z) && !solidAt(p.x, p.z)) { nd = d; next = p; } }
+    for (const p of peds) { if (p === v || p.state !== 'ko' || p.muerto || p.jobPatient || p.medic || !(p.koT > 1.5) || vicOcupada(p)) continue; const d = Math.hypot(p.x - c.x, p.z - c.z); if (d < nd && !onHwy(p.x, p.z) && !solidAt(p.x, p.z)) { nd = d; next = p; } }
     if (next && E.medics.every(m => m.medic)) {
       next.attended = true; E.vic = next; E.stage = 'walk';
       const sx = -(next.z - c.z) / (nd || 1), sz = (next.x - c.x) / (nd || 1);
@@ -9313,7 +9330,7 @@ function updateMedics(dt) {
   }
 }
 function medicPed(p, dt) {
-  const r = p.rig, M = p.medic, c = medicEv && medicEv.car;
+  const r = p.rig, M = p.medic, EV = M.ev || medicEv, c = EV && EV.car;
   if (M.back && c) {
     const [dx0, dz0] = carDoor(c), ex = dx0 - p.x, ez = dz0 - p.z, d = Math.hypot(ex, ez);
     if (d < 0.6) { M.inCar = true; p.x = dx0; p.z = dz0; r.g.visible = false; return; }
@@ -9322,7 +9339,7 @@ function medicPed(p, dt) {
   const ex = M.spotX - p.x, ez = M.spotZ - p.z, d = Math.hypot(ex, ez);
   if (!M.at && d > 0.15) { const st = Math.min(d, 2.4 * dt); p.x += ex / d * st; p.z += ez / d * st; p.phase += dt * 10; walkPose(r, p.phase, 0.6); r.g.rotation.y = faceTo(ex / d, ez / d); return; }
   M.at = true; M.t += dt;
-  const v = medicEv && medicEv.vic; if (v) { const vx = v.x - p.x, vz = v.z - p.z, vd = Math.hypot(vx, vz) || 1; r.g.rotation.y = faceTo(vx / vd, vz / vd); }
+  const v = EV && EV.vic; if (v) { const vx = v.x - p.x, vz = v.z - p.z, vd = Math.hypot(vx, vz) || 1; r.g.rotation.y = faceTo(vx / vd, vz / vd); }
   walkPose(r, 0, 0);   // kneeling, pumping on the chest
   r.body.position.y = -0.5 * r.s; r.body.rotation.x = 0.55; r.legL.rotation.x = r.legR.rotation.x = 1.4;
   const pump = 1.25 + Math.sin(M.t * 9) * 0.25; r.armL.rotation.set(pump, 0, 0.2); r.armR.rotation.set(pump, 0, -0.2);
@@ -9435,7 +9452,7 @@ function startGame() {
   player.hp = player.maxHp; player.invuln = 0; player.attack = null; player.down = 0; player.kickBonus = 0;
   player.money = 3500; player.earned = 0; addMoney(0);   // se arranca con $3500 en el bolsillo
   player.rig.body.rotation.set(0, 0, 0); player.rig.body.position.y = 0;
-  medicEv = null; medicCd = 12; policeCallCd = 0;
+  medicEv = null; medicExtra.length = 0; medicCd = 12; policeCallCd = 0;
   equip(null); dropGun(); equipGun('pistola'); resetJob();   // arrancás con una pistola cargada
   resetRace(); resetWorldThreats(); drawHearts();
   menuEl.hidden = true; overEl.hidden = true; shopOv.hidden = true; state = 'play'; lockMouse();
