@@ -726,7 +726,7 @@ function aplicarSombras() {
 }
 aplicarSombras();
 /* día y noche (opción, apagada por defecto): el día es el atardecer de siempre; de noche bajan las luces, cambia el cielo y se prenden más ventanas */
-let reloj = settings.ciclo ? 0.6 : 0, nocheK = 0, faseCiclo = 'dia', cicloHecho = !!settings.ciclo;
+let reloj = 0, nocheK = 0, faseCiclo = 'dia', nocheHecha = !!settings.nocheFija;
 const esNoche = () => nocheK > 0.6;
 /* luces de la noche: un charco de luz debajo de cada farol y los faros de los autos (dos materiales compartidos que se apagan de día) */
 const luzPisoMat = new THREE.MeshBasicMaterial({ color: 0xffe2a0, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, visible: false });
@@ -1782,16 +1782,24 @@ function armarPueblo(g, add) {
     bizSpots.push(bizSpot('bancoM', 78, -78, cx, cz - 16.4, 0, -1, { x: cx + 7, z: ZC + 2.4 }));
   }
   /* dos almacenes */
-  const almacen = (bx, fz, mira, id) => {   // mira: -1 = el frente da al norte (-z), 1 = al sur (+z)
+  const almacen = (bx, fz, mira, id, kind = 'almacen') => {   // mira: -1 = el frente da al norte (-z), 1 = al sur (+z)
     const d = 8, w = 9, cz = fz - mira * d / 2;
     add(tbox(w, 4.4, d, lam(plasterCv, 0xefe2c4), 3), bx, Y + 2.2, cz);
     add(new THREE.Mesh(roofGeoS(w + 0.8, d + 0.9, 1.6), techos[0]), bx, Y + 4.4, cz);
-    const sg = new THREE.Group(); sg.position.set(bx, Y, fz + mira * 0.02); sg.rotation.y = mira > 0 ? 0 : PI; buildStorefront(sg, 'almacen', false); g.add(sg);
+    const sg = new THREE.Group(); sg.position.set(bx, Y, fz + mira * 0.02); sg.rotation.y = mira > 0 ? 0 : PI; buildStorefront(sg, kind, false); g.add(sg);
     obsCaja(bx - w / 2, bx + w / 2, Math.min(fz, cz - mira * d / 2), Math.max(fz, cz - mira * d / 2));
     reservado.push([bx - w / 2 - 1, bx + w / 2 + 1, Math.min(fz, cz - mira * d / 2) - 1, Math.max(fz, cz - mira * d / 2) + 1]); MAPA_S.push([bx - w / 2, bx + w / 2, Math.min(fz, cz - mira * d / 2), Math.max(fz, cz - mira * d / 2), '#efe2c4']);
-    bizSpots.push(bizSpot('almacen', id, -77, bx, fz + mira * 1.6, 0, mira, { x: bx + 6, z: ZC + mira * 2.4 }));
+    bizSpots.push(bizSpot(kind, id, -77, bx, fz + mira * 1.6, 0, mira, { x: bx + 6, z: ZC + mira * 2.4 }));
   };
   almacen(78, ZC - 4.4 - 3.2, 1, 77); almacen(198, ZC - 4.4 - 3.2, 1, 79);
+  /* lo nuevo del pueblo: el bar con mesas en la vereda, una panadería, la feria en la plaza de la capilla y ajedrez, músico y chicos en la plaza de la glorieta */
+  const alto = new THREE.Group(); alto.position.y = Y; g.add(alto);   // lo que se arma con medidas desde el piso
+  { const bx = 90, fz = ZC - 4.4 - 3.2; almacen(bx, fz, 1, 80, 'bar'); almacen(170, ZS2 - 4.4 - 2.5, 1, 81, 'panaderia');
+    const T = { x: bx, z: fz + 2.6, mesas: [], sillas: [], peds: [], pob: false, robadaT: -999 };
+    for (const dx of [-5.6, -3.2, 3.2, 5.6]) { const mx = bx + dx, mz = fz + 1.5; cafeTable(alto, mx, mz, 0x7a2a3a); T.mesas.push({ x: mx, z: mz }); T.sillas.push({ x: mx - 0.75, z: mz, face: faceTo(1, 0) }, { x: mx + 0.75, z: mz, face: faceTo(-1, 0) }); }
+    terrazas.push(T); }
+  buildFeria(alto, 140, pz, 900, 900, b => obsCaja(b[0], b[1], b[2], b[3]));
+  { const V = buildVidaPlaza(alto, p2x, p2z, 901, 901, b => obsCaja(b[0], b[1], b[2], b[3])); V.area = { x0: p2x - 12, x1: p2x + 12, z0: p2z + 7.6, z1: p2z + 9.4 }; }
   /* surtidor de nafta del pueblo */
   { const x = 216, z = ZC - 4.4 - 12; reservado.push([211, 221, z - 3.5, z + 3.5]);
     add(box(7, 0.3, 5, mat(0xc9483a)), x, Y + 3.8, z);
@@ -1809,7 +1817,8 @@ function armarPueblo(g, add) {
       const cz = zFrente - mira * prof / 2, cx = x + ext;
       if (!ocupado(cx, cz, ext + 0.5, prof / 2 + 0.5) && !sobreRuta(cx, cz, ext, prof / 2)) {
         const hx = cx - (tipo === 4 ? 1.5 : 0); casitaS(g, hx, zFrente - mira * (d / 2 + (tipo === 2 ? 2.2 : 0)), mira > 0 ? 0 : PI, pick2(paredes, rr), pick2(techos, rr), w, d, tipo);
-        if (nCasaP++ % 3 === 1) {   // una de cada tres casas del pueblo se puede entrar: buzón y felpudo en la puerta
+        add(box(0.26, 0.2, 0.2, basic(0xffe9a0)), hx + 0.9, Y + 2.35, zFrente + mira * 0.12); { const ch = new THREE.Mesh(luzPisoGeo, luzPisoMat); ch.scale.setScalar(0.55); add(ch, hx, Y + 0.08, zFrente + mira * 1.6); }   // farolito del porche
+        if (nCasaP++ % 2 === 1) {   // una de cada dos casas del pueblo se puede entrar: buzón y felpudo en la puerta
           const bx = hx + 1.5, bzz = zFrente + mira * 0.7; add(box(0.08, 1.05, 0.08, mat(0x2b2838)), bx, Y + 0.52, bzz); add(box(0.34, 0.26, 0.46, mat(0xc9483a)), bx, Y + 1.15, bzz); add(box(1.4, 0.04, 0.9, mat(0x7a2a3a)), hx, Y + 0.03, zFrente + mira * 0.55);
           bizSpots.push(bizSpot(tipo === 1 || tipo === 4 ? 'casa' : 'casita', 300 + nCasaP, -77, hx, zFrente + mira * 1.5, 0, mira));
         }
@@ -1833,7 +1842,7 @@ function armarPueblo(g, add) {
   fila(58, 226, ZS2 - 4.4 - 2.5, 1);           // al norte de la calle del sur
   fila(56, 226, ZS2 + 4.4 + 2.5, -1);          // al sur de la calle del sur
   /* faroles en la principal */
-  for (let x = 70; x <= 214; x += 18) for (const s of [-1, 1]) { const xx = x + (s > 0 ? 9 : 0), z = ZC + s * (4.4 + 2.4); if (ocupado(xx, z, 0.3, 0.3) || sobreRuta(xx, z, 0.3)) continue; add(box(0.14, 4, 0.14, mat(0x3a3a44)), xx, Y + 2, z); add(box(0.4, 0.2, 0.4, lampHeadMat), xx, Y + 4.05, z); obsCirc(xx, z, 0.15); }
+  for (let x = 70; x <= 214; x += 18) for (const s of [-1, 1]) { const xx = x + (s > 0 ? 9 : 0), z = ZC + s * (4.4 + 2.4); if (ocupado(xx, z, 0.3, 0.3) || sobreRuta(xx, z, 0.3)) continue; add(box(0.14, 4, 0.14, mat(0x3a3a44)), xx, Y + 2, z); add(box(0.4, 0.2, 0.4, lampHeadMat), xx, Y + 4.05, z); add(new THREE.Mesh(luzPisoGeo, luzPisoMat), xx, Y + 0.08, z - s * 1.2); obsCirc(xx, z, 0.15); }
   /* carteles de entrada */
   const k0 = LAZO.pts.findIndex(([x]) => x > 40), k1 = LAZO.pts.findIndex(([x, z]) => x > 236 && z < -735);
   cartelRuta(g, LAZO, k0, -1, 'PUEBLO DEL VALLE', 6); cartelRuta(g, LAZO, k1, 1, 'PUEBLO DEL VALLE', 6);
@@ -2665,7 +2674,7 @@ const FERIA_TIPOS = [
 const FERIA_CLIENTES = ['¿A CUÁNTO EL KILO?', '¡ESTÁ CARÍSIMO! -_-', 'ME LLEVO DOS', '¿ME HACÉS PRECIO?', '¿ESTO ES FRESCO?', 'DESPUÉS PASO, EH', '¿ACEPTÁS TRANSFERENCIA?', '¡QUÉ LINDO DÍA PARA LA FERIA!'];
 const ferias = [];
 const feriaEn = (i, j) => zoneOf(i, j) === 'plaza' && !(i === 0 && j === -6) && ((i === 1 && j === -6) || (i === -1 && j === 4) || hash(i * 5 + 1, j * 7 + 2) % 100 < 65);
-function buildFeria(g, cx, cz, i, j) {
+function buildFeria(g, cx, cz, i, j, pueblo) {
   const F = { x: cx, z: cz, i, j, puestos: [], pob: false, robT: -999, hablaT: 3 }, obs = [], poste = mat(0x8a8494), cajon = lam(woodCv, 0xc9a070);
   const orden = FERIA_TIPOS.map((t, k) => (k + hash(i, j)) % FERIA_TIPOS.length);
   [-9.6, -5.6, 5.6, 9.6].forEach((dx, a) => [-1, 1].forEach((sz, b) => {
@@ -2685,9 +2694,11 @@ function buildFeria(g, cx, cz, i, j) {
     F.puestos.push({ T, x, z, f, vx: x + 0.35, vz: z - f * 1.05, fx: x, fz: z + f * 1.45, vend: null, robT: -999, lado: dx < 0 ? -1 : 1 });
   }));
   for (const sx of [-1, 1]) for (const [ax, az, bx, bz] of [[sx * 11.3, -4.4, sx * 3.9, -4.4], [sx * 11.3, 4.4, sx * 3.9, 4.4]]) garland(g, cx + ax, cz + az, cx + bx, cz + bz);
-  const ca = box(5.2, 0.9, 0.12, labelMat('FERIA DE LA PLAZA', '#c9483a', '#fff4e2')); ca.position.set(cx, 3.4, cz - 13.2); g.add(ca); const cb = ca.clone(); cb.position.z = cz + 13.2; g.add(cb);
-  for (const z of [cz - 13.2, cz + 13.2]) for (const sx of [-1, 1]) { const po = box(0.14, 3.9, 0.14, poste); po.position.set(cx + sx * 2.6, 1.95, z); g.add(po); obs.push([cx + sx * 2.6 - 0.1, cx + sx * 2.6 + 0.1, z - 0.1, z + 0.1]); }
-  yardObs.set(i + ',' + j, obs); ferias.push(F); return F;
+  const zC = pueblo ? [cz + 10.4] : [cz - 13.2, cz + 13.2];
+  for (const z of zC) { const ca = box(5.2, 0.9, 0.12, labelMat(pueblo ? 'FERIA DEL VALLE' : 'FERIA DE LA PLAZA', '#c9483a', '#fff4e2')); ca.position.set(cx, 3.4, z); g.add(ca); }
+  for (const z of zC) for (const sx of [-1, 1]) { const po = box(0.14, 3.9, 0.14, poste); po.position.set(cx + sx * 2.6, 1.95, z); g.add(po); obs.push([cx + sx * 2.6 - 0.1, cx + sx * 2.6 + 0.1, z - 0.1, z + 0.1]); }
+  if (pueblo) obs.forEach(pueblo); else yardObs.set(i + ',' + j, obs);
+  ferias.push(F); return F;
 }
 function updateFerias(dt) {
   for (const F of ferias) {
@@ -2767,7 +2778,7 @@ function robarPuesto(F, q) {
    gente escuchando y chicos corriendo */
 const plazasV = [];
 const ajedrezMat = (() => { const [c, g] = cv(64, 64); for (let a = 0; a < 8; a++) for (let b = 0; b < 8; b++) { g.fillStyle = (a + b) % 2 ? '#2a2633' : '#f4f1ea'; g.fillRect(a * 8, b * 8, 8, 8); } return lam(c); })();
-function buildVidaPlaza(g, cx, cz, i, j) {
+function buildVidaPlaza(g, cx, cz, i, j, pueblo) {
   const V = { vida: true, x: cx, z: cz, mesas: [], sillas: [], pob: false, hablaT: 3, peds: [], area: { x0: cx - 12, x1: cx + 12, z0: cz + 7, z1: cz + 12.5 } }, obs = [];
   for (const [dx, dz] of [[-6.6, -6.2], [6.6, 6.2]]) {
     const x = cx + dx, z = cz + dz, t = box(0.95, 0.72, 0.95, stoneMat); t.position.set(x, 0.36, z); g.add(t);
@@ -2779,7 +2790,8 @@ function buildVidaPlaza(g, cx, cz, i, j) {
   V.mus = { x: cx + 6, z: cz - 6.5, face: faceTo(-0.6, 1) }; V.gorra = { x: cx + 5.3, z: cz - 5.3 };
   const fu = box(1.05, 0.1, 0.42, mat(0x2a1e1a)); fu.position.set(V.gorra.x, 0.17, V.gorra.z); fu.rotation.y = 0.5; g.add(fu); const fo = box(0.95, 0.02, 0.34, mat(0x7a2a3a)); fo.position.set(V.gorra.x, 0.23, V.gorra.z); fo.rotation.y = 0.5; g.add(fo);
   for (let k = 0; k < 5; k++) { const mo = box(0.07, 0.02, 0.07, basic(0xffd23c)); mo.position.set(V.gorra.x + rand(-0.3, 0.3), 0.25, V.gorra.z + rand(-0.1, 0.1)); g.add(mo); }
-  yardObs.set(i + ',' + j, obs); plazasV.push(V); return V;
+  if (pueblo) obs.forEach(pueblo); else yardObs.set(i + ',' + j, obs);
+  plazasV.push(V); return V;
 }
 function updateVidaPlazas(dt) {
   for (const V of plazasV) {
@@ -8959,8 +8971,7 @@ const SETTINGS_UI = [
   ['sound', 'Sonido', 'Golpes, motores y sirenas'],
   ['sombras', 'Gráficos: sombras', 'El sol proyecta sombras de edificios, árboles, autos y gente. Más pesado (viene apagado)'],
   ['detalle', 'Gráficos: edificios con detalle', 'Balcones, cornisas, terrazas con tanques y carteles, obras, cocheras, cines y casonas (viene apagado)'],
-  ['ciclo', 'Día y noche', 'Arranca de noche y va pasando: noche, amanecer, día y atardecer. Una vuelta dura 10 minutos (viene apagado)'],
-  ['nocheFija', 'Siempre de noche', 'La ciudad se queda de noche todo el tiempo (viene apagado)'],
+  ['nocheFija', 'De noche', 'Prendido: la ciudad queda de noche. Al apagarlo sigue de noche, pero el tiempo empieza a correr solo: amanece, se hace de día y vuelve a anochecer (viene apagado)'],
   ['horizonte', 'Gráficos: ver más lejos', 'Menos niebla y más cuadras a la vista. El más pesado (viene apagado)']
 ];
 const pauseOv = document.getElementById('pauseOv'), helpOv = document.getElementById('helpOv'), pauseBtn = document.getElementById('pauseBtn');
@@ -8988,7 +8999,10 @@ function setSetting(k, v) {
 }
 function applySettings() {
   aplicarSombras();
-  if (cicloHecho !== !!settings.ciclo) { cicloHecho = !!settings.ciclo; if (cicloHecho) reloj = 0.6; }   // al prenderlo, se hace de noche ahí nomás
+  if (nocheHecha !== !!settings.nocheFija) {   // al apagar "De noche" queda de noche, pero arranca el ciclo de día y noche
+    nocheHecha = !!settings.nocheFija;
+    if (!nocheHecha) { settings.ciclo = true; reloj = 0.6; try { localStorage.setItem('calle-brava-settings', JSON.stringify(settings)); } catch (e) {} }
+  }
   if (detalleHecho !== !!settings.detalle) { detalleHecho = !!settings.detalle; for (const [k, b] of [...blocks]) quitarCuadra(k, b); }   // se rehacen las cuadras con o sin detalle
   if (!settings.police) {
     wanted.heat = 0; wanted.pending = 0; wanted.level = 0; wanted.unseen = 0; wanted.seen = false; drawWanted(); removeHeli();
@@ -9033,7 +9047,7 @@ let best = 0;
 try { best = +localStorage.getItem('calle-brava-best') || 0; } catch (e) {}
 const menuEl = document.getElementById('menu'), overEl = document.getElementById('over');
 function startGame() {
-  if (settings.ciclo) reloj = 0.6;   // con día y noche, la partida arranca de noche
+  reloj = 0;   // cada partida arranca de día (salvo con "De noche" prendido)
   player.nivel = 0;
   initAudio(); closeRoom();
   if (player.car) { unseat(player.car); player.car = null; }
