@@ -5816,8 +5816,10 @@ function updatePeleaB(dt) {
   }
   for (const q of peds) if (q.cop && !q.foe && q.state !== 'ko' && !q.station && todos.length && Math.hypot(q.x - todos[0].x, q.z - todos[0].z) < 35) { q.foe = pick(todos); q.post = null; if (!E.cops.includes(q)) E.cops.push(q); pop('¡POLICÍA! ¡SUELTEN LAS ARMAS!', q.x, 2.9, q.z, 'talk'); }
   if (E.bandaT > 0) { E.bandaT -= dt; if (E.bandaT <= 0 && !(E.autosB || []).length) {
-    const lado = vivosA.length <= vivosB.length ? E.A : E.B, rivales = [...(lado === E.A ? vivosB : vivosA), ...E.cops.filter(vivoNPC)], c = rivales.length && autoBandaHacia(lado[0].gang, pick(rivales));
-    if (c) { (E.autosB = E.autosB || []).push(c); c.lado = lado; } else if (rivales.length && (E.bandaN = (E.bandaN || 0) + 1) < 5) E.bandaT = 2;
+    const lado = vivosA.length <= vivosB.length ? E.A : E.B, rivales = [...(lado === E.A ? vivosB : vivosA), ...E.cops.filter(vivoNPC)];
+    const manda = () => { if (peleaB !== E) return; const rv = [...(lado === E.A ? E.B : E.A).filter(vivoNPC), ...E.cops.filter(vivoNPC)], c = rv.length && autoBandaHacia(lado[0].gang, pick(rv)); if (c) { (E.autosB = E.autosB || []).push(c); c.lado = lado; } else if (rv.length && (E.bandaN = (E.bandaN || 0) + 1) < 5) E.bandaT = 2; };
+    const quien = lado.find(q => vivoNPC(q) && !q.radio);   // uno de la banda que va perdiendo llama por celular (si ya no queda nadie, igual alguien avisó)
+    if (quien && rivales.length && pedirRefuerzos(quien, 'banda', manda)) E.bandaT = 3; else manda();
   } }
   E.polT -= dt;
   if (E.polT <= 0 && !E.pc && settings.police) { E.pc = patrulleroHacia(ref); if (!E.pc) E.polT = 3; else E.pcs = [E.pc]; }
@@ -5826,7 +5828,10 @@ function updatePeleaB(dt) {
     E.refT = (E.refT === undefined ? rand(6, 9) : E.refT) - dt;
     if (E.refT <= 0) {
       E.refT = rand(11, 17);
-      if (settings.police && E.pcs.length < 3 + (E.autosB || []).length) { const c = patrulleroHacia(pick(todos) || ref); if (c) { E.pcs.push(c); sfx('siren'); } }
+      if (settings.police && E.pcs.length < 3 + (E.autosB || []).length) {   // un policía pide refuerzos por el handy y recién ahí sale el patrullero
+        const manda = () => { if (peleaB !== E) return; const c = patrulleroHacia(pick([...E.A, ...E.B].filter(vivoNPC)) || ref); if (c) { E.pcs.push(c); sfx('siren'); } };
+        const k = E.cops.find(q => vivoNPC(q) && !q.radio); if (!k || !pedirRefuerzos(k, 'poli', manda)) manda();
+      }
       if ((Math.random() < 0.7 || !(E.autosB || []).length) && (E.autosB || []).length < 2) {   // siempre cae al menos un auto de banda
         const lado = vivosA.length && (vivosA.length <= vivosB.length || !vivosB.length) ? E.A : E.B, k = lado[0].gang;
         const enemigos = [...(lado === E.A ? vivosB : vivosA), ...E.cops.filter(vivoNPC)], c = enemigos.length && autoBandaHacia(k, pick(enemigos));
@@ -9043,6 +9048,57 @@ const CALL_LINES = {
   polnpc: ['¡POLICÍA! ¡ATROPELLARON A UNO!', '¡VENGAN, EL CHOFER SIGUE ACÁ!', '¡SÍ, LE VI LA CARA AL ASESINO!', '¡911? ¡UN LOCO PISÓ A UN SEÑOR!']
 };
 let medicEv = null, medicCd = 12, policeCallCd = 0;
+/* pedir refuerzos: la policía por el handy y las bandas por celular. El que llama se queda quieto un par de segundos hablando
+   (se lo ve con el aparato en la mano) y recién ahí sale el auto con los refuerzos (`alCortar`). */
+const RADIO_LINEAS = {
+  poli: ['¡CENTRAL, NECESITO REFUERZOS!', '¡MÓVIL A CENTRAL: MANDEN APOYO YA!', '¡OFICIAL EN APUROS, MANDEN MÁS GENTE!', '¡CENTRAL, SE NOS FUE DE LAS MANOS!'],
+  banda: ['¡VENGAN YA QUE SE PUDRIÓ TODO!', '¡TRAIGAN A LOS PIBES, ESTAMOS EN LA ESQUINA!', '¡NOS ESTÁN DANDO, VENGAN CON TODO!', '¡AVISALE A TODOS, ES AHORA!']
+};
+function pedirRefuerzos(p, tipo, alCortar) {
+  if (!p || p.radio > 0 || p.state === 'ko' || peds.indexOf(p) < 0) return false;
+  p.radio = 2.2; p.radioTipo = tipo; p.radioFin = alCortar;
+  const g = new THREE.Group(); g.position.set(0, -0.68, -0.08);
+  if (tipo === 'poli') { const c = box(0.08, 0.22, 0.06, mat(0x1d1b2e)); g.add(c); const a = box(0.016, 0.16, 0.016, mat(0x1d1b2e)); a.position.set(0.02, -0.18, 0); g.add(a); const l = box(0.02, 0.02, 0.02, basic(0xd62828)); l.position.set(-0.02, -0.08, 0.035); g.add(l); }
+  else g.add(box(0.07, 0.16, 0.03, phoneMat));
+  p.rig.armL.add(g); p.radioMesh = g;
+  pop(pick(RADIO_LINEAS[tipo]), p.x, 2.9 * p.rig.s, p.z, 'talk');
+  if (tipo === 'poli' && ac && settings.sound) try { noise(3200, 0.18, 0.1, 'bandpass'); tone('square', 1400, 1400, 0.05, 0.04, 0.2); } catch (e) {}
+  return true;
+}
+function radioPed(p, dt) {
+  const r = p.rig; walkPose(r, 0, 0); r.body.rotation.x = 0;
+  if (p.radioTipo === 'poli') r.armL.rotation.set(-2.5, 0, -0.75); else r.armL.rotation.set(-2.85, 0, -0.5);
+  r.body.rotation.y = Math.sin(p.radio * 4) * 0.1;
+  p.radio -= dt;
+  if (p.radio <= 0) { p.radio = 0; if (p.radioMesh) { r.armL.remove(p.radioMesh); p.radioMesh = null; } r.armL.rotation.set(0, 0, 0); const f = p.radioFin; p.radioFin = null; if (f) f(); }
+}
+/* refuerzos contra vos: si te estás peleando con la policía o con una banda, alguno pide ayuda y a los segundos llega un auto más */
+let radioPolT = 14, radioBandaT = 18; const refuerzosB = [];
+function updateRefuerzosCalle(dt) {
+  if (state !== 'play') return;
+  radioPolT -= dt;
+  if (radioPolT <= 0 && settings.police && wanted.level >= 1 && wanted.seen) {
+    radioPolT = 4;
+    const k = peds.find(q => q.cop && q.angry && q.state === 'walk' && !q.radio && !q.station && Math.hypot(q.x - player.x, q.z - player.z) < 26);
+    if (k && cars.filter(c => c.police && c.driver).length < 3 + wanted.level && pedirRefuerzos(k, 'poli', () => { if (settings.police && wanted.level >= 1) { spawnPoliceCar(wanted.level >= 4 && Math.random() < 0.4); sfx('siren'); } })) radioPolT = rand(20, 32);
+  }
+  radioBandaT -= dt;
+  if (radioBandaT <= 0 && settings.gangs && !peleaB) {
+    radioBandaT = 4;
+    const k = peds.find(q => q.gang && q.angry && !q.jefe && q.state === 'walk' && !q.radio && !q.foe && Math.hypot(q.x - player.x, q.z - player.z) < 26);
+    if (k && refuerzosB.filter(c => cars.indexOf(c) >= 0 && c.driver).length < 2 && pedirRefuerzos(k, 'banda', () => { const c = autoBandaHacia(k.gang, player); if (c) refuerzosB.push(c); })) radioBandaT = rand(24, 38);
+  }
+  for (let i = refuerzosB.length - 1; i >= 0; i--) {   // el auto de la banda llega y se bajan todos a buscarte
+    const c = refuerzosB[i]; if (cars.indexOf(c) < 0 || !c.driver || c.wreck) { refuerzosB.splice(i, 1); continue; }
+    c.objetivo = player;
+    if (c.state === 'respond' && Math.abs(c.speed) < 1.5 && Math.hypot(c.x - player.x, c.z - player.z) < 16) {
+      const p = driverOut(c, false), nuevos = [p, ...p.acompanantes]; c.state = 'parked'; refuerzosB.splice(i, 1);
+      for (const q of nuevos) { q.gang = c.banda; q.pistol = true; q.tried = true; q.hp = 5; q.angry = true; q.post = null; q.cd = rand(0.4, 1); }
+      GANGS[c.banda].aggro = Math.max(GANGS[c.banda].aggro, 25);
+      pop(pick(['¡LLEGAMOS, HERMANO! ¿CUÁL ES?', '¡ES ESE! ¡DENLE!', '¡CON LA BANDA NO SE JODE! >:(']), p.x, 2.9, p.z, 'talk');
+    }
+  }
+}
 function startPhone(p, kind, x, z) {
   cancelScript(p);
   p.phone = 3.6; p.phoneKind = kind; p.phoneSaid = false; p.callX = x; p.callZ = z; p.post = null; p.scared = 0; p.angry = false;
@@ -9493,6 +9549,8 @@ function updatePeds(dt) {
           if (dist < 1.7) hurtPlayer(p.dmg + (p.weapon ? 1 : 0));
         }
         if (p.t >= 0.6) { p.state = 'walk'; p.cd = rand(0.9, 1.5) * (p.tough ? 1.2 : 1); r.body.rotation.y = 0; }
+      } else if (p.radio > 0) {
+        radioPed(p, dt);
       } else if (p.phone > 0) {
         phonePed(p, dt);
       } else if (p.medic) {
@@ -9625,7 +9683,7 @@ function frame(now) {
     const alive = peds.filter(p => p.state !== 'ko').length;
     const busy = curZone === 'paseo';
     if (spawnT <= 0 && alive < (busy ? 26 : 16) * (1 - 0.35 * nocheK)) { if (enSierra(player.x, player.z)) spawnAldeanos(); else if (Math.random() < 0.16) spawnChat(); else spawnPed(); spawnT = Math.max(0.8, 2.2 - elapsed * 0.01) * rand(0.7, 1.3) * (busy ? 0.3 : 1); }   // más gente en la calle
-    updateTerrazas(); updateFerias(dt); updateVidaPlazas(dt); updateRecitales(dt); updateAmbienteLocales(dt);
+    updateTerrazas(); updateFerias(dt); updateVidaPlazas(dt); updateRecitales(dt); updateRefuerzosCalle(dt); updateAmbienteLocales(dt);
     itemT -= dt * (player.walking ? 1 : 0.3);
     if (itemT <= 0 && pickups.length < 4) { spawnPickup(); itemT = rand(9, 16); }
     const zt = zonaDe(player.x, player.z), turfNow = zt ? zt[0] : null;
