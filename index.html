@@ -6825,7 +6825,9 @@ function viviendaOf(i, j) {
   for (let k = 0; k < 4; k++) { const side = ((h >>> 6) + k) % 4; if (hwySide(i, j, side) || otros.some(b => b.side === side)) continue; return { kind, side, off: (h >>> 10) & 1 ? 7 : 21, viv: true }; }
   return null;
 }
-const puertasDe = (i, j) => [...bizesDe(i, j), viviendaOf(i, j)].filter(Boolean);
+/* la cuadra donde empieza el juego: al lado de la armería hay un bar de música y, del otro lado de la manzana, un edificio y un hotel (para probar todo cerca) */
+const PUERTAS_INICIO = [{ kind: 'musica', side: 0, off: 21 }, { kind: 'edificio', side: 1, off: 7, viv: true }, { kind: 'hotel', side: 1, off: 21 }];
+const puertasDe = (i, j) => i === 0 && j === -1 ? PUERTAS_INICIO : [...bizesDe(i, j), viviendaOf(i, j)].filter(Boolean);
 /* Which shopfront (if any) a block has: same answer every time, so the full map can show them too. */
 function bizOf(i, j) {
   if (i === 0 && j === -2) return { kind: 'kiosco', side: 0, off: 21 };   // one on the first street you walk
