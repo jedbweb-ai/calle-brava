@@ -378,7 +378,7 @@ const nearest = v => Math.round(v / P) * P;
 function inCross(x, z) { return Math.abs(x - nearest(x)) < CROSS && Math.abs(z - nearest(z)) < CROSS; }
 /* Districts: centre around the start, towers to the east, houses to the west,
    a rich hillside to the north (the ground really climbs) and the coast to the south. Parks are sprinkled in. */
-const COAST = 6 * P, HILL_Z = -7 * P - 20, SHORE = COAST + HALF + 32;
+const COAST = 6 * P, HILL_Z = -10 * P - 20, SHORE = COAST + HALF + 32;   // La Loma achicada a la mitad: la subida arranca 3 cuadras más al norte
 /* La ciudad termina a los costados: al oeste una playa (calle XW, arena y mar), al este una rambla de cemento
    sobre el agua (calle XE). `fuera(x, z, m)`: el punto está pasando la última calle (con m metros de margen). */
 const XW = -13 * P, XE = 13 * P, SHORE_W = XW - HALF - 32, SHORE_E = XE + HALF + 4;
@@ -530,7 +530,8 @@ function hgt(x, z) {
   return hgtBase(x, z);
 }
 function hgtBase(x, z) {
-  const d = HILL_Z - z; if (d <= 0) return 0;
+  const d0 = HILL_Z - z; if (d0 <= 0) return 0;
+  const d = d0 * 1.46;   // más empinada: llega a la misma altura donde empieza la sierra
   const costa = clamp((x - XW + HALF) / 110, 0, 1) * clamp((XE + HALF - x) / 110, 0, 1) * clamp((z - SHORE_N) / 110, 0, 1);   // baja hasta el mar a los costados y al norte
   return (Math.min(40, d < 40 ? 0.17 * d * d / 80 : 0.17 * (d - 20)) + sierraAlto(x, z)) * costa * costa * (3 - 2 * costa);
 }
@@ -539,11 +540,11 @@ function districtOf(i, j) {
   if (j === 3 && i * P >= XW && i * P < XE) return 'bajoau';   // la fila de manzanas debajo de la autopista elevada
   if (j >= 6 || i * P < XW || i * P >= XE) return 'playa';
   if (i >= -9 && i <= -6 && j >= -7 && j <= 2) return 'aeropuerto';
-  if (j <= -8) return 'colina';
+  if (j <= -11) return 'colina';   // La Loma: solo las 3 filas de arriba (las de abajo siguen los barrios del sur)
   if (i >= 6 && i <= 11 && j >= 4) return 'puerto';
   if (i >= 8) return 'industrial';
   if (i >= 4) return j >= 2 ? 'paseo' : 'torres';
-  if (i >= -13 && i <= -10 && j >= -6 && j <= 1) return 'obrero';   // Villa Obrera: monoblocks y canchitas
+  if (i >= -13 && i <= -10 && j >= -10 && j <= 1) return 'obrero';   // Villa Obrera: monoblocks y canchitas
   if (i <= -4) return j >= 2 ? 'casitas' : 'barrio';
   return 'centro';
 }
@@ -4214,7 +4215,7 @@ function drawBigMap() {
   for (const k in GANGS) for (const Z of GANGS[k].zonas) { g.fillStyle = GANGS[k].css + '66'; g.beginPath(); g.arc(X(Z.x), Y(Z.z), Z.r / P * c, 0, PI * 2); g.fill(); }
   for (const s of STATIONS) { g.fillStyle = '#3b6aff'; g.strokeStyle = '#fff4e2'; g.lineWidth = 2; g.fillRect(X(s.x) - 7, Y(s.z) - 9, 14, 12); g.strokeRect(X(s.x) - 7, Y(s.z) - 9, 14, 12); }
   g.font = '900 15px "Arial Black", Impact, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
-  for (const [t, bi, bj] of [['LA LOMA', 0.5, -9.5], ['EL CENTRO', 0.5, -1.5], ['PARQUE', 0, 4], ['MICROCENTRO', 6, -4.5], ['PASEO', 5, 3], ['EL PUERTO', 8, 6.45], ['ZONA INDUSTRIAL', 11, -1], ['BARRIO RESIDENCIAL', -4.6, -6.4], ['SALTOS', -6.9, -6.25], ['CASITAS', -8, 4], ['AEROPUERTO', -7, -2.2], ['LA COSTA', -4, 6.5], ['PLAYA OESTE', -12.3, 0.5], ['AUTOPISTA DEL SUR', -8, 3.15], ['EL LAGO', -2.5, -16.2], ['PUEBLO DEL VALLE', 2.9, -14.6], ['MIRADOR', 8.1, -17.9], ['EL BOSQUE', -9.5, -15.6], ['CAMPING', -10.7, -19], ['CERRO ALTO', 9.6, -16.6], ['VILLA OBRERA', -11.5, -2.6], ['RAMBLA', 12.6, 0.5], ['AUTOPISTA NORTE', -7, -7], ['ROJOS', -2, 2], ['AZULES', 2, -3], ['AMARILLOS', 9, -2], ['ROJOS', -11, -2], ['AZULES', -6, 4], ['AMARILLOS', 3, -9]]) {
+  for (const [t, bi, bj] of [['LA LOMA', 0.5, -11.9], ['EL CENTRO', 0.5, -1.5], ['PARQUE', 0, 4], ['MICROCENTRO', 6, -4.5], ['PASEO', 5, 3], ['EL PUERTO', 8, 6.45], ['ZONA INDUSTRIAL', 11, -1], ['BARRIO RESIDENCIAL', -4.6, -6.4], ['SALTOS', -6.9, -6.25], ['CASITAS', -8, 4], ['AEROPUERTO', -7, -2.2], ['LA COSTA', -4, 6.5], ['PLAYA OESTE', -12.3, 0.5], ['AUTOPISTA DEL SUR', -8, 3.15], ['EL LAGO', -2.5, -16.2], ['PUEBLO DEL VALLE', 2.9, -14.6], ['MIRADOR', 8.1, -17.9], ['EL BOSQUE', -9.5, -15.6], ['CAMPING', -10.7, -19], ['CERRO ALTO', 9.6, -16.6], ['VILLA OBRERA', -11.5, -2.6], ['RAMBLA', 12.6, 0.5], ['AUTOPISTA NORTE', -7, -7], ['ROJOS', -2, 2], ['AZULES', 2, -3], ['AMARILLOS', 9, -2], ['ROJOS', -11, -2], ['AZULES', -6, 4], ['AMARILLOS', 3, -9]]) {
     const kb = { ROJOS: 'rojo', AZULES: 'azul', AMARILLOS: 'amarillo' }[t], tt = kb ? t + ' · ' + { enemigo: 'ENEMIGOS', neutral: 'NEUTRALES', amigo: 'AMIGOS' }[actitud(kb)] : t;
     g.lineWidth = 4; g.strokeStyle = '#1d1b2e'; g.strokeText(tt, X(bi * P), Y(bj * P)); g.fillStyle = kb ? GANGS[kb].css : '#fff4e2'; g.fillText(tt, X(bi * P), Y(bj * P));
   }
@@ -7400,6 +7401,18 @@ function roomFireA(R, a, f) {   // un NPC le tira a otro NPC (adentro)
   roomTracer(R, a.x + ex / d * 0.6, 1.45, a.z + ez / d * 0.6, f.x + (hit ? 0 : rand(-1, 1)), hit ? 1.3 : rand(0.8, 2), f.z + (hit ? 0 : rand(-1, 1))); sfx('shot');
   if (hit) { f.hp -= 3; f.flashT = 0.12; flash(f.rig, true); if (f.hp <= 0) roomKO(R, f, 3, ex / d, ez / d, false); }
 }
+/* la gente asustada adentro: si un tiro les pasa cerca (y no les pegó) suplican; durante el robo, cada tanto alguno dice algo */
+const MIEDO = ['¡POR FAVOR, NO ME MATES!', '¡NO ME DISPARES, POR FAVOR!', '¡TENGO HIJOS!', '¡NO VI NADA, LO JURO!', '¡LLEVATE TODO, PERO NO TIRES!', '¡AY, MAMITA!', '¡NO, NO, NO!', '¡ME QUIERO IR A MI CASA!', '¡HACÉ LO QUE QUIERAS PERO NO TIRES!'];
+const MIEDO_RATO = ['POR FAVOR... NO NOS HAGAS NADA', '¿YA TERMINA ESTO?', 'NO LEVANTEN LA CABEZA...', 'TENGO MIEDO', '¡QUE ALGUIEN LLAME A LA POLICÍA!', 'HOY NO TENÍA QUE VENIR...', 'NO MIRES, NO MIRES...'];
+const asustable = a => a.st !== 'ko' && (a.role === 'customer' || a.role === 'clerk' || a.role === 'oficinista') && (a.st === 'down' || a.st === 'handsup' || a.st === 'pay' || a.st === 'done' || a.st === 'browse' || a.st === 'idle');
+function miedoTiro(R, sx, sz, fx, fz, L, hit) {
+  for (const a of R.actors) {
+    if (a === hit || !asustable(a) || (a.miedoT || 0) > elapsed) continue;
+    const ox = a.x - sx, oz = a.z - sz, along = ox * fx + oz * fz, lado = Math.abs(ox * -fz + oz * fx);
+    if (along < -0.5 || along > L + 1 || lado > 2.6 || Math.random() > 0.75) continue;
+    a.miedoT = elapsed + rand(2.5, 4.5); roomSay(a, MIEDO);
+  }
+}
 function roomShoot() {
   const R = room, pg = player.gun;
   if (!R || !pg || player.down || shootCd > 0 || pg.reload > 0) return;
@@ -7417,6 +7430,7 @@ function roomShoot() {
   roomTracer(R, sx, 1.5, sz, sx + fx * L, 1.4, sz + fz * L);
   sfx('shot'); shake = Math.max(shake, 0.05);
   if (hit) { pop('¡BANG!', hit.x, 2.2, hit.z); roomKO(R, hit, 3.5, fx, fz); } else burst(sx + fx * L, 1.4, sz + fz * L, 0xb8a99a, 3, 1.5);
+  miedoTiro(R, sx, sz, fx, fz, L, hit);
   if (Math.random() < 0.25 && !R.B.noRobo) triggerAlarm(R, R.B.arrive * 0.8);   // the neighbours heard the shot
   for (const a of R.actors) if (a.role === 'customer' && a.st === 'browse') setSt(a, Math.random() < 0.5 ? 'down' : 'flee');
   if (pg.ammo <= 0 && pg.reserve > 0) startReload();
@@ -7577,6 +7591,8 @@ function updateRoomHeist(dt) {
     if (Math.hypot(b.x - R.px, b.z - R.pz) < 1.15) { R.scene.remove(b.m); R.bags.splice(i, 1); addMoney(b.amt); if (H) H.paid += b.amt; sfx('cash'); pop('¡LA CAJA! +$' + b.amt, R.px, 2.3, R.pz, 'cash'); }
   }
   if (!H) return;
+  R.miedoT = (R.miedoT === undefined ? rand(3, 5) : R.miedoT) - dt;   // cada tanto alguno de los asustados habla
+  if (R.miedoT <= 0) { R.miedoT = rand(4, 7); const L = R.actors.filter(a => asustable(a) && a.st !== 'browse' && a.st !== 'idle' && (a.miedoT || 0) < elapsed); const a = pick(L); if (a) { a.miedoT = elapsed + 3; roomSay(a, Math.random() < 0.5 ? MIEDO : MIEDO_RATO); } }
   if (H.left > 0) {
     let near = null, nd = 6.5, any = false;
     for (const a of R.actors) if (a.role === 'clerk' && a.st === 'pay') { any = true; const d = Math.hypot(a.x - R.px, a.z - R.pz); if (d < nd) { nd = d; near = a; } }
