@@ -2717,7 +2717,7 @@ function bandaSuena(dt, vol, solo) {   // una vuelta de 16 pasos a ~136 pulsos p
     const vb = solo === 'bateria' ? 0 : vol, vj = solo === 'bajo' ? 0 : vol, vg = solo === 'guitarra' ? 0 : vol;   // el instrumento que tocás vos, la banda lo deja de tocar
     if (vb && k % 4 === 0) parche('bombo', 0.55 * vb);
     if (vb && k % 8 === 4) parche('redo', 0.4 * vb);
-    if (vb && k % 2 === 0) noise(7500, 0.03, 0.08 * vb, 'highpass');
+    if (vb && k % 2 === 0) noise(7500, 0.03, 0.08 * vb * VOL_MUSICA, 'highpass');
     if (vj && BAJO_N[k]) notaBajo(BAJO_N[k], 0, 0.2, 0.42 * vj);
     if (vg && VIOLA_N[k]) notaViola(VIOLA_N[k] / 2, 0, 0.2, 0.13 * vg, true);
   } catch (e) {}
@@ -4552,7 +4552,9 @@ function tone(type, f0, f1, dur, vol, when = 0) {
 /* instrumentos de la banda. Bajo eléctrico: sierra + cuadrada + sub por un pasabajos que se cierra (el "plum"). Guitarra eléctrica: dos sierras
    desafinadas (y la quinta, si es acorde) por una distorsión, con vibrato en las notas largas (el "bim" de un punteo). Parches de batería aparte. */
 let curvaDist = null;
+const VOL_MUSICA = 0.5;   // volumen general de la banda y de los instrumentos (bajarlo o subirlo acá)
 function notaBajo(f, when = 0, dur = 0.42, vol = 0.9) {
+  vol *= VOL_MUSICA;
   const t = ac.currentTime + when, fl = ac.createBiquadFilter(), g = ac.createGain();
   fl.type = 'lowpass'; fl.Q.value = 7; fl.frequency.setValueAtTime(Math.min(2400, f * 14), t); fl.frequency.exponentialRampToValueAtTime(Math.max(160, f * 2.2), t + dur * 0.55);
   g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.008); g.gain.exponentialRampToValueAtTime(vol * 0.45, t + 0.14); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
@@ -4563,6 +4565,7 @@ function notaBajo(f, when = 0, dur = 0.42, vol = 0.9) {
   fl.connect(g); g.connect(ac.destination);
 }
 function notaViola(f, when = 0, dur = 0.45, vol = 0.4, acorde = false) {
+  vol *= VOL_MUSICA;
   if (!curvaDist) { curvaDist = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = i / 512 - 1; curvaDist[i] = Math.tanh(x * 9) * 0.9 + Math.sin(x * 3) * 0.1; } }
   const t = ac.currentTime + when, pre = ac.createGain(), ws = ac.createWaveShaper(), lp = ac.createBiquadFilter(), hp = ac.createBiquadFilter(), pk = ac.createBiquadFilter(), g = ac.createGain();
   ws.curve = curvaDist; ws.oversample = '2x'; pre.gain.value = 0.9;
@@ -4577,6 +4580,7 @@ function notaViola(f, when = 0, dur = 0.45, vol = 0.4, acorde = false) {
   pre.connect(ws); ws.connect(hp); hp.connect(pk); pk.connect(lp); lp.connect(g); g.connect(ac.destination);
 }
 function parche(q, vol = 1) {   // bombo, redoblante, platillo o tom, con cuerpo
+  vol *= VOL_MUSICA;
   const t = ac.currentTime, ruido = (freq, dur, v, tipo, Q = 0.8) => { const sr = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); sr.buffer = noiseBuf; sr.loop = true; f.type = tipo; f.frequency.value = freq; f.Q.value = Q; g.gain.setValueAtTime(v * vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur); sr.connect(f); f.connect(g); g.connect(ac.destination); sr.start(t, Math.random() * 0.2); sr.stop(t + dur + 0.03); };
   const golpe = (tipo, f0, f1, dur, v) => { const o = ac.createOscillator(), g = ac.createGain(); o.type = tipo; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur * 0.7); g.gain.setValueAtTime(v * vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur); o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + dur + 0.03); };
   if (q === 'bombo') { golpe('sine', 165, 42, 0.32, 1.0); golpe('triangle', 90, 45, 0.12, 0.5); ruido(1800, 0.02, 0.35, 'lowpass'); }
