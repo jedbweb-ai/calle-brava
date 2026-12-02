@@ -5893,9 +5893,12 @@ function updatePeleaB(dt) {
     }
   }
 }
+function llegadaLibre(T, sierraNo) {   // dónde aparece un auto que viene a un lugar: prueba varias distancias por si el primer punto está tapado
+  for (const d of [45, 36, 56, 28, 66, 22]) { const L = laneTowards(T.x, T.z, d); if (!(fuera(L.sx, L.sz, 4) || onHwy(L.sx, L.sz) || solidAt(L.sx, L.sz) || (sierraNo && enSierra(L.sx, L.sz)) || cars.some(o => Math.hypot(o.x - L.sx, o.z - L.sz) < 7))) return L; }
+  return null;
+}
 function autoBandaHacia(k, T) {   // un auto de la banda k que viene a toda velocidad a la pelea
-  const L = laneTowards(T.x, T.z, 45);
-  if (fuera(L.sx, L.sz, 4) || onHwy(L.sx, L.sz) || solidAt(L.sx, L.sz) || enSierra(L.sx, L.sz) || cars.some(o => Math.hypot(o.x - L.sx, o.z - L.sz) < 7)) return null;
+  const L = llegadaLibre(T, true); if (!L) return null;
   const c = makeCar(L.sx, L.sz, faceTo(L.dx, L.dz), 'respond', pick(['comun', 'jeep', 'viejo', 'camioneta']), GANGS[k].color);
   seat(c, gangRig(k)); c.banda = k; c.objetivo = T; c.speed = 9; c.stuckT = 0; c.rev = 0;
   const n = 1 + (Math.random() < 0.5 ? 1 : 0); for (let i = 0; i < n; i++) sentarAcomp(c, gangRig(k));
@@ -6143,8 +6146,7 @@ function incidenteNPC(c, vic) {
   incidentes.push({ car: c, vic, t: 0, t2: 0, stage: 'frena', cul: null, cops: [], pc: null, polT: 0, charlaT: 2 });
 }
 function patrulleroHacia(p) {
-  const L = laneTowards(p.x, p.z, 45);
-  if (fuera(L.sx, L.sz, 4) || onHwy(L.sx, L.sz) || solidAt(L.sx, L.sz) || cars.some(o => Math.hypot(o.x - L.sx, o.z - L.sz) < 7)) return null;
+  const L = llegadaLibre(p, false); if (!L) return null;
   const c = makeCar(L.sx, L.sz, faceTo(L.dx, L.dz), 'respond', 'policia');
   c.police = true; c.objetivo = p; c.speed = 8; c.stuckT = 0; c.rev = 0; c.deployT = 0; seat(c, copRig()); return c;
 }
@@ -9120,7 +9122,7 @@ function updateRefuerzosCalle(dt) {
   if (radioBandaT <= 0 && settings.gangs && !peleaB) {
     radioBandaT = 4;
     const k = peds.find(q => q.gang && q.angry && !q.jefe && q.state === 'walk' && !q.radio && !q.foe && Math.hypot(q.x - player.x, q.z - player.z) < 26);
-    if (k && refuerzosB.filter(c => cars.indexOf(c) >= 0 && c.driver).length < 2 && pedirRefuerzos(k, 'banda', () => { const c = autoBandaHacia(k.gang, player); if (c) refuerzosB.push(c); })) radioBandaT = rand(24, 38);
+    if (k && refuerzosB.filter(c => cars.indexOf(c) >= 0 && c.driver).length < 2 && pedirRefuerzos(k, 'banda', () => { const c = autoBandaHacia(k.gang, player); if (c) refuerzosB.push(c); else radioBandaT = 3; })) radioBandaT = rand(24, 38);
   }
   for (let i = refuerzosB.length - 1; i >= 0; i--) {   // el auto de la banda llega y se bajan todos a buscarte
     const c = refuerzosB[i]; if (cars.indexOf(c) < 0 || !c.driver || c.wreck) { refuerzosB.splice(i, 1); continue; }
