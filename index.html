@@ -4338,7 +4338,7 @@ const tmpV = new THREE.Vector3();
 const EMOTIS = [' xD', ' XD', ' :P', ' :D', ' ;)', ' -_-', ' o.O', ' :/', ' ¬¬'];
 function pop(text, x, y, z, cls) {
   if (cls === 'talk' && !/[xX]D|:P|;\)|:\)|:D|¬¬|o\.O|-_-|:\//.test(text) && Math.random() < 0.35) text += pick(EMOTIS);   // los NPCs hablan con emoticones de letras
-  tmpV.set(x, y + hgt(x, z), z).project(camera);
+  tmpV.set(x, y + (room && state === 'inside' ? ySala(room, x, z) : hgt(x, z)), z).project(camera);
   if (tmpV.z > 1) return;
   const d = document.createElement('div');
   d.className = 'pop' + (cls ? ' ' + cls : ''); d.textContent = text;
@@ -6915,7 +6915,52 @@ function planoPasillo(W, D, o) {
 const TIENDAS = new Set(['kiosco', 'almacen', 'farmacia', 'joyeria', 'cambio', 'nafta', 'super', 'bar', 'cafe', 'panaderia', 'restaurante']);
 /* tamaños de adentro: todo un 35 % más grande, pasillos al doble de ancho y cuartos 60 % más largos (antes quedaba muy apretado) */
 const ESCALA_SALA = 1.35, ESC_PASILLO = 2, ESC_CUARTO = 1.6, PUERTA_P = 2.4, PUERTA_C = 1.6;
-function planoDe(kind, W, D) {
+/* ---------- planos a medida y pisos a distinta altura ----------
+   Además de los planos de pasillo, un lugar puede tener variantes escritas como datos (`PLANOS_EXTRA[kind]`, el formato que se le pide
+   a ChatGPT en planos/PROMPT-CHATGPT.md): cuartos con `rect` [x0, x1, z0, z1], `uso`, `nivel` (0 = planta baja, 1 = planta alta) y
+   escaleras (`uso: 'escalera'`, `sube: '-z' | '+z' | '-x' | '+x'`). Todo el motor de adentro es 2D, así que la planta alta NO va encima:
+   va al fondo o al costado, 3 m más arriba, y se llega caminando por la escalera (`ySala` da la altura del piso en cada punto). */
+const ALTO_PISO = 3;
+const PLANOS_EXTRA = {
+  edificio: [{ nombre: 'Edificio con planta alta', cuartos: [
+      { uso: 'pasillo', nombre: 'PASILLO', rect: [-2, 2, -16.725, -4.725], piso: 'checker' },
+      { uso: 'depto', nombre: 'DEPTO. A', rect: [-6.75, -2, -10.725, -4.725] }, { uso: 'depto', nombre: 'DEPTO. B', rect: [2, 6.75, -10.725, -4.725] },
+      { uso: 'expensas', nombre: 'ADMINISTRACIÓN', rect: [-6.75, -2, -16.725, -10.725] }, { uso: 'lavadero', nombre: 'LAVADERO', rect: [2, 6.75, -16.725, -10.725] },
+      { uso: 'escalera', nombre: 'ESCALERA', rect: [-2, 2, -22.725, -16.725], sube: '-z' },
+      { uso: 'pasillo', nombre: 'PRIMER PISO', rect: [-2, 2, -34.725, -22.725], piso: 'checker', nivel: 1 },
+      { uso: 'depto', nombre: 'DEPTO. C', rect: [-6.75, -2, -28.725, -22.725], nivel: 1 }, { uso: 'depto', nombre: 'DEPTO. D', rect: [2, 6.75, -28.725, -22.725], nivel: 1 },
+      { uso: 'depto', nombre: 'DEPTO. E', rect: [-6.75, -2, -34.725, -28.725], nivel: 1 }, { uso: 'terraza', nombre: 'TERRAZA', rect: [2, 6.75, -34.725, -28.725], nivel: 1, piso: 'terra' }],
+    puertas: [[0, -4.725, 'h', 2.4], [-2, -7.7, 'v', 1.5], [2, -7.7, 'v', 1.5], [-2, -13.7, 'v', 1.5], [2, -13.7, 'v', 1.5], [0, -16.725, 'h', 3.4], [0, -22.725, 'h', 3.4], [-2, -25.7, 'v', 1.5], [2, -25.7, 'v', 1.5], [-2, -31.7, 'v', 1.5], [2, -31.7, 'v', 1.8]] }]
+};
+const USO_ID = { depto: 'dep', hab: 'hab', consultorio: 'cons', oficinaMuni: 'of' };
+function planoDeJSON(J, W, D) {
+  const w2 = W / 2, d2 = D / 2, cuartos = [{ id: 'salon', r: [-w2, w2, -d2, d2] }], cuenta = {}, puertas = J.puertas.map(p => p.slice());
+  for (const q of J.cuartos) {
+    const r = q.rect.slice(), y = (q.nivel || 0) * ALTO_PISO, pre = USO_ID[q.uso];
+    const n = cuenta[q.uso] = (cuenta[q.uso] || 0) + 1, id = q.id || (pre ? pre + n : n > 1 ? q.uso + n : q.uso);
+    const c = { id, nombre: q.nombre, r, piso: q.piso || 'vinyl', y };
+    if (q.priv) c.priv = q.priv;
+    if (q.uso === 'pasillo' || q.uso === 'escalera') c.corredor = true;
+    if (q.uso === 'escalera') { const s = q.sube || '-z'; c.rampa = { eje: s[1], sg: s[0] === '-' ? -1 : 1, y0: y, y1: y + ALTO_PISO }; c.y = 0; }
+    else {   // de qué lado tiene la puerta: los muebles van contra la pared de enfrente
+      const pv = puertas.find(p => p[2] === 'v' && p[1] > r[2] && p[1] < r[3] && (Math.abs(p[0] - r[0]) < 0.05 || Math.abs(p[0] - r[1]) < 0.05));
+      c.lado = pv && Math.abs(pv[0] - r[0]) < 0.05 ? 'der' : 'izq'; c.px = c.lado === 'der' ? r[0] : r[1]; c.pz = pv ? pv[1] : (r[2] + r[3]) / 2;
+    }
+    cuartos.push(c);
+  }
+  const b = [Math.min(...cuartos.map(c => c.r[0])), Math.max(...cuartos.map(c => c.r[1])), Math.min(...cuartos.map(c => c.r[2])), d2];
+  return { b, cuartos, puertas, trasX: J.trasX === undefined ? b[1] - 2 : J.trasX, alto: Math.max(0, ...cuartos.map(c => c.rampa ? c.rampa.y1 : c.y || 0)) };
+}
+function yCuarto(c, x, z) {   // altura del piso de un cuarto en un punto (las escaleras suben de a poco)
+  if (!c) return 0; if (!c.rampa) return c.y || 0;
+  const R = c.rampa, [a, b] = R.eje === 'z' ? [c.r[2], c.r[3]] : [c.r[0], c.r[1]], v = R.eje === 'z' ? z : x, t = clamp(R.sg > 0 ? (v - a) / (b - a) : (b - v) / (b - a), 0, 1);
+  return R.y0 + (R.y1 - R.y0) * t;
+}
+function ySala(R, x, z) { if (!R.alto) return 0; for (const c of R.cuartos) if (x >= c.r[0] - 0.12 && x <= c.r[1] + 0.12 && z >= c.r[2] - 0.12 && z <= c.r[3] + 0.12) return yCuarto(c, x, z); return 0; }
+const hashTxt = t => { let h = 7; for (let k = 0; k < t.length; k++) h = (Math.imul(h, 31) + t.charCodeAt(k)) >>> 0; return h; };
+function planoDe(kind, W, D, sp) {
+  const V = PLANOS_EXTRA[kind];
+  if (V) { const k = hashTxt(sp && sp.id || '') % (V.length + 1); if (k < V.length) return planoDeJSON(V[k], W, D); }   // una de las variantes a medida, o el plano de siempre
   const B = BIZ[kind], banio = (l = 2.4) => ['bano', 'BAÑO', l, { piso: 'checker' }];
   const Pp = o => {   // agranda pasillo y cuartos y arma el plano
     const L = l => (l || []).map(([id, n, largo, ex]) => [id, n, largo * ESC_CUARTO, ex]);
@@ -6958,7 +7003,23 @@ const cuartoDe = (R, x, z) => { for (const c of R.cuartos) if (x >= c.r[0] - 0.0
 function armarPlano(R, plano, put, wm) {
   const H = R.H, [bx0, bx1, bz0, bz1] = plano.b;
   R.trasX = plano.trasX; R.cuartos = plano.cuartos; R.puertas = plano.puertas.map(([x, z, o, w]) => ({ x, z, o, w }));
-  for (const c of R.cuartos.slice(1)) { const [x0, x1, z0, z1] = c.r; put(tbox(x1 - x0, 0.1, z1 - z0, roomFloorMat(c.piso || 'vinyl'), 2.56), (x0 + x1) / 2, -0.05, (z0 + z1) / 2); }
+  const Y = plano.alto || 0, HT = H + Y; R.alto = Y;
+  for (const c of R.cuartos.slice(1)) {
+    const [x0, x1, z0, z1] = c.r;
+    if (c.rampa) {   // escalera: escalones macizos que suben, con alfombra y pasamanos
+      const n = 12, Q = c.rampa, ez = Q.eje === 'z', L = ez ? z1 - z0 : x1 - x0, an = ez ? x1 - x0 : z1 - z0, mad = mat(0x6b4a32), alf = mat(0x8a2a3a);
+      for (let k = 0; k < n; k++) {
+        const hk = Q.y0 + (Q.y1 - Q.y0) * (k + 1) / n, u = (k + 0.5) / n, v = Q.sg > 0 ? (ez ? z0 : x0) + u * L : (ez ? z1 : x1) - u * L;
+        put(box(ez ? an : L / n + 0.02, hk, ez ? L / n + 0.02 : an, mad), ez ? (x0 + x1) / 2 : v, hk / 2, ez ? v : (z0 + z1) / 2);
+        put(box(ez ? an * 0.5 : L / n + 0.02, 0.02, ez ? L / n + 0.02 : an * 0.5, alf), ez ? (x0 + x1) / 2 : v, hk + 0.011, ez ? v : (z0 + z1) / 2);
+        for (const s of [-1, 1]) put(box(0.06, 0.9, 0.06, mat(0x2a2633)), ez ? (x0 + x1) / 2 + s * (an / 2 - 0.25) : v, hk + 0.45, ez ? v : (z0 + z1) / 2 + s * (an / 2 - 0.25));
+      }
+    } else put(tbox(x1 - x0, 0.1, z1 - z0, roomFloorMat(c.piso || 'vinyl'), 2.56), (x0 + x1) / 2, -0.05 + (c.y || 0), (z0 + z1) / 2);
+  }
+  if (Y) for (const c of R.cuartos) {   // con pisos a distinta altura, cada cuarto lleva su techo y su luz
+    const [x0, x1, z0, z1] = c.r, yt = (c.rampa ? c.rampa.y1 : c.y || 0) + H, ce = new THREE.Mesh(onceGeo(new THREE.PlaneGeometry(x1 - x0, z1 - z0)), mat(0xf2eee6)); ce.rotation.x = PI / 2; put(ce, (x0 + x1) / 2, yt, (z0 + z1) / 2);
+    for (let x = x0 + 1.6; x < x1 - 0.8; x += 2.8) for (let z = z0 + 1.4; z < z1 - 0.5; z += 2.4) put(box(1.3, 0.06, 0.34, lampHeadMat), x, yt - 0.04, z);
+  }
   /* paredes: bordes de cuartos que no son la fachada, juntados por línea y cortados por las puertas */
   const lineas = new Map(), sumar = (k, a, b) => { let l = lineas.get(k); if (!l) lineas.set(k, l = []); l.push([Math.min(a, b), Math.max(a, b)]); };
   for (const c of R.cuartos) {
@@ -6976,13 +7037,15 @@ function armarPlano(R, plano, put, wm) {
       for (const [s, e] of piezas) { if (b <= s || a >= e) { nuevas.push([s, e]); continue; } if (a > s) nuevas.push([s, a]); if (b < e) nuevas.push([b, e]); }
       piezas = nuevas;
       R.dinteles.push(o === 'h' ? [p.x - p.w / 2, p.x + p.w / 2, p.z - 0.15, p.z + 0.15] : [p.x - 0.15, p.x + 0.15, p.z - p.w / 2, p.z + p.w / 2]);   // la cámara (que va alta) no pasa por arriba de la puerta
-      if (o === 'h') { put(box(p.w + 0.1, H - 2.5, 0.22, wm), p.x, (H + 2.5) / 2, p.z); for (const s of [-1, 1]) put(box(0.1, 2.5, 0.26, marco), p.x + s * p.w / 2, 1.25, p.z); }
-      else { put(box(0.22, H - 2.5, p.w + 0.1, wm), p.x, (H + 2.5) / 2, p.z); for (const s of [-1, 1]) put(box(0.26, 2.5, 0.1, marco), p.x, 1.25, p.z + s * p.w / 2); }
+      const ca = cuartoDe(R, o === 'h' ? p.x : p.x - 0.6, o === 'h' ? p.z - 0.6 : p.z), cb = cuartoDe(R, o === 'h' ? p.x : p.x + 0.6, o === 'h' ? p.z + 0.6 : p.z);
+      const yp = p.y = ca && !ca.rampa ? ca.y || 0 : cb && !cb.rampa ? cb.y || 0 : 0, hd = HT - 2.5 - yp;   // la puerta está a la altura de su piso
+      if (o === 'h') { put(box(p.w + 0.1, hd, 0.22, wm), p.x, yp + 2.5 + hd / 2, p.z); if (yp) put(box(p.w + 0.1, yp, 0.22, wm), p.x, yp / 2, p.z); for (const s of [-1, 1]) put(box(0.1, 2.5, 0.26, marco), p.x + s * p.w / 2, yp + 1.25, p.z); }
+      else { put(box(0.22, hd, p.w + 0.1, wm), p.x, yp + 2.5 + hd / 2, p.z); if (yp) put(box(0.22, yp, p.w + 0.1, wm), p.x, yp / 2, p.z); for (const s of [-1, 1]) put(box(0.26, 2.5, 0.1, marco), p.x, yp + 1.25, p.z + s * p.w / 2); }
     }
     for (const [s, e] of piezas) {
       if (e - s < 0.12) continue;
       const b = o === 'h' ? [s, e, c - 0.1, c + 0.1] : [c - 0.1, c + 0.1, s, e];
-      if (o === 'h') put(tbox(e - s, H, 0.2, wm, H), (s + e) / 2, H / 2, c); else put(tbox(0.2, H, e - s, wm, H), c, H / 2, (s + e) / 2);
+      if (o === 'h') put(tbox(e - s, HT, 0.2, wm, H), (s + e) / 2, HT / 2, c); else put(tbox(0.2, HT, e - s, wm, H), c, HT / 2, (s + e) / 2);
       R.obs.push(b); R.muros.push(b);
     }
   }
@@ -6993,7 +7056,7 @@ function armarPlano(R, plano, put, wm) {
     for (const [desde, hacia, sx, sz] of [[p.a, p.b, ax, az], [p.b, p.a, bx, bz]]) {
       if (!hacia || !hacia.nombre || !desde || R.B.hogar || R.kind === 'mansion') continue;   // en una casa no hay carteles sobre las puertas
       const lb = box(Math.max(1.6, hacia.nombre.length * 0.16), 0.32, 0.04, labelMat(hacia.nombre, '#2a2633', '#fff4e2'));
-      const dx = sx - p.x, dz = sz - p.z; put(lb, p.x + dx * 0.2, 2.82, p.z + dz * 0.2); lb.rotation.y = Math.atan2(dx, dz);
+      const dx = sx - p.x, dz = sz - p.z; put(lb, p.x + dx * 0.2, 2.82 + (p.y || 0), p.z + dz * 0.2); lb.rotation.y = Math.atan2(dx, dz);
     }
   }
 }
@@ -7331,6 +7394,15 @@ function amueblarCuartos(R, kind, put) {
     } else if (id === 'boleteria') {   // administración del cine: la recaudación
       escritorio(R, put, X(1.0), czr, rotEsc); armario(R, put, X(1.6), zb - 0.3, 1.8, 0, 0x7a808c);
       caja(cxr, za + 0.5, Math.round(rand(1800, 2800) / 10) * 10, 'CAJA DE LA RECAUDACIÓN', 4.5);
+    } else if (id === 'lavadero') {   // lavadero del edificio: lavarropas, pileta y ropa colgada
+      for (let k = 0; k < 3; k++) { put(box(0.7, 0.9, 0.65, mat(0xf4f1ea)), X(0.4), 0.45, za + 0.8 + k * 0.9); put(new THREE.Mesh(onceGeo(new THREE.CylinderGeometry(0.2, 0.2, 0.03, 12)), mat(0x5b6f92)), X(0.74), 0.5, za + 0.8 + k * 0.9).rotation.z = PI / 2; }
+      R.obs.push([Math.min(X(0), X(0.75)), Math.max(X(0), X(0.75)), za + 0.4, za + 3.0]);
+      put(box(0.02, 0.02, d - 1, mat(0x2b2838)), cxr, 2.1, czr); for (let k = 0; k < 5; k++) put(box(0.03, 0.6 + (k % 2) * 0.2, 0.5, mat(pick([0xef5a3c, 0x2bb3a3, 0xffc93c, 0xf4f1ea, 0x5b6aa8]))), cxr, 1.75, za + 1 + k * 0.8);
+      if (Math.random() < 0.6) ex.push({ rol: 'oficinista', rig: () => randomRig(false), x: X(1.5), z: czr, face: mira, frase: ['¡ESA ES MI ROPA!', '¡VECINOS! ¡UN CHORRO EN EL LAVADERO!'] });
+    } else if (id === 'terraza') {   // terraza del primer piso: macetas, reposeras y una parrilla
+      for (let k = 0; k < 4; k++) roomPlant(R, X(0.5), za + 0.7 + k * 1.3);
+      for (const k of [-1, 1]) { put(box(0.6, 0.3, 1.6, mat(0xf4f1ea)), cxr + k * 0.7, 0.15, czr); put(box(0.5, 0.04, 1.0, mat(k > 0 ? 0x2bb3a3 : 0xef5a3c)), cxr + k * 0.7, 0.32, czr); R.obs.push([cxr + k * 0.7 - 0.3, cxr + k * 0.7 + 0.3, czr - 0.8, czr + 0.8]); }
+      cobertura(R, put, X(w - 0.9), zb - 0.6, 1.1, 0.7, 0.95, lam(plasterCv, 0xb86a4a));
     } else if (id === 'expensas') {   // la administración del consorcio: la plata de las expensas
       escritorio(R, put, X(1.0), czr, rotEsc); armario(R, put, X(1.6), zb - 0.3, 1.8, 0, 0x7a808c);
       caja(cxr, za + 0.5, Math.round(rand(1600, 2600) / 10) * 10, 'CAJA DE LAS EXPENSAS', 4.5);
@@ -7485,9 +7557,10 @@ function amueblarCuartos(R, kind, put) {
 /* lo que hay en cada cuarto (y quién) */
 function amueblarPlano(R, kind, put) {
   const B = R.B, W = R.W, D = R.D, w2 = W / 2, d2 = D / 2, ex = R.extras;
-  const cuarto = id => R.cuartos.find(c => c.id === id);
+  const cuarto = id => R.cuartos.find(c => c.id === id), n0 = R.scene.children.length;
   amueblarCuartos(R, kind, put);
   if (R.spotT) armarTrasera(R, put);
+  if (R.alto) for (let k = n0; k < R.scene.children.length; k++) { const o = R.scene.children[k]; o.position.y += ySala(R, o.position.x, o.position.z); }
   if (kind === 'comisaria') {
     accion(R, 0, R.cz + 1.1, 'TRABAJAR PARA LA POLICÍA', () => ofrecerMision({ tipo: 'policia', station: R.spot.station }), () => !R.hostil && wanted.level === 0 && !mision && !job, 1.4);
     ex.push({ rol: 'cop', rig: copRig, x: 0, z: R.cz - 0.95, face: PI });
@@ -7548,14 +7621,14 @@ function buildRoom(kind, sp) {
   const put = (m, x, y, z, ry) => { m.position.set(x, y, z); if (ry) m.rotation.y = ry; rs.add(m); return m; };
   const wm = roomWallMat(kind), cz = -D / 2 + 2.1, cw = W - 1.3, ccx = -0.65, G = GOODS[kind] || GOODS.kiosco;
   R.cz = kind === 'mansion' ? -D / 2 + 0.25 : cz; R.gapX = W / 2 - 0.65; R.sinM = kind === 'mansion';
-  const plano = planoDe(kind, W, D), [bx0, bx1, bz0] = R.b = plano ? plano.b : [-W / 2, W / 2, -D / 2, D / 2];
+  const plano = planoDe(kind, W, D, sp), [bx0, bx1, bz0] = R.b = plano ? plano.b : [-W / 2, W / 2, -D / 2, D / 2], Yp = plano && plano.alto || 0, HT = H + Yp;
   put(tbox(W, 0.1, D, roomFloorMat(B.floor), 2.56), 0, -0.05, 0);
-  const ce = new THREE.Mesh(onceGeo(new THREE.PlaneGeometry(bx1 - bx0, D / 2 - bz0)), mat(0xf2eee6)); ce.rotation.x = PI / 2; put(ce, (bx0 + bx1) / 2, H, (bz0 + D / 2) / 2);
+  const ce = new THREE.Mesh(onceGeo(new THREE.PlaneGeometry(bx1 - bx0, D / 2 - bz0)), mat(0xf2eee6)); ce.rotation.x = PI / 2; if (!Yp) put(ce, (bx0 + bx1) / 2, H, (bz0 + D / 2) / 2);
   const esCasa = !!B.hogar || kind === 'mansion', sinM = kind === 'mansion';   // casas: luces cálidas, puerta de madera, sin carteles; la mansión, además, sin mostrador
-  if (esCasa) { for (let x = bx0 + 2; x < bx1 - 1; x += 4) for (let z = bz0 + 2; z < D / 2 - 1; z += 4) { put(box(0.5, 0.1, 0.5, basic(0xffe9a0)), x, H - 0.06, z); put(box(0.62, 0.04, 0.62, mat(0xe8c766)), x, H - 0.02, z); } }
+  if (Yp) {} else if (esCasa) { for (let x = bx0 + 2; x < bx1 - 1; x += 4) for (let z = bz0 + 2; z < D / 2 - 1; z += 4) { put(box(0.5, 0.1, 0.5, basic(0xffe9a0)), x, H - 0.06, z); put(box(0.62, 0.04, 0.62, mat(0xe8c766)), x, H - 0.02, z); } }
   else for (let x = bx0 + 1.6; x < bx1 - 0.8; x += 2.8) for (let z = bz0 + 1.4; z < D / 2 - 0.5; z += 2.4) put(box(1.3, 0.06, 0.34, lampHeadMat), x, H - 0.04, z);
-  put(tbox(bx1 - bx0 + 0.4, H, 0.2, wm, H), (bx0 + bx1) / 2, H / 2, bz0 - 0.1);
-  for (const x of [bx0 - 0.1, bx1 + 0.1]) put(tbox(0.2, H, D / 2 - bz0, wm, H), x, H / 2, (bz0 + D / 2) / 2);
+  put(tbox(bx1 - bx0 + 0.4, HT, 0.2, wm, H), (bx0 + bx1) / 2, HT / 2, bz0 - 0.1);
+  for (const x of [bx0 - 0.1, bx1 + 0.1]) put(tbox(0.2, HT, D / 2 - bz0, wm, H), x, HT / 2, (bz0 + D / 2) / 2);
   R.muros.push([bx0 - 0.3, bx1 + 0.3, bz0 - 0.3, bz0], [bx0 - 0.3, bx0, bz0 - 0.3, D / 2 + 0.3], [bx1, bx1 + 0.3, bz0 - 0.3, D / 2 + 0.3], [bx0 - 0.3, bx1 + 0.3, D / 2, D / 2 + 0.3]);
   const seg = W / 2 + 0.2 - 0.9;   // front wall: a door in the middle and a window either side
   for (const sx of [-1, 1]) { const L = seg + (sx < 0 ? -W / 2 - bx0 : bx1 - W / 2); put(tbox(L, H, 0.2, wm, H), sx * (0.9 + L / 2), H / 2, D / 2 + 0.1); put(box(Math.min(2.6, seg - 0.7), 1.7, 0.04, nightWinMat), sx * (0.9 + seg / 2), 1.65, D / 2 - 0.02); }
@@ -8047,7 +8120,7 @@ function flyCash(R, a, amt) {
 }
 function dropTill(R, a) {   // the cashier is out cold: the till is on the counter for you to grab
   const amt = R.heist.left; R.heist.left = 0; if (amt <= 0) return;
-  const x = clamp(a.x, -R.W / 2 + 0.5, R.W / 2 - 1.6), m = box(0.5, 0.36, 0.36, bagMat); const bz = R.sinM ? a.z : R.cz; m.position.set(x, R.sinM ? 0.2 : 1.24, bz); R.scene.add(m);
+  const x = clamp(a.x, -R.W / 2 + 0.5, R.W / 2 - 1.6), m = box(0.5, 0.36, 0.36, bagMat); const bz = R.sinM ? a.z : R.cz; m.position.set(x, (R.sinM ? 0.2 : 1.24) + ySala(R, x, bz), bz); R.scene.add(m);
   R.bags.push({ m, x, z: bz, amt });
   pop(R.sinM ? '¡DEJÓ LA PLATA EN EL PISO!' : '¡LA CAJA QUEDÓ LIBRE!', x, 2.2, bz, 'got');
 }
@@ -8342,12 +8415,13 @@ function drawHeist() {
   heistBar.style.width = (R.abriendo ? (1 - R.abriendo.t / R.abriendo.seg) * 100 : H ? H.paid / H.total * 100 : 0) + '%';
   heistEl.classList.toggle('alarm', R.copsIn || R.alarmT !== null || R.chaseT !== null);
 }
-function updateRoom(dt) { updateRoomPlayer(dt); updateRoomActors(dt); updateRoomHeist(dt); updateCharla(dt); updateRefuerzos(dt); drawHeist(); }
+function updateRoom(dt) { updateRoomPlayer(dt); updateRoomActors(dt); if (room && room.alto) { const R = room; player.rig.g.position.y = ySala(R, R.px, R.pz); for (const a of R.actors) a.rig.g.position.y = ySala(R, a.x, a.z); } updateRoomHeist(dt); updateCharla(dt); updateRefuerzos(dt); drawHeist(); }
 function roomCamera() {
   const R = room, viewYaw = camYaw + camLook, cfx = -Math.sin(viewYaw), cfz = -Math.cos(viewYaw), m = 0.25, back = clamp(rayoMuros(R, R.px, R.pz, -cfx, -cfz, true) - 0.3, 0.7, 3.8);
   const cx = clamp(R.px - cfx * back, R.b[0] + m, R.b[1] - m), cz = clamp(R.pz - cfz * back, R.b[2] + m, R.D / 2 - m), close = 1 - clamp(Math.hypot(cx - R.px, cz - R.pz) / 3, 0, 1);
-  camera.position.set(cx + (Math.random() - 0.5) * shake, 3.0 + close * 0.3 + (Math.random() - 0.5) * shake, cz);
-  camera.lookAt(R.px + cfx * (3.5 + close * 2.5), 0.9, R.pz + cfz * (3.5 + close * 2.5));
+  const yj = ySala(R, R.px, R.pz);
+  camera.position.set(cx + (Math.random() - 0.5) * shake, yj + 3.0 + close * 0.3 + (Math.random() - 0.5) * shake, cz);
+  camera.lookAt(R.px + cfx * (3.5 + close * 2.5), yj + 0.9, R.pz + cfz * (3.5 + close * 2.5));
 }
 
 /* ---------- jobs: taxi driver and ambulance ----------
