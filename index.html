@@ -5866,14 +5866,14 @@ function updatePeleaB(dt) {
   const E = peleaB; if (!E) return; E.t += dt;
   const vivosA = E.A.filter(vivoNPC), vivosB = E.B.filter(vivoNPC);
   const fin = () => { for (const p of [...vivosA, ...vivosB]) { p.foe = null; if (p.home) p.post = null; else p.post = null; } for (const k of E.cops) if (vivoNPC(k)) k.foe = null; const pcs = E.pcs || (E.pc ? [E.pc] : []); if (E.cops.length) setTimeout(() => { for (const k of E.cops) if (vivoNPC(k)) sacarDeEscena(k); for (const pc of pcs) patrulleroSeVa(pc, false); }, 3500); else for (const pc of pcs) if (cars.indexOf(pc) >= 0) { pc.objetivo = null; pc.state = pc.driver ? 'drive' : 'parked'; } for (const c of E.autosB || []) if (cars.indexOf(c) >= 0 && c.driver) { c.objetivo = null; c.state = 'drive'; } peleaB = null; };
-  if (E.t > (E.pc ? 200 : 100) || ((!vivosA.length || !vivosB.length) && E.stage === 'insultos')) { fin(); return; }
+  if (E.t > (E.pc ? 300 : 120) || ((!vivosA.length || !vivosB.length) && E.stage === 'insultos')) { fin(); return; }
   if (E.stage === 'insultos') {
     if (E.t > E.dijo * 0.7 && E.dijo < 4) { const L = E.dijo % 2 ? vivosB : vivosA, p = pick(L); if (p) pop(pick(INSULTOS), p.x, 2.9, p.z, 'talk'); E.dijo++; }
     if (E.t > 3) {
       if (Math.random() < 0.85) {
         E.stage = 'pelea'; E.t = 0;
         for (const p of vivosA) { p.post = null; p.foe = pick(vivosB); } for (const p of vivosB) { p.post = null; p.foe = pick(vivosA); }
-        for (const p of [...vivosA, ...vivosB]) p.hp = Math.max(p.hp, 15);   // que el tiroteo dure
+        for (const p of [...vivosA, ...vivosB]) p.hp = Math.max(p.hp, 18);   // que el tiroteo dure
         E.bandaT = rand(4, 7);   // a los pocos segundos cae un auto con más de la banda que va perdiendo
         asustar(vivosA[0].x, vivosA[0].z, 30);
         let w = null, wd = 40; for (const q of peds) if (q.state === 'walk' && !q.gang && !q.cop && !q.phone && !q.medic && !q.tough) { const d = Math.hypot(q.x - vivosA[0].x, q.z - vivosA[0].z); if (d < wd) { wd = d; w = q; } }
@@ -5915,15 +5915,16 @@ function updatePeleaB(dt) {
   if (E.pc) {
     E.refT = (E.refT === undefined ? rand(6, 9) : E.refT) - dt;
     if (E.refT <= 0) {
-      E.refT = rand(9, 14);
-      if (settings.police && E.pcs.length < 4 + (E.autosB || []).length) {   // un policía pide refuerzos por el handy y recién ahí sale el patrullero
+      E.refT = rand(8, 12);
+      if (settings.police && E.pcs.length < 3 + (E.autosB || []).length) {   // un policía pide refuerzos por el handy y recién ahí sale el patrullero
         const manda = () => { if (peleaB !== E) return; const c = patrulleroHacia(pick([...E.A, ...E.B].filter(vivoNPC)) || ref); if (c) { E.pcs.push(c); sfx('siren'); } };
         const k = E.cops.find(q => vivoNPC(q) && !q.radio); if (!k || !pedirRefuerzos(k, 'poli', manda)) manda();
       }
-      if ((Math.random() < 0.8 || !(E.autosB || []).length) && (E.autosB || []).length < 4) {   // siempre cae al menos un auto de banda
-        const lado = vivosA.length && (vivosA.length <= vivosB.length || !vivosB.length) ? E.A : E.B, k = lado[0].gang;
-        const enemigos = [...(lado === E.A ? vivosB : vivosA), ...E.cops.filter(vivoNPC)], c = enemigos.length && autoBandaHacia(k, pick(enemigos));
-        if (c) { (E.autosB = E.autosB || []).push(c); c.lado = lado; }
+      if ((E.autosB || []).length < 6) {   // las bandas también llaman a los suyos por celular, una y otra vez (se turnan, o llama la que va perdiendo)
+        E.turnoB = !E.turnoB;
+        const lado = !vivosA.length ? E.A : !vivosB.length ? E.B : Math.abs(vivosA.length - vivosB.length) >= 2 ? (vivosA.length < vivosB.length ? E.A : E.B) : E.turnoB ? E.A : E.B, k = lado[0].gang;
+        const manda = () => { if (peleaB !== E) return; const en = [...(lado === E.A ? E.B : E.A).filter(vivoNPC), ...E.cops.filter(vivoNPC)], c = en.length && autoBandaHacia(k, pick(en)); if (c) { (E.autosB = E.autosB || []).push(c); c.lado = lado; } };
+        const quien = lado.find(q => vivoNPC(q) && !q.radio); if (!quien || !pedirRefuerzos(quien, 'banda', manda)) manda();
       }
     }
   }
