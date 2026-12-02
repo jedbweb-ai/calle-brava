@@ -5686,7 +5686,7 @@ function spawnJefe(k) {   // el que da las misiones: en una esquina de la zona g
   const p = makePed(rig, x, z, 0, 1); p.gang = k; p.jefe = k; p.pistol = true; p.tried = true; p.hp = 8; p.cash = 120; p.mood = 'calm';
   p.post = { x, z, face: faceTo(-1, -1) }; p.rig.g.rotation.y = p.post.face; G.jefe = p; return true;
 }
-let rondaT = 12, encT = 2, peleaB = null;
+let rondaT = 12, encT = 2, peleaB = null, cruceT = 35;
 const INSULTOS = ['¿QUÉ HACÉS ACÁ?', '¡ESTE ES NUESTRO BARRIO! ¬¬', '¡RAJÁ DE ACÁ!', '¿Y VOS QUIÉN SOS?', '¡TE CONOZCO, GIL!', '¿QUÉ MIRÁS, PAYASO?', '¡VOLVÉ A TU CUEVA!', '¡ACÁ MANDAMOS NOSOTROS!'];
 function spawnRonda() {   // un grupito de una banda dando vueltas por la ciudad
   const ks = Object.keys(GANGS), k = pick(ks), [fx, fz] = DIRS[player.h], lat = (Math.random() < 0.5 ? -1 : 1) * rand(6.8, 8.6), pos = streetSpot(rand(42, 56), lat);
@@ -5750,8 +5750,17 @@ function updateGangs(dt) {
   rondaT -= dt;
   if (rondaT <= 0) { rondaT = rand(16, 28); if (peds.filter(p => p.ronda && p.state !== 'ko').length < 5) spawnRonda(); }
   encT -= dt; if (encT <= 0) { encT = 0.6; if (!peleaB) buscarEncuentro(); }
+  cruceT -= dt; if (cruceT <= 0) { cruceT = rand(55, 85); if (!peleaB && !mision && !race) provocarCruce(); }   // cada tanto dos bandas se cruzan cerca tuyo
   updatePeleaB(dt);
   for (const f of flames) { f.scale.set(1 + Math.random() * 0.2, 0.8 + Math.random() * 0.5, 1 + Math.random() * 0.2); }
+}
+function provocarCruce() {   // dos grupitos de bandas distintas vienen de frente por la misma vereda, a media cuadra de vos
+  const ks = Object.keys(GANGS), k1 = pick(ks), k2 = pick(ks.filter(k => k !== k1)), [fx, fz] = DIRS[player.h], lat = (Math.random() < 0.5 ? -1 : 1) * rand(7, 8.4), pos = streetSpot(rand(32, 44), lat);
+  if (fuera(pos.x, pos.z, 8) || fuera(pos.x + fx * 12, pos.z + fz * 12, 8) || onHwy(pos.x, pos.z) || enSierra(pos.x, pos.z) || (pos.x > AP.x0 && pos.x < AP.x1 && pos.z > AP.z0 && pos.z < AP.z1)) { cruceT = 8; return; }
+  [[k1, 0, 1], [k2, 12, -1]].forEach(([k, av, sg]) => { for (let i = 0, n = 2 + ((Math.random() * 2) | 0); i < n; i++) {
+    const d = (i - 0.5) * 0.9, x = pos.x + fx * av + (fx === 0 ? d : 0), z = pos.z + fz * av + (fx === 0 ? 0 : d), p = makePed(gangRig(k), x, z, fx * sg, fz * sg, { speed: 1.1, lane: lat + d });
+    p.gang = k; p.ronda = true; p.pistol = true; p.tried = true; p.hp = 5; p.cash = Math.round(rand(30, 60)); p.mood = 'fight';
+  } });
 }
 function buscarEncuentro() {   // dos de bandas distintas se cruzan: insultos y, a veces, tiros
   const gs = peds.filter(p => p.gang && p.state !== 'ko' && !p.foe && !p.jefe && Math.hypot(p.x - player.x, p.z - player.z) < 70);
@@ -5771,12 +5780,13 @@ function updatePeleaB(dt) {
   if (E.stage === 'insultos') {
     if (E.t > E.dijo * 0.7 && E.dijo < 4) { const L = E.dijo % 2 ? vivosB : vivosA, p = pick(L); if (p) pop(pick(INSULTOS), p.x, 2.9, p.z, 'talk'); E.dijo++; }
     if (E.t > 3) {
-      if (Math.random() < 0.6) {
+      if (Math.random() < 0.85) {
         E.stage = 'pelea'; E.t = 0;
         for (const p of vivosA) { p.post = null; p.foe = pick(vivosB); } for (const p of vivosB) { p.post = null; p.foe = pick(vivosA); }
         asustar(vivosA[0].x, vivosA[0].z, 30);
         let w = null, wd = 40; for (const q of peds) if (q.state === 'walk' && !q.gang && !q.cop && !q.phone && !q.medic && !q.tough) { const d = Math.hypot(q.x - vivosA[0].x, q.z - vivosA[0].z); if (d < wd) { wd = d; w = q; } }
         if (w) { startPhone(w, 'polbandas', vivosA[0].x, vivosA[0].z); }
+        const w2 = peds.find(q => q !== w && q.state === 'walk' && !q.gang && !q.cop && !q.phone && !q.medic && !q.tough && Math.hypot(q.x - vivosA[0].x, q.z - vivosA[0].z) < 45); if (w2 && Math.random() < 0.7) setTimeout(() => { if (peleaB === E && peds.indexOf(w2) >= 0 && w2.state === 'walk') startPhone(w2, 'polbandas', vivosA[0].x, vivosA[0].z); }, 1500);   // a veces llama otro más
         E.polT = rand(5, 8);
       } else {
         for (const p of [...vivosA, ...vivosB]) { p.post = null; if (p.ronda) { p.dx = -p.dx; p.dz = -p.dz; } }
@@ -5801,11 +5811,11 @@ function updatePeleaB(dt) {
   if (E.polT <= 0 && !E.pc && settings.police) { E.pc = patrulleroHacia(todos[0]); if (!E.pc) E.polT = 3; else E.pcs = [E.pc]; }
   /* refuerzos: con la policía metida, cada 11–17 s llega otro patrullero (hasta 3, uno más por cada auto de banda) y a veces un auto de una banda con 2 o 3 más */
   if (E.pc) {
-    E.refT = (E.refT === undefined ? rand(10, 14) : E.refT) - dt;
+    E.refT = (E.refT === undefined ? rand(6, 9) : E.refT) - dt;
     if (E.refT <= 0) {
       E.refT = rand(11, 17);
       if (settings.police && E.pcs.length < 3 + (E.autosB || []).length) { const c = patrulleroHacia(pick(todos)); if (c) { E.pcs.push(c); sfx('siren'); } }
-      if (Math.random() < 0.5 && (E.autosB || []).length < 2) {
+      if ((Math.random() < 0.7 || !(E.autosB || []).length) && (E.autosB || []).length < 2) {   // siempre cae al menos un auto de banda
         const lado = vivosA.length && (vivosA.length <= vivosB.length || !vivosB.length) ? E.A : E.B, k = lado[0].gang;
         const enemigos = [...(lado === E.A ? vivosB : vivosA), ...E.cops.filter(vivoNPC)], c = enemigos.length && autoBandaHacia(k, pick(enemigos));
         if (c) { (E.autosB = E.autosB || []).push(c); c.lado = lado; }
