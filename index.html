@@ -2710,11 +2710,11 @@ function armarBanda(add, cx, y, cz, ancho) {   // el público queda hacia +z
 }
 let bandaT = 0, bandaPaso = 0;
 const BAJO_N = [82, 0, 82, 82, 0, 98, 0, 82, 110, 0, 110, 98, 0, 82, 73, 0], VIOLA_N = [0, 0, 330, 0, 0, 0, 392, 0, 0, 0, 440, 0, 392, 0, 330, 294];
-function bandaSuena(dt, vol, solo) {   // una vuelta de 16 pasos a ~136 pulsos por minuto; `solo` = el instrumento que estás tocando vos (suena más)
+function bandaSuena(dt, vol, solo) {   // una vuelta de 16 pasos a ~136 pulsos por minuto; `solo` = el instrumento que estás tocando vos (la banda lo calla)
   if (!ac || !settings.sound || vol <= 0.01) return;
   bandaT -= dt; if (bandaT > 0) return; bandaT += 0.11; if (bandaT < -0.3) bandaT = 0; const k = bandaPaso++ % 16;
   try {
-    const vb = vol * (solo === 'bateria' ? 1.6 : 1), vj = vol * (solo === 'bajo' ? 1.7 : 1), vg = vol * (solo === 'guitarra' ? 1.8 : 1);
+    const vb = solo === 'bateria' ? 0 : vol, vj = solo === 'bajo' ? 0 : vol, vg = solo === 'guitarra' ? 0 : vol;   // el instrumento que tocás vos, la banda lo deja de tocar
     if (k % 4 === 0) tone('sine', 120, 42, 0.16, 0.5 * vb);
     if (k % 8 === 4) noise(1900, 0.11, 0.3 * vb);
     if (k % 2 === 0) noise(7500, 0.03, 0.08 * vb, 'highpass');
@@ -5083,6 +5083,8 @@ if (DESKTOP) {
 }
 window.addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
+  if (bateriaOn && TECLAS_BAT[k]) { e.preventDefault(); if (!e.repeat) golpeBateria(TECLAS_BAT[k]); return; }   // tocando la batería, las flechas son los parches
+  if (bateriaOn && (k === 'f' || k === 'e' || k === 'enter')) { if (!e.repeat) cerrarBateria(); return; }
   if (state === 'shop') { if (k === 'escape') leaveShop(); return; }
   if ((k === 'enter' || k === ' ') && (state === 'menu' || state === 'over')) { e.preventDefault(); startGame(); return; }
   if (e.repeat) return;
@@ -8018,7 +8020,7 @@ function buildRoom(kind, sp) {
     put(box(5, 0.9, 0.06, labelMat('EN VIVO', '#f28ab2', '#1d1b2e')), scx, 3.05, sz0 - 0.24); put(box(sx1 - sx0, 0.12, 0.12, mat(0x8a8494)), scx, H - 0.25, sz1 - 0.6);
     for (let k = 0; k < 8; k++) put(box(0.3, 0.26, 0.3, basic([0xf28ab2, 0xffc93c, 0x2bb3a3, 0x5b8bd9, 0xef5a3c][k % 5])), sx0 + 1 + k * (sx1 - sx0 - 2) / 7, H - 0.42, sz1 - 0.6);
     R.inst = I; R.bandaViva = true;
-    for (const [que, nom, dz] of [['guitarra', 'LA GUITARRA', 0.7], ['bajo', 'EL BAJO', 0.7], ['bateria', 'LA BATERÍA', -0.75]]) accion(R, I[que][0] + (que === 'bateria' ? 0 : 0.7), I[que][1] + dz, 'TOCAR ' + nom, () => tocarInstrumento(R, que), null, 1.2);
+    for (const [que, nom, dz] of [['guitarra', 'LA GUITARRA', 0.7], ['bajo', 'EL BAJO', 0.7], ['bateria', 'LA BATERÍA', -0.75]]) accion(R, I[que][0] + (que === 'bateria' ? 0 : 0.7), I[que][1] + dz, 'TOCAR ' + nom, () => tocarInstrumento(R, que), que === 'bateria' ? () => !bateriaOn : null, 1.2);
     R.extras.push({ rol: 'oficinista', rig: () => randomRig(Math.random() < 0.3), x: I.guitarra[0], z: I.guitarra[1] - 0.6, face: PI, banda: 'guitarra', frase: ['¡LA VIOLA NO!', '¡ES UNA RÉPLICA, NO VALE NADA! ...CREO'] },
       { rol: 'oficinista', rig: () => randomRig(false), x: I.bajo[0], z: I.bajo[1] - 0.6, face: PI, banda: 'bajo', frase: ['¡NADIE SE ACUERDA DEL BAJISTA HASTA QUE HAY UN ROBO!'] },
       { rol: 'oficinista', rig: () => randomRig(Math.random() < 0.4), x: I.bateria[0], z: I.bateria[1], face: PI, banda: 'bateria', frase: ['¡LOS PLATILLOS SON PRESTADOS!', '¡YO SOLO TOCO LA BATERÍA!'] },
@@ -8174,13 +8176,57 @@ function updateBandaSala(R, dt) {
     r.g.position.y = y;
   }
   R.bandaViva = tocan > 0; if (R.tocaT > 0) R.tocaT -= dt;
-  if (show && (tocan || R.tocaT > 0)) bandaSuena(dt, 0.25 + 0.75 * Math.min(1, tocan / 3), R.tocaT > 0 ? R.tocaQue : null);
+  if (show && tocan) bandaSuena(dt, 0.25 + 0.75 * Math.min(1, tocan / 3), bateriaOn ? 'bateria' : R.tocaT > 0 ? R.tocaQue : null);
+  if (bateriaOn) { if (room !== bateriaR || state !== 'inside') cerrarBateria(); else { const pr = player.rig, g2 = bateriaGolpe > 0; bateriaGolpe -= dt; pr.armL.rotation.x = -1.15 + (g2 && bateriaMano ? 0.7 : 0); pr.armR.rotation.x = -1.15 + (g2 && !bateriaMano ? 0.7 : 0); pr.armL.rotation.z = 0.2; pr.armR.rotation.z = -0.2; } }
 }
-function tocarInstrumento(R, que) {   // por ahora: tocás un rato ese instrumento arriba de la banda (acá va a ir la mecánica de música)
-  R.tocaT = 6; R.tocaQue = que; shootPose = 0;
-  pop(pick({ guitarra: ['♪ ¡SOLO DE VIOLA! ♪', '♪ TIRU RIRU RIIII ♪'], bajo: ['♪ DUM DUM DUUUM ♪', '♪ ¡AGUANTE EL BAJO! ♪'], bateria: ['♪ ¡PUM PA, PUM PUM PA! ♪', '♪ ¡REDOBLE! ♪'] }[que]), R.px, 2.9, R.pz, 'got');
-  const m = R.actors.find(a => a.banda === que && a.st === 'idle'); if (m && !R.heist) setTimeout(() => { if (room === R) roomSay(m, ['¡EY! ...BUENO, DALE, TOCÁ UNA', '¡NO ME LA DESAFINES!', '¡MIRÁ QUE SALE CARA, EH!']); }, 500);
-  const pub = R.actors.filter(a => a.role === 'customer' && a.st === 'browse'); if (pub.length && !R.heist) setTimeout(() => { if (room === R) roomSay(pick(pub), ['¡BRAVO!', '¡OTRA, OTRA!', '¡ESE NO ES DE LA BANDA! xD', '¡TEMAZO!']); }, 1400);
+/* tocar los instrumentos (con o sin robo): el bajo hace "plum plum plum", la guitarra un punteo "bim bim bim" y la batería abre un minijuego */
+const RIFF_BAJO = [82, 82, 98, 82, 110, 98, 82, 73], RIFF_VIOLA = [330, 392, 440, 494, 440, 392, 494, 587];
+function tocarInstrumento(R, que) {
+  if (que === 'bateria') { abrirBateria(R); return; }
+  initAudio(); R.tocaT = que === 'bajo' ? 2.1 : 1.5; R.tocaQue = que;
+  if (ac && settings.sound) try {
+    if (que === 'bajo') RIFF_BAJO.forEach((f, k) => { tone('triangle', f * 1.02, f, 0.2, 0.5, k * 0.24); tone('sine', f / 2, f / 2, 0.22, 0.35, k * 0.24); });
+    else RIFF_VIOLA.forEach((f, k) => { tone('sawtooth', f * 1.01, f, 0.13, 0.11, k * 0.17); tone('square', f * 2, f * 2, 0.07, 0.035, k * 0.17); tone('triangle', f, f, 0.16, 0.12, k * 0.17); });
+  } catch (e) {}
+  pop(que === 'bajo' ? '♪ PLUM PLUM PLUM PLUM ♪' : '♪ BIM BIM BIM BIM ♪', R.px, 2.9, R.pz, 'got');
+  const m = R.actors.find(a => a.banda === que && a.st === 'idle'); if (m && !R.heist && Math.random() < 0.4) setTimeout(() => { if (room === R) roomSay(m, ['¡EY! ...BUENO, DALE, TOCÁ UNA', '¡NO ME LA DESAFINES!', '¡MIRÁ QUE SALE CARA, EH!']); }, 500);
+  const pub = R.actors.filter(a => a.role === 'customer' && a.st === 'browse'); if (pub.length && !R.heist && Math.random() < 0.5) setTimeout(() => { if (room === R) roomSay(pick(pub), ['¡BRAVO!', '¡OTRA, OTRA!', '¡ESE NO ES DE LA BANDA! xD', '¡TEMAZO!']); }, 1500);
+}
+/* minijuego de batería: cuatro parches sobre la pantalla (flechas del teclado o tocando): ▲ platillo, ◀ redoblante, ▼ bombo, ▶ tom */
+let bateriaOn = false, bateriaR = null, bateriaUI = null, bateriaGolpe = 0, bateriaMano = false, bateriaN = 0;
+const BAT = { plato: ['▲', 'PLATILLO', '#e8c766'], redo: ['◀', 'REDOBLANTE', '#f4f1ea'], bombo: ['▼', 'BOMBO', '#ef5a3c'], tom: ['▶', 'TOM', '#5b8bd9'] }, TECLAS_BAT = { arrowup: 'plato', arrowleft: 'redo', arrowdown: 'bombo', arrowright: 'tom' };
+function golpeBateria(q) {
+  initAudio(); bateriaGolpe = 0.12; bateriaMano = !bateriaMano; bateriaN++;
+  if (ac && settings.sound) try {
+    if (q === 'plato') { noise(9000, 0.4, 0.22, 'highpass'); noise(5500, 0.25, 0.14, 'bandpass'); }
+    else if (q === 'redo') { noise(2400, 0.14, 0.45); tone('triangle', 200, 150, 0.09, 0.25); }
+    else if (q === 'bombo') { tone('sine', 130, 38, 0.22, 0.8); noise(350, 0.05, 0.25); }
+    else { tone('sine', 230, 120, 0.24, 0.55); noise(900, 0.05, 0.12); }
+  } catch (e) {}
+  const b = bateriaUI && bateriaUI.querySelector('[data-b="' + q + '"]'); if (b) { b.style.transform = 'scale(0.88)'; b.style.filter = 'brightness(1.5)'; setTimeout(() => { b.style.transform = ''; b.style.filter = ''; }, 90); }
+  const R = bateriaR; if (R && room === R && !R.heist && bateriaN % 12 === 0) { const pub = R.actors.filter(a => a.role === 'customer' && a.st === 'browse'); if (pub.length) roomSay(pick(pub), ['¡DALE, BATERO!', '¡QUÉ REDOBLE!', '¡BRAVO!', '¡OTRA, OTRA!']); }
+}
+function abrirBateria(R) {
+  if (bateriaOn) return; initAudio(); bateriaOn = true; bateriaR = R; bateriaN = 0;
+  if (!bateriaUI) {   // se arma una sola vez: cuatro parches en cruz y el botón para dejar de tocar
+    const u = bateriaUI = document.createElement('div');
+    u.style.cssText = 'position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:60;width:min(300px,78vw);height:min(300px,78vw);touch-action:none;user-select:none;-webkit-user-select:none;font-family:inherit';
+    const mk = (q, x, y) => { const [fl, nom, col] = BAT[q], b = document.createElement('button'); b.dataset.b = q; b.innerHTML = '<span style="font-size:30px;line-height:1">' + fl + '</span><span style="font-size:11px;font-weight:900;letter-spacing:.5px">' + nom + '</span>';
+      b.style.cssText = 'position:absolute;left:' + x + '%;top:' + y + '%;width:34%;height:34%;border-radius:50%;border:4px solid #1d1b2e;background:' + col + ';color:#1d1b2e;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;box-shadow:0 5px 0 #1d1b2e;transition:transform .06s;cursor:pointer;touch-action:none;padding:0';
+      b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); golpeBateria(q); }); u.appendChild(b); };
+    mk('plato', 33, 0); mk('redo', 0, 33); mk('tom', 66, 33); mk('bombo', 33, 66);
+    const t = document.createElement('div'); t.textContent = 'BATERÍA'; t.style.cssText = 'position:absolute;left:33%;top:33%;width:34%;height:34%;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:13px;color:#fff4e2;text-shadow:0 2px 0 #1d1b2e,0 0 6px #1d1b2e;pointer-events:none'; u.appendChild(t);
+    const x = document.createElement('button'); x.textContent = DESKTOP ? 'DEJAR DE TOCAR (F)' : 'DEJAR DE TOCAR'; x.style.cssText = 'position:absolute;left:50%;top:-44px;transform:translateX(-50%);white-space:nowrap;padding:8px 16px;border-radius:999px;border:3px solid #1d1b2e;background:#ffc93c;color:#1d1b2e;font-weight:900;font-size:13px;box-shadow:0 4px 0 #1d1b2e;cursor:pointer';
+    x.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); cerrarBateria(); }); u.appendChild(x);
+    document.body.appendChild(u);
+  }
+  bateriaUI.style.display = 'block'; const ct = document.getElementById('controls'); if (ct) ct.style.visibility = 'hidden';
+  input.l = input.r = input.fwd = input.back = false; player.walking = false;
+  pop(DESKTOP ? 'FLECHAS DEL TECLADO: ▲ PLATILLO  ◀ REDOBLANTE  ▼ BOMBO  ▶ TOM' : 'TOCÁ LOS PARCHES', R.px, 3.0, R.pz, 'got');
+}
+function cerrarBateria() {
+  if (!bateriaOn) return; bateriaOn = false; bateriaR = null;
+  if (bateriaUI) bateriaUI.style.display = 'none'; const ct = document.getElementById('controls'); if (ct) ct.style.visibility = '';
 }
 /* comprar en los locales: [qué, precio, corazones que cura, extra] */
 const COMPRAS = { musica: ['PEDIR UNA BIRRA', 40, 1], cine: ['COMPRAR ENTRADA Y POCHOCLOS', 60, 2, 'peli'], kiosco: ['COMPRAR UN ALFAJOR Y UNA GASEOSA', 30, 1], almacen: ['COMPRAR UN SÁNGUCHE', 45, 2], farmacia: ['COMPRAR UN BOTIQUÍN', 120, 9], panaderia: ['COMPRAR FACTURAS', 25, 1], bar: ['PEDIR UNA BIRRA Y UNA PICADA', 50, 2],
@@ -8346,6 +8392,7 @@ function enterBiz(s) {
 }
 function closeRoom() {
   const R = room; if (!R) return;
+  cerrarBateria();
   R.scene.remove(player.rig.g); scene.add(player.rig.g);
   for (const f of R.fx) addMoney(f.amt);   // notes still in the air are yours
   for (const b of R.bags) addMoney(b.amt);
@@ -8573,6 +8620,7 @@ function roomShoot() {
 function updateRoomPlayer(dt) {
   const R = room, r = player.rig;
   if (player.down) return;
+  if (bateriaOn) { input.l = input.r = input.fwd = input.back = false; player.walking = false; }   // sentado en la batería no caminás
   const [fx, fz] = fwd(), rx = -fz, rz = fx, move = input.r - input.l, back = input.back ? 1 : 0, o = { x: R.px, z: R.pz };
   o.x += rx * move * 5 * dt - fx * back * 2.6 * dt; o.z += rz * move * 5 * dt - fz * back * 2.6 * dt;
   let step = player.walking || input.fwd ? 4.2 * dt : 0;
