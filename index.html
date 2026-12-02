@@ -372,7 +372,7 @@ if (!settings.v5) { settings.heli = false; settings.v5 = 1; try { localStorage.s
 /* ---------- city grid ----------
    Streets run along x = k*P and z = k*P. Each street is 14 wide: 8 of road, 3 of sidewalk each side.
    Blocks of buildings fill the 28x28 squares between streets. */
-const P = 48, HALF = 10, ROAD = 4.5, WALK = 9.3, CROSS = 9.5;
+const P = 48, HALF = 10, ROAD = 4.0, WALK = 9.3, CROSS = 9.5;   // ROAD = media calzada (era 4,5: las veredas ganaron medio metro de cada lado)
 const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 const nearest = v => Math.round(v / P) * P;
 function inCross(x, z) { return Math.abs(x - nearest(x)) < CROSS && Math.abs(z - nearest(z)) < CROSS; }
@@ -701,13 +701,47 @@ function lotRects(x0, z0, alley) {
   }
   return out;
 }
+/* callejones: tachos, bolsas, cajones, pallets, charcos, lucecitas colgadas, un cartel luminoso y una puerta de servicio con su foco.
+   Además tienen gente (`callejones`, `updateCallejones`): alguno fumando o charlando y, a veces, un tipo que vende cargadores y fierros baratos. */
+const callejones = [];
 function buildAlley(g, x0, z0, alley) {
-  const bagMat = mat(0x2b2838);
+  const bagMat = mat(0x2b2838), rr = mulberry(hash(Math.round(x0), Math.round(z0)));
   const along = alley === 'z', ax = x0 + 14, az = z0 + 14;
   const fl = tbox(along ? 5 : 28, 0.05, along ? 28 : 5, alleyMat, 5); fl.position.set(ax, 0.03, az); g.add(fl);
-  const put = (u, v, w, h, d, m) => { const b = box(along ? w : d, h, along ? d : w, m); b.position.set(along ? ax + u : ax + v, h / 2, along ? az + v : az + u); g.add(b); };
+  const put = (u, v, w, h, d, m, y = 0) => { const b = box(along ? w : d, h, along ? d : w, m); b.position.set(along ? ax + u : ax + v, y + h / 2, along ? az + v : az + u); g.add(b); return b; };
   put(1.6, -5, 1.0, 1.2, 1.8, dumpMat); put(-1.7, 6, 0.9, 1.1, 1.6, dumpMat);
   put(1.7, 4, 0.6, 0.5, 0.6, bagMat); put(-1.8, -3, 0.7, 0.6, 0.7, mat(0x8a6b4a)); put(1.8, 8.5, 0.6, 0.45, 0.6, bagMat);
+  const cajon = lam(woodCv, 0xb08050), carton = mat(0xb89468);
+  put(-1.9, -9.5, 0.8, 0.8, 0.8, cajon); put(-1.9, -9.5, 0.7, 0.7, 0.7, cajon, 0.8); put(-1.85, -8.5, 0.8, 0.8, 0.8, cajon);
+  put(1.9, -11, 0.9, 0.14, 1.2, cajon); put(1.9, -11, 0.9, 0.14, 1.2, cajon, 0.14); put(1.9, 11.5, 0.9, 0.7, 0.9, carton); put(1.75, 12.4, 0.6, 0.4, 0.6, carton);
+  for (const [u, v] of [[-1.9, 10.5], [-1.9, 11.4], [1.95, -1.5]]) { const b = new THREE.Mesh(barrelGeo, barrelMat); b.position.set(along ? ax + u : ax + v, 0.55, along ? az + v : az + u); g.add(b); }
+  for (const [u, v, w, d] of [[0.3, -7, 1.6, 2.4], [-0.6, 3, 1.2, 1.6], [0.5, 9.5, 1.8, 1.4]]) put(u, v, w, 0.02, d, mat(0x2a2e3a), 0.05);   // charcos
+  for (const v of [-10, -3, 4, 11]) { put(0, v, 4.9, 0.03, 0.03, bagMat, 3.9); for (let k = -2; k <= 2; k++) put(k * 1.0, v, 0.14, 0.14, 0.14, basic([0xffe9a0, 0xf28ab2, 0x9fd0ff, 0xffc93c][(k + 6) % 4]), 3.72); }   // lucecitas colgadas de pared a pared
+  const lado = rr() < 0.5 ? 1 : -1, vc = -2 + rr() * 6, texto = ['BILLAR', 'TATUAJES', 'EMPEÑOS', 'POOL', 'CERRAJERO', 'TALLER'][(rr() * 6) | 0];
+  { const m = put(lado * 2.42, vc, 0.1, 0.7, 2.6, labelMat(texto, '#1d1b2e', '#f28ab2'), 2.6); if (!along) m.rotation.y = 0; }
+  put(-lado * 2.44, vc + 5, 0.1, 2.2, 1.1, mat(0x5a5f6a)); put(-lado * 2.4, vc + 5, 0.14, 0.2, 0.3, basic(0xffe9a0), 2.4);   // puerta de servicio con foco
+  put(-lado * 2.3, -12.5, 0.4, 0.5, 0.5, mat(0xc9ccd2), 2.9); put(lado * 2.25, 6.5, 0.5, 0.06, 1.6, mat(0x7a808c), 3.1);   // aire acondicionado y un toldito de chapa
+  const C = { x: ax, z: az, along, amb: false, lado }; callejones.push(C); return C;
+}
+function updateCallejones() {
+  for (const C of callejones) {
+    const d = Math.hypot(C.x - player.x, C.z - player.z);
+    if (d > 90) { C.amb = false; continue; }
+    if (C.amb || d > 55 || d < 9) continue;
+    C.amb = true;
+    const pos = (u, v) => C.along ? [C.x + u, C.z + v] : [C.x + v, C.z + u], cara = (du, dv) => C.along ? faceTo(du, dv) : faceTo(dv, du);
+    if (Math.random() < 0.7) for (let k = 0, n = Math.random() < 0.5 ? 1 : 2; k < n; k++) { const [x, z] = pos(-C.lado * 1.7, -6 + k * 1.1), p = makePed(randomRig(Math.random() < 0.3), x, z, 0, 1); p.post = { x, z, face: cara(C.lado, k ? -0.6 : 0.6) }; p.rig.g.rotation.y = p.post.face; p.tried = true; p.chat = n > 1; p.fuma = Math.random() < 0.7; }
+    if (Math.random() < 0.45) { const [x, z] = pos(C.lado * 1.7, 2.5), r = randomRig(true), p = makePed(r, x, z, 0, 1); darPistola(r); p.pistol = true; p.post = { x, z, face: cara(-C.lado, 0) }; p.rig.g.rotation.y = p.post.face; p.tried = true; p.mood = 'fight'; p.hp = 7; p.vendeCallejon = true; }
+  }
+}
+function ctxCallejon() {   // el que vende en el callejón: un cargador para el arma que llevás (o una pistola si no tenés nada)
+  const v = peds.find(p => p.vendeCallejon && p.post && p.state === 'walk' && !p.angry && !(p.scared > 0) && Math.hypot(p.x - player.x, p.z - player.z) < 2.6); if (!v) return null;
+  const A = player.gun, G = A && GUNS[A.key], balas = G && !G.throw && !G.rocket, precio = balas ? 120 : 250;
+  return [(balas ? 'COMPRAR UN CARGADOR' : 'COMPRAR UNA PISTOLA') + ' ($' + precio + ')', () => {
+    if (player.money < precio) { sfx('click'); pop(pick(['SIN PLATA NO HAY NADA, PIBE', 'ACÁ NO SE FÍA ¬¬']), v.x, 2.8, v.z, 'talk'); return; }
+    addMoney(-precio); sfx('pick'); if (balas) A.reserve += G.ammo; else equipGun('pistola'); updateShootBtn();
+    pop(pick(['YO NO TE VI, VOS NO ME VISTE ;)', 'CUALQUIER COSA, NO ME CONOCÉS', 'BUENA MERCADERÍA, EH']), v.x, 2.8, v.z, 'talk');
+  }];
 }
 /* ---------- renderer / scene ---------- */
 const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -2930,7 +2964,7 @@ function ctxVidaPlaza() {
       }];
     }
   }
-  return null;
+  return ctxCallejon();
 }
 function buildPlaza(g, x0, z0, rng, bprops, feria) {
   const cx = x0 + 14, cz = z0 + 14;
@@ -3324,6 +3358,20 @@ function detalleCuadra(g, i, j, zone, puertas, shop, station, bizHere) {
       if (h >= 15 && dr() < 0.45) { add(box(w - 3.6, 2.8, d - 3.6, pared), cx, h + 1.4, cz); add(box(w - 3.0, 0.2, d - 3.0, osc), cx, h + 2.9, cz); add(box(w - 3.56, 1.1, 0.06, villaGlassMat), cx, h + 1.5, cz + sz * (d / 2 - 1.78)); add(box(0.06, 1.1, d - 3.56, villaGlassMat), cx + sx * (w / 2 - 1.78), h + 1.5, cz); for (const q of [-1, 1]) add(box(0.5, 0.5, 0.5, mat(0x3f7a3e)), cx + q * (w / 2 - 1), h + 0.25, cz + sz * (d / 2 - 1)); y = h + 3; terraza(cx, cz, w - 5, d - 5, y, sx, sz, false); }
       else terraza(cx, cz, w, d, y, sx, sz, h >= 12);
       const est = (dr() * 4) | 0; if (est < 3) balcones(cx, cz, w, d, h, sx, sz, est, 2);
+      /* relieve de fachada en las dos caras a la calle: pilastras, molduras por piso, caño de bajada, aires, y en planta baja toldos y carteles colgantes */
+      for (const porX of [true, false]) {
+        const sg = porX ? sx : sz, largo = porX ? d : w, lado = porX ? (L.a ? 1 : 0) : (L.b ? 3 : 2), conPuerta = todas.some(q => q.side === lado && (q.off < 14 ? 0 : 1) === (porX ? L.b : L.a));
+        const en = (u, y, sal, bw, bh, bd, m, ry) => add(box(porX ? bd : bw, bh, porX ? bw : bd, m), porX ? cx + sg * (w / 2 + sal) : cx + u, y, porX ? cz + u : cz + sg * (d / 2 + sal), ry);
+        for (const u of [-largo / 2 + 0.3, largo / 2 - 0.3]) en(u, h / 2, 0.1, 0.55, h, 0.22, pared);
+        if (est === 3) for (let n = 2; n < h / 3; n++) en(0, n * 3 - 0.05, 0.13, largo - 0.2, 0.2, 0.28, pared);
+        en(largo / 2 - 0.75, h / 2, 0.1, 0.13, h - 0.4, 0.13, hierro);
+        for (let k = 0; k < 4; k++) if (dr() < 0.5) { const u = ((((dr() * 5) | 0) + 0.5) / 5 - 0.5) * largo + 0.25, y = h - (((dr() * (h / 3 - 1)) | 0) * 3) - 2.55; en(u, y, 0.22, 0.75, 0.48, 0.42, claro); en(u, y, 0.44, 0.5, 0.34, 0.03, gris); }
+        if (!conPuerta && !station && !banda) {
+          for (const u of [-largo * 0.25, largo * 0.25]) { const col = FESTIVE[(dr() * 5) | 0]; en(u, 3.12, 0.6, largo * 0.36, 0.08, 1.2, stripeMat(col)); en(u, 2.92, 1.2, largo * 0.36, 0.34, 0.04, stripeMat(col)); }
+          if (dr() < 0.8) { const u = (dr() - 0.5) * largo * 0.7, tx = pk(['CAFÉ', 'PIZZA', 'LIBROS', 'ROPA', 'ZAPATOS', 'ÓPTICA', 'FOTOS', 'LLAVES', 'OFERTAS', 'HELADOS', 'DISCOS', 'FLORES']), cs = pk([['#c9483a', '#fff4e2'], ['#1f5a8a', '#ffc93c'], ['#2f7a4a', '#fff4e2'], ['#1d1b2e', '#f28ab2'], ['#e0a63f', '#2a2633']]);
+            en(u, 4.05, 0.65, 0.08, 0.62, 1.15, labelMat(tx, cs[0], cs[1])); en(u, 4.42, 0.65, 0.05, 0.05, 1.3, hierro); }
+        }
+      }
     } else if (Q.t === 'paseo') { parapeto(cx, cz, w, d, h, whiteMat, 0.5); terraza(cx, cz, w, d, h, sx, sz, false); for (let k = 0; k < 2; k++) { const ux = cx + sx * (w / 2 - 2 - k * 2.6), uz = cz + sz * (d / 2 - 1.8); add(box(0.06, 2, 0.06, whiteMat), ux, h + 1, uz); const um = new THREE.Mesh(umbGeo, stripeMat(FESTIVE[(dr() * 5) | 0])); um.position.set(ux, h + 2.1, uz); suelto.push(um); add(box(0.7, 0.05, 0.7, whiteMat), ux, h + 0.75, uz); } }
     else if (Q.t === 'torre' || Q.t === 'torreG') {   // torres: aristas, fajas, coronamiento y marquesina
       const G = Q.t === 'torreG', led = basic(pk([0x9fd0ff, 0xffe9a0, 0x5fd068, 0xf28ab2]));
@@ -3402,7 +3450,7 @@ function makeBlock(i, j) {
   else if (zone === 'paseo') buildPaseo(g, x0, z0, rng, alley);
   else if (zone === 'casitas') buildCasitas(g, x0, z0, rng);
   else buildCentro(g, x0, z0, rng, alley);
-  if (alley) buildAlley(g, x0, z0, alley);
+  const callej = alley ? buildAlley(g, x0, z0, alley) : null;
   for (const k in GANGS) for (const Z of GANGS[k].zonas) {   // gang turf: graffiti walls and burning barrels on the corners around their crossing
     const G = GANGS[k], gi = Z.x / P, gj = Z.z / P;
     if ((i === gi || i === gi - 1) && (j === gj || j === gj - 1)) {
@@ -3424,11 +3472,11 @@ function makeBlock(i, j) {
     const [nx, nz] = sides[s];
     if (hwySide(i, j, s)) continue;
     if (zone !== 'puerto' && zone !== 'industrial') for (const t of [2, 26]) {
-      const [x, z] = edgePos(s, t, 4.4); if (cercaRampaAU(x, z) || enTerraza(s, t)) continue;   // que no tape la entrada de una rampa ni la terraza
+      const [x, z] = edgePos(s, t, 5.3); if (cercaRampaAU(x, z) || enTerraza(s, t)) continue;   // que no tape la entrada de una rampa ni la terraza
       const pr = zone === 'colina' ? makeProp('palm', x, z, 0, 0) : makeProp('tree', x, z, 0, 0, treeMats[(rng() * 3) | 0]);
       g.add(pr.g); bprops.push(pr);
     }
-    const [lx, lz] = edgePos(s, 14, 4.2);
+    const [lx, lz] = edgePos(s, 14, 5.2);   // árboles y faroles pegados al cordón: queda toda la vereda para caminar
     if (!cercaRampaAU(lx, lz) && !(special === 'restoLoma' && s === 3)) { const pr = makeProp('lamp', lx, lz, nx, nz); g.add(pr.g); bprops.push(pr); }   // ni frente a la escalinata del restó
   }
   if (zone === 'paseo') {
@@ -3505,7 +3553,7 @@ function makeBlock(i, j) {
   if (settings.detalle && lotesInfo.length) detalleCuadra(g, i, j, zone, bizes, shop, !!station, bizHere);
   sombrear(g);
   scene.add(g);
-  return { g, shop, i, j, props: bprops, biz: bizHere, terr, feria: feriaB };
+  return { g, shop, i, j, props: bprops, biz: bizHere, terr, feria: feriaB, callej };
 }
 function updateBlocks() {
   const pi = Math.floor(player.x / P), pj = Math.floor(player.z / P), R = player.air || settings.horizonte ? 3 : 2;
@@ -3525,6 +3573,7 @@ function quitarCuadra(k, b) {
       if (b.shop) shops.splice(shops.indexOf(b.shop), 1);
       if (b.biz) for (const sp of b.biz) bizSpots.splice(bizSpots.indexOf(sp), 1);
       if (b.terr) for (const T of b.terr) terrazas.splice(terrazas.indexOf(T), 1);
+      if (b.callej) callejones.splice(callejones.indexOf(b.callej), 1);
       if (b.feria) { const L = b.feria.rec ? recitales : b.feria.vida ? plazasV : ferias; L.splice(L.indexOf(b.feria), 1); }
       for (const pr of b.props) pr.state = 'gone';
       streetProps = streetProps.filter(pr => pr.state !== 'gone');
@@ -3759,7 +3808,7 @@ function makePed(rig, x, z, dx, dz, o = {}) {
   const tough = !!rig.tough, lat = lateralOf(x, z, dx);
   const p = {
     rig, tough, weapon: o.weapon || null, x, z, dx, dz,
-    lane: o.lane || (lat >= 0 ? 1 : -1) * rand(6.3, 9.0),
+    lane: o.lane || (lat >= 0 ? 1 : -1) * rand(5.5, 9.1),
     hp: tough ? 8 : 3 + Math.floor(elapsed / 120), dmg: tough ? 2 : 1,
     speed: (o.speed || rand(1.0, 1.8) * (tough ? 0.85 : 1)) * (rig.old && !o.speed ? 0.65 : 1), scared: 0,
     mood: tough ? 'fight' : (m => rig.old || rig.tourist ? (m < 0.85 ? 'flee' : 'calm') : m < 0.5 ? 'flee' : m < 0.75 ? 'fight' : 'calm')(Math.random()),
@@ -3775,7 +3824,7 @@ function spawnPed() {
   const busy = curZone === 'paseo';
   const same = Math.random() < (busy ? 0.4 : 0.2);
   const plat = lateralOf(player.x, player.z, fx);
-  const lat = Math.random() < 0.45 && Math.abs(plat) > 5.5 ? clamp(plat + rand(-0.4, 0.4), -9.2, 9.2) : (Math.random() < 0.5 ? -1 : 1) * rand(6.3, 9.0);
+  const lat = Math.random() < 0.45 && Math.abs(plat) > 5.5 ? clamp(plat + rand(-0.4, 0.4), -9.2, 9.2) : (Math.random() < 0.5 ? -1 : 1) * rand(5.5, 9.1);
   const pos = streetSpot(same ? rand(busy ? 8 : 14, 24) : rand(busy ? 22 : 32, 46), lat);
   if (fuera(pos.x, pos.z, 9) || onHwy(pos.x, pos.z)) return;
   const tourist = districtOf(Math.floor(pos.x / P), Math.floor(pos.z / P)) === 'paseo';
@@ -3916,7 +3965,7 @@ const wheelGeo = new THREE.CylinderGeometry(0.36, 0.36, 0.3, 12);
 const glassMat = new THREE.MeshLambertMaterial({ color: 0x8fc0dc, transparent: true, opacity: 0.45, depthWrite: false });
 const headMat = basic(0xfff3c0), tailMat = basic(0xff4a3a);
 const cars = [];
-const LANE = 2.25, CURB = 3.4;
+const LANE = 2.05, CURB = 3.15;   // carril y lugar de estacionar, corridos con la calzada más angosta (eran 2,25 y 3,4)
 const carF = c => [-Math.sin(c.th), -Math.cos(c.th)];
 const cardinal = th => ((Math.round(-th / (PI / 2)) % 4) + 4) % 4;
 let carHintT = 0;
@@ -5817,14 +5866,14 @@ function updatePeleaB(dt) {
   const E = peleaB; if (!E) return; E.t += dt;
   const vivosA = E.A.filter(vivoNPC), vivosB = E.B.filter(vivoNPC);
   const fin = () => { for (const p of [...vivosA, ...vivosB]) { p.foe = null; if (p.home) p.post = null; else p.post = null; } for (const k of E.cops) if (vivoNPC(k)) k.foe = null; const pcs = E.pcs || (E.pc ? [E.pc] : []); if (E.cops.length) setTimeout(() => { for (const k of E.cops) if (vivoNPC(k)) sacarDeEscena(k); for (const pc of pcs) patrulleroSeVa(pc, false); }, 3500); else for (const pc of pcs) if (cars.indexOf(pc) >= 0) { pc.objetivo = null; pc.state = pc.driver ? 'drive' : 'parked'; } for (const c of E.autosB || []) if (cars.indexOf(c) >= 0 && c.driver) { c.objetivo = null; c.state = 'drive'; } peleaB = null; };
-  if (E.t > (E.pc ? 110 : 70) || ((!vivosA.length || !vivosB.length) && E.stage === 'insultos')) { fin(); return; }
+  if (E.t > (E.pc ? 200 : 100) || ((!vivosA.length || !vivosB.length) && E.stage === 'insultos')) { fin(); return; }
   if (E.stage === 'insultos') {
     if (E.t > E.dijo * 0.7 && E.dijo < 4) { const L = E.dijo % 2 ? vivosB : vivosA, p = pick(L); if (p) pop(pick(INSULTOS), p.x, 2.9, p.z, 'talk'); E.dijo++; }
     if (E.t > 3) {
       if (Math.random() < 0.85) {
         E.stage = 'pelea'; E.t = 0;
         for (const p of vivosA) { p.post = null; p.foe = pick(vivosB); } for (const p of vivosB) { p.post = null; p.foe = pick(vivosA); }
-        for (const p of [...vivosA, ...vivosB]) p.hp = Math.max(p.hp, 9);   // que el tiroteo dure
+        for (const p of [...vivosA, ...vivosB]) p.hp = Math.max(p.hp, 15);   // que el tiroteo dure
         E.bandaT = rand(4, 7);   // a los pocos segundos cae un auto con más de la banda que va perdiendo
         asustar(vivosA[0].x, vivosA[0].z, 30);
         let w = null, wd = 40; for (const q of peds) if (q.state === 'walk' && !q.gang && !q.cop && !q.phone && !q.medic && !q.tough) { const d = Math.hypot(q.x - vivosA[0].x, q.z - vivosA[0].z); if (d < wd) { wd = d; w = q; } }
@@ -5866,12 +5915,12 @@ function updatePeleaB(dt) {
   if (E.pc) {
     E.refT = (E.refT === undefined ? rand(6, 9) : E.refT) - dt;
     if (E.refT <= 0) {
-      E.refT = rand(11, 17);
-      if (settings.police && E.pcs.length < 3 + (E.autosB || []).length) {   // un policía pide refuerzos por el handy y recién ahí sale el patrullero
+      E.refT = rand(9, 14);
+      if (settings.police && E.pcs.length < 4 + (E.autosB || []).length) {   // un policía pide refuerzos por el handy y recién ahí sale el patrullero
         const manda = () => { if (peleaB !== E) return; const c = patrulleroHacia(pick([...E.A, ...E.B].filter(vivoNPC)) || ref); if (c) { E.pcs.push(c); sfx('siren'); } };
         const k = E.cops.find(q => vivoNPC(q) && !q.radio); if (!k || !pedirRefuerzos(k, 'poli', manda)) manda();
       }
-      if ((Math.random() < 0.7 || !(E.autosB || []).length) && (E.autosB || []).length < 2) {   // siempre cae al menos un auto de banda
+      if ((Math.random() < 0.8 || !(E.autosB || []).length) && (E.autosB || []).length < 4) {   // siempre cae al menos un auto de banda
         const lado = vivosA.length && (vivosA.length <= vivosB.length || !vivosB.length) ? E.A : E.B, k = lado[0].gang;
         const enemigos = [...(lado === E.A ? vivosB : vivosA), ...E.cops.filter(vivoNPC)], c = enemigos.length && autoBandaHacia(k, pick(enemigos));
         if (c) { (E.autosB = E.autosB || []).push(c); c.lado = lado; }
@@ -5882,7 +5931,7 @@ function updatePeleaB(dt) {
     if (pc.objetivo && !vivoNPC(pc.objetivo)) pc.objetivo = ref;
     if (pc.driver && pc.state === 'respond' && Math.abs(pc.speed) < 1.5 && pc.objetivo && Math.hypot(pc.x - pc.objetivo.x, pc.z - pc.objetivo.z) < 16) {
       const c1 = driverOut(pc, false), c2 = makeCop(c1.x + 1.3, c1.z + 1.3, 0, 1); pc.state = 'parked';
-      for (const k of [c1, c2]) { k.angry = false; k.tried = true; k.foe = pick(todos) || null; E.cops.push(k); }   // van contra los pandilleros, nunca contra vos
+      for (const k of [c1, c2]) { k.angry = false; k.tried = true; k.hp = Math.max(k.hp, 10); k.foe = pick(todos) || null; E.cops.push(k); }   // van contra los pandilleros, nunca contra vos
       pop(pick(['¡ALTO, POLICÍA! ¡AL PISO!', '¡REFUERZOS! ¡RODÉENLOS!', '¡TIREN LAS ARMAS!']), c1.x, 2.8, c1.z, 'talk'); sfx('siren');
       for (const p of todos) if (Math.random() < 0.5) p.foe = pick([c1, c2]);
     }
@@ -5892,7 +5941,7 @@ function updatePeleaB(dt) {
     if (c.objetivo && !vivoNPC(c.objetivo)) c.objetivo = rivales[0] || null;
     if (c.driver && c.state === 'respond' && Math.abs(c.speed) < 1.5 && c.objetivo && Math.hypot(c.x - c.objetivo.x, c.z - c.objetivo.z) < 16) {
       const p = driverOut(c, false), nuevos = [p, ...p.acompanantes]; c.state = 'parked';
-      for (const q of nuevos) { q.gang = c.banda; q.pistol = true; q.tried = true; q.hp = 5; q.foe = pick(rivales) || null; q.post = null; L.push(q); }
+      for (const q of nuevos) { q.gang = c.banda; q.pistol = true; q.tried = true; q.hp = 12; q.foe = pick(rivales) || null; q.post = null; L.push(q); }
       pop(pick(['¡LLEGAMOS, HERMANO!', '¡AGUANTEN QUE YA ESTAMOS!', '¡A ESTOS LOS BARREMOS!']), p.x, 2.9, p.z, 'talk');
     }
   }
@@ -7612,12 +7661,14 @@ function amueblarCuartos(R, kind, put) {
       else if (kind === 'fabrica') { caja(cxr, za + 0.5, 4500, 'CAJA FUERTE'); ex.push({ rol: 'oficinista', rig: jefe(0x5b6aa8, 0x8a8494), x: X(1.8), z: czr + 0.2, face: mira, frase: ['¡LOS SUELDOS SON DEL MES QUE VIENE!', '¡ESTOY EN QUIEBRA, NO TENGO NADA! ...BUENO, ALGO'] }); }
       else if (kind === 'super') { caja(cxr, za + 0.5, Math.round(rand(1200, 1800) / 10) * 10, 'CAJA CHICA', 3.5); ex.push({ rol: 'oficinista', rig: () => staffRig(B.uni), x: X(1.8), z: czr + 0.2, face: mira }); }
     } else if (id === 'dormitorio') {   // cama grande, mesitas, placard y la caja fuerte
-      cama(R, put, cxr - dir * 0.4, czr, 0, B.hogar ? pick([0x5b6aa8, 0x7a2a3a, 0x3f8c6a, 0xe0a63f]) : 0x7a2a3a); armario(R, put, X(1.2), zb - 0.3, 2.2, 0, 0x5a3a24);
+      const chico = w < 5.6, cjx = chico ? X(w - 1.1) : cxr + dir * 1.4;   // en cuartos chicos, la cama va contra la pared de afuera y la caja queda cerca de la puerta
+      if (chico) { cama(R, put, X(1.15), czr + 0.3, -dir * PI / 2, pick([0x5b6aa8, 0x7a2a3a, 0x3f8c6a, 0xe0a63f])); armario(R, put, X(1.0), zb - 0.3, 1.6, 0, 0x5a3a24); }
+      else { cama(R, put, cxr - dir * 0.4, czr, 0, B.hogar ? pick([0x5b6aa8, 0x7a2a3a, 0x3f8c6a, 0xe0a63f]) : 0x7a2a3a); armario(R, put, X(1.2), zb - 0.3, 2.2, 0, 0x5a3a24); }
       if (B.hogar) {   // casa de familia: los ahorros en una cajita y, a veces, alguien durmiendo la siesta
         const tot = c.botin ? Math.max(400, c.botin.monto) : Math.round(rand(kind === 'casa' ? 900 : 500, kind === 'casa' ? 1800 : 1100) / 10) * 10;
-        caja(cxr + dir * 1.4, za + 0.5, tot, c.botin ? c.botin.nombre : 'CAJA DE LOS AHORROS', 4); c.botinHecho = true;
-        if (Math.random() < 0.45) ex.push({ rol: 'oficinista', rig: () => randomRig(Math.random() < 0.25), x: cxr + dir * 0.9, z: czr + 0.6, face: mira, frase: ['¡LOS AHORROS DE TODA LA VIDA!', '¡ESTABA DURMIENDO LA SIESTA! >:(', '¡ESO ES PARA LAS VACACIONES!'] });
-      } else { caja(cxr + dir * 1.4, za + 0.5, c.botin ? c.botin.monto : Math.round(rand(4500, 6500) / 10) * 10, c.botin ? c.botin.nombre : 'CAJA FUERTE', 6); c.botinHecho = true; }
+        caja(cjx, za + 0.5, tot, c.botin ? c.botin.nombre : 'CAJA DE LOS AHORROS', 4); c.botinHecho = true;
+        if (Math.random() < 0.45) ex.push({ rol: 'oficinista', rig: () => randomRig(Math.random() < 0.25), x: chico ? X(w - 1.2) : cxr + dir * 0.9, z: chico ? zb - 1.2 : czr + 0.6, face: mira, frase: ['¡LOS AHORROS DE TODA LA VIDA!', '¡ESTABA DURMIENDO LA SIESTA! >:(', '¡ESO ES PARA LAS VACACIONES!'] });
+      } else { caja(cjx, za + 0.5, c.botin ? c.botin.monto : Math.round(rand(4500, 6500) / 10) * 10, c.botin ? c.botin.nombre : 'CAJA FUERTE', 6); c.botinHecho = true; }
     } else if (id === 'pieza') {   // segundo dormitorio: dos camas, cosas tiradas y la alcancía
       cama(R, put, X(1.15), za + 1.5, -dir * PI / 2, 0x5b8bd9); if (d > 4.6) cama(R, put, X(1.15), zb - 1.5, -dir * PI / 2, 0xd96c9a);
       for (let k = 0; k < 5; k++) put(box(0.22, 0.22, 0.22, mat(pick([0xd62828, 0xffc93c, 0x2bb3a3, 0x5b6aa8]))), X(w - 0.8) + rand(-0.3, 0.3), 0.11, czr + rand(-1.2, 1.2), rand(0, 3));
@@ -7640,7 +7691,7 @@ function amueblarCuartos(R, kind, put) {
         accion(R, px, pz + 1.0, 'REVISAR EL PLACARD', () => { R['plac' + n] = true; const m = Math.round(rand(250, 750) / 10) * 10; addMoney(m); sfx('cash'); pop('+$' + m, R.px, 2.3, R.pz, 'cash'); if (!R.heist) startHeist('hit'); }, () => !R['plac' + n], 1.3);
         const frases = [['¡ESE ES MI DEPARTAMENTO!', '¡LLAMEN AL PORTERO!', '¡SOCORRO, VECINOS!'], ['¡ESTOY PAGANDO LAS EXPENSAS PARA ESTO!', '¡NO TENGO NADA, SOY JUBILADO!'], ['¡LLEVATE LA TELE PERO NO ME HAGAS NADA!', '¡VOY A LLAMAR AL CONSORCIO!']];
         const cuantos = c.gente && c.gente.length ? 0 : Math.random() < 0.25 ? 0 : Math.random() < 0.6 ? 1 : 2;
-        for (let k = 0; k < cuantos; k++) ex.push({ rol: 'oficinista', rig: () => randomRig(Math.random() < 0.15), x: X(2.2 + k * 0.9), z: czr + (k ? -0.8 : 0.5), face: k ? mira : faceTo(-dir, 0), frase: pick(frases) });
+        for (let k = 0; k < cuantos; k++) ex.push({ rol: 'oficinista', rig: () => randomRig(Math.random() < 0.15), x: X(Math.min(w - 0.9, 2.95 + k * 0.7)), z: czr + (k ? -0.9 : 0.5), face: k ? mira : faceTo(-dir, 0), frase: pick(frases) });
       }
     } else if (id === 'sala') {   // la sala del cine: pantalla, filas de butacas y gente mirando
       put(box(0.06, 2.4, Math.min(d - 1.6, 7), basic(0xcfe4ff)), xo - dir * 0.05, 2.0, czr); put(box(0.08, 2.7, Math.min(d - 1.3, 7.3), mat(0x1d1b2e)), xo - dir * 0.03, 2.0, czr);
@@ -7712,7 +7763,7 @@ function amueblarCuartos(R, kind, put) {
       accion(R, fx, fz + 1.1, 'ABRIR LA CAJA FUERTE', () => abrir(R, fx, fz + 0.3, 5, c.botin ? c.botin.monto : 3500, 'CAJA FUERTE', () => { R.cajaUsada = true; if (B.noRobo) comisariaHostil(R, ['¡LA PLATA DE LOS ALLANAMIENTOS!', '¡ESO ES NUESTRO! >:(']); else if (!R.heist) startHeist('hit'); }), () => !R.cajaUsada, 1.6);
       ex.push({ rol: 'cop', rig: () => { const r = copRig(); r.body.scale.multiplyScalar(1.1); return r; }, x: X(2.2), z: czr, face: mira, hp: 9 });
     } else if (id === 'mesa_de_entradas') {   // mesa de entradas: mostrador, sillas de espera y el oficial de turno
-      cobertura(R, put, X(1.5), czr, 0.7, Math.min(3, d - 1.6), 1.0, woodMat); roomBench(R, cxr + dir * 0.9, zb - 0.4, 2, 0); ex.push({ rol: 'cop', rig: copRig, x: X(0.8), z: czr, face: faceTo(-dir, 0) });
+      cobertura(R, put, X(1.5), czr - 0.5, 0.7, Math.min(2.2, d - 2.6), 1.0, woodMat); roomBench(R, cxr + dir * 0.9, zb - 0.4, 2, 0); ex.push({ rol: 'cop', rig: copRig, x: X(0.8), z: czr - 0.5, face: faceTo(-dir, 0) });
     } else if (id === 'sala_interrogatorios') {   // sala de interrogatorios: mesa de metal, dos sillas, lámpara y el espejo
       cobertura(R, put, cxr, czr, 1.4, 0.8, 0.76, mat(0x8a8494)); for (const s of [-1, 1]) put(box(0.42, 0.86, 0.42, mat(0x3a3a44)), cxr, 0.43, czr + s * 0.85);
       put(box(0.05, 1.1, 2.2, basic(0x2a3a58)), xo - dir * 0.03, 1.6, czr); put(box(0.4, 0.15, 0.4, basic(0xfff2b0)), cxr, R.H - 0.5, czr); put(box(0.04, 0.5, 0.04, mat(0x2b2838)), cxr, R.H - 0.25, czr);
@@ -7877,7 +7928,9 @@ function amueblarCuartos(R, kind, put) {
   for (const c of R.cuartos) {   // lo que traen los planos a medida: gente con sus frases y botín en cuartos que no tenían
     if (!c.lado) continue;
     const [x0, x1, za, zb] = c.r, cxr = (x0 + x1) / 2, czr = (za + zb) / 2;
-    for (const G of c.gente || []) for (let k = 0; k < (G.cantidad || 1); k++) ex.push({ rol: G.rol === 'guardia' ? 'guard' : G.rol === 'policia' ? 'cop' : G.rol === 'preso' ? 'preso' : 'oficinista', rig: G.rol === 'guardia' ? () => guardRig(false) : G.rol === 'policia' ? copRig : G.rol === 'empleado' ? () => staffRig(B.uni) : () => randomRig(false), x: cxr + (k % 2 ? 0.9 : -0.3) + (c.lado === 'izq' ? 0.6 : -0.6), z: czr + (k > 1 ? -1 : 0.9) - k * 0.5, face: faceTo(c.lado === 'izq' ? 1 : -1, 0), frase: G.frases });
+    const libres = []; for (let x = x0 + 0.7; x <= x1 - 0.7; x += 0.6) for (let z = za + 0.7; z <= zb - 0.7; z += 0.6) if (!R.obs.some(b => x > b[0] - 0.55 && x < b[1] + 0.55 && z > b[2] - 0.55 && z < b[3] + 0.55) && Math.hypot(x - c.px, z - c.pz) > 1.4) libres.push([x, z]);
+    libres.sort((p, q) => Math.hypot(p[0] - cxr, p[1] - czr) - Math.hypot(q[0] - cxr, q[1] - czr)); let nG = 0;   // la gente del plano va parada donde no hay muebles
+    for (const G of c.gente || []) for (let k = 0; k < (G.cantidad || 1); k++) ex.push({ rol: G.rol === 'guardia' ? 'guard' : G.rol === 'policia' ? 'cop' : G.rol === 'preso' ? 'preso' : 'oficinista', rig: G.rol === 'guardia' ? () => guardRig(false) : G.rol === 'policia' ? copRig : G.rol === 'empleado' ? () => staffRig(B.uni) : () => randomRig(false), x: (libres[Math.min(libres.length - 1, nG * 3)] || [cxr])[0], z: (libres[Math.min(libres.length - 1, nG++ * 3)] || [0, czr])[1], face: faceTo(c.lado === 'izq' ? 1 : -1, 0), frase: G.frases });
     if (c.botin && !c.botinHecho && !/^(expensas|oficina|estudio|admin|boleteria|gerencia|despacho|boveda|dormitorio)/.test(c.id)) caja(cxr, za + 0.5, Math.max(300, c.botin.monto), c.botin.nombre, 4);
   }
   if (kind === 'iglesia') {   // confesionario en la nave
@@ -9722,8 +9775,8 @@ function frame(now) {
     spawnT -= dt;
     const alive = peds.filter(p => p.state !== 'ko').length;
     const busy = curZone === 'paseo';
-    if (spawnT <= 0 && alive < (busy ? 26 : 16) * (1 - 0.35 * nocheK)) { if (enSierra(player.x, player.z)) spawnAldeanos(); else if (Math.random() < 0.16) spawnChat(); else spawnPed(); spawnT = Math.max(0.8, 2.2 - elapsed * 0.01) * rand(0.7, 1.3) * (busy ? 0.3 : 1); }   // más gente en la calle
-    updateTerrazas(); updateFerias(dt); updateVidaPlazas(dt); updateRecitales(dt); updateRefuerzosCalle(dt); updateAmbienteLocales(dt);
+    if (spawnT <= 0 && alive < (busy ? 36 : 24) * (1 - 0.35 * nocheK)) { if (enSierra(player.x, player.z)) spawnAldeanos(); else if (Math.random() < 0.16) spawnChat(); else spawnPed(); spawnT = Math.max(0.6, 1.6 - elapsed * 0.01) * rand(0.7, 1.3) * (busy ? 0.3 : 1); }   // más gente en la calle
+    updateTerrazas(); updateFerias(dt); updateVidaPlazas(dt); updateRecitales(dt); updateRefuerzosCalle(dt); updateCallejones(); updateAmbienteLocales(dt);
     itemT -= dt * (player.walking ? 1 : 0.3);
     if (itemT <= 0 && pickups.length < 4) { spawnPickup(); itemT = rand(9, 16); }
     const zt = zonaDe(player.x, player.z), turfNow = zt ? zt[0] : null;
