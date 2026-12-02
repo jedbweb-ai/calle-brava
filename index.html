@@ -1997,6 +1997,71 @@ function facadeMat(ci, hi) {
   const fm = lam(c);
   return (facadeCache[key] = [fm, fm, roofMat, roofMat, fm, fm]);
 }
+/* la cara de un edificio que da a un callejón: pared gris y gastada, planta baja de piedra, pocas ventanas chicas (algunas con reja),
+   balconcitos de hierro, escaleras de incendio, caños, aires, ropa colgada y, abajo, alguna puerta de servicio. Nada de negocios. */
+const alleyCache = {};
+function alleyWallMat(h, ancho = 14, v = 0) {
+  const key = h + '_' + Math.round(ancho) + '_' + v; if (alleyCache[key]) return alleyCache[key];
+  const W = 512, H = Math.round(512 * h / ancho), [c, g] = cv(W, H), floors = Math.max(2, Math.round(h / 3)), fp = H / floors, y0 = H - fp;
+  const base = ['#8a8790', '#7f7c86', '#94918a', '#88857e'][v % 4];
+  g.fillStyle = base; g.fillRect(0, 0, W, H); blotch(g, W, H, 0.22, 2); grain(g, W, H, 0.09);
+  g.fillStyle = 'rgba(255,255,255,.05)'; for (let y = 0; y < y0; y += 22) g.fillRect(0, y, W, 1);   // juntas del revoque
+  streaks(g, 0, W, 0, 30, fp * 1.3, 0.2);
+  g.fillStyle = lite(base, -0.3); g.fillRect(0, 0, W, 10);
+  const escalera = v % 2 === 0 && floors > 2, ex = W * (v % 3 === 0 ? 0.62 : 0.18), ew = 150;   // escalera de incendio
+  for (let f = 0; f < floors - 1; f++) {
+    const fy = f * fp, wh = fp * 0.42, y = Math.round(fy + fp * 0.3);
+    const xs = [0.12, 0.42, 0.72].map(t => Math.round(t * W + rand(-14, 14)));
+    for (const x of xs) {
+      if (escalera && x > ex - 40 && x < ex + ew - 10) continue;
+      if (Math.random() < 0.45) continue;   // pocas ventanas
+      drawWindow(g, x, y, 40, wh, { frame: '#5a5660', lit: Math.random() < 0.18, blind: Math.random() < 0.4 ? rand(0.3, 0.9) : 0, blindCol: '#8a8278' });
+      if (Math.random() < 0.35) { g.fillStyle = 'rgba(28,26,34,.85)'; for (let k = 1; k < 5; k++) g.fillRect(x + k * 8, y - 2, 2, wh + 4); g.fillRect(x - 2, y + wh * 0.5, 44, 2); }   // reja
+      if (Math.random() < 0.22) {   // balconcito de hierro
+        const by = y + wh * 0.45, bb = y + wh + 6;
+        g.fillStyle = 'rgba(0,0,0,.28)'; g.fillRect(x - 10, bb + 6, 60, 5);
+        g.fillStyle = '#2b2838'; g.fillRect(x - 10, by, 60, 3); for (let bx = x - 9; bx < x + 50; bx += 6) g.fillRect(bx, by, 1.5, bb - by); g.fillStyle = '#4a4652'; g.fillRect(x - 12, bb, 64, 6);
+        if (Math.random() < 0.5) { g.fillStyle = pick(['#4f9a4e', '#3f7a3e']); for (let q = 0; q < 4; q++) { g.beginPath(); g.arc(x - 4 + q * 14, by - 3, 6, 0, PI * 2); g.fill(); } }   // macetas
+      } else if (Math.random() < 0.18) {   // aire acondicionado
+        const ax = x + 6, ay = y + wh + 8; g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(ax + 2, ay + 3, 28, 16); g.fillStyle = '#d9d6cf'; g.fillRect(ax, ay, 28, 16);
+        g.fillStyle = '#8a8890'; g.beginPath(); g.arc(ax + 9, ay + 8, 5, 0, PI * 2); g.fill(); streaks(g, ax + 4, ax + 18, ay + 16, 1, fp * 0.6, 0.3);
+      }
+    }
+    if (escalera) {   // descanso con baranda y la escalera en diagonal hasta el piso de arriba
+      const py = y + wh + 10;
+      g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(ex, py + 6, ew, 5);
+      g.fillStyle = '#25222e'; g.fillRect(ex, py, ew, 5); g.fillRect(ex, py - 22, ew, 2.5); for (let bx = ex; bx <= ex + ew; bx += 10) g.fillRect(bx, py - 22, 2, 22);
+      if (f > 0) { g.strokeStyle = '#25222e'; g.lineWidth = 3; const up = py - fp, lft = f % 2 === 0; g.beginPath(); g.moveTo(lft ? ex + 10 : ex + ew - 10, py); g.lineTo(lft ? ex + ew - 30 : ex + 30, up + 6); g.stroke();
+        g.lineWidth = 1.5; for (let t = 0.1; t < 1; t += 0.11) { const sx = (lft ? ex + 10 : ex + ew - 10) + ((lft ? ex + ew - 30 : ex + 30) - (lft ? ex + 10 : ex + ew - 10)) * t, sy = py + (up + 6 - py) * t; g.beginPath(); g.moveTo(sx - 6, sy); g.lineTo(sx + 6, sy); g.stroke(); } }
+    }
+    if (f > 0 && Math.random() < 0.18) {   // soga con ropa colgada
+      const ly = fy + fp * 0.18, x0 = rand(20, 160), x1 = x0 + rand(150, 280);
+      g.strokeStyle = 'rgba(30,28,36,.8)'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(x0, ly); g.quadraticCurveTo((x0 + x1) / 2, ly + 14, x1, ly); g.stroke();
+      for (let k = 0; k < 6; k++) { const t = (k + 0.5) / 6, cx2 = x0 + (x1 - x0) * t, cy = ly + 14 * 4 * t * (1 - t) * 0.5; g.fillStyle = pick(['#e8e4da', '#5b8bd9', '#ef5a3c', '#ffc93c', '#8bb174', '#d96c9a']); g.fillRect(cx2 - 7, cy, 14, rand(14, 24)); }
+    }
+  }
+  for (const px of [W * 0.04, W * (v % 2 ? 0.9 : 0.52)]) { g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(px + 3, 12, 6, H - 12); g.fillStyle = '#5a5660'; g.fillRect(px, 12, 6, H - 12); g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(px, 12, 1.5, H - 12); for (let y = 40; y < H; y += 90) { g.fillStyle = '#3a3640'; g.fillRect(px - 2, y, 10, 4); } }   // caños de bajada
+  // planta baja: piedra gris
+  g.fillStyle = lite(base, -0.22); g.fillRect(0, y0, W, fp);
+  const sh = fp / 6; for (let r = 0; r < 6; r++) { const off = r % 2 ? 0 : 28; for (let x = -off; x < W; x += 56) { g.fillStyle = lite(base, -0.12 - Math.random() * 0.16); g.fillRect(x + 2, y0 + r * sh + 2, 52, sh - 3); } }
+  g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(0, y0, W, 5);
+  if (Math.random() < 0.6) {   // puerta de servicio de chapa
+    const dx = rand(170, 330), dw = 64, dh = fp * 0.78, dy = H - dh - 8;
+    g.fillStyle = '#3a3640'; g.fillRect(dx - 5, dy - 5, dw + 10, dh + 5); g.fillStyle = '#6f7480'; g.fillRect(dx, dy, dw, dh);
+    g.fillStyle = 'rgba(0,0,0,.18)'; for (let y = dy + 8; y < dy + dh; y += 10) g.fillRect(dx, y, dw, 2);
+    g.fillStyle = '#c9ccd2'; g.fillRect(dx + dw - 12, dy + dh * 0.5, 6, 3); g.fillStyle = '#ffc93c'; g.fillRect(dx - 3, dy - 14, dw + 6, 6);   // picaporte y lamparita
+  }
+  if (Math.random() < 0.4) { g.save(); g.globalAlpha = 0.55; g.fillStyle = pick(['#e23b3b', '#3b78ff', '#f2c230', '#f4f1ea']); g.font = '900 34px sans-serif'; g.translate(rand(30, 400), y0 + fp * 0.45); g.rotate(rand(-0.15, 0.1)); g.fillText(pick(['XD', 'FLOW', 'RATA', 'NN', 'LA 13', 'PUM']), 0, 0); g.restore(); }   // algún garabato
+  g.fillStyle = '#3a3640'; g.fillRect(0, H - 8, W, 8); footGrime(g, W, H, 60);
+  return (alleyCache[key] = lam(c));
+}
+/* le pone la pared de callejón a la cara del edificio que mira al callejón (índices de la caja: 0 +x, 1 −x, 4 +z, 5 −z) */
+function conCallejon(mats, L, alley, h) {
+  if (!alley) return mats;
+  const i = alley === 'z' ? (L.a ? 1 : 0) : (L.b ? 5 : 4), m = mats.slice();
+  m[i] = alleyWallMat(h, alley === 'z' ? L.d : L.w, (L.a * 2 + L.b + Math.round(h)) % 4);
+  return m;
+}
 function signTexture(text) {
   const [c, g] = cv(512, 112), bg = g.createLinearGradient(0, 0, 0, 112);
   bg.addColorStop(0, '#2e2a46'); bg.addColorStop(1, '#141222'); g.fillStyle = bg; g.fillRect(0, 0, 512, 112);
@@ -2291,7 +2356,7 @@ const FESTIVE = [0xef5a3c, 0xffc93c, 0x2bb3a3, 0xd96c9a, 0x5b6aa8, 0xf4f1ea];
 function buildPaseo(g, x0, z0, rng, alley) {
   for (const L of lotRects(x0, z0, alley)) {
     const h = [9, 12, 12, 15][(rng() * 4) | 0], cx = L.cx, cz = L.cz;
-    const m = new THREE.Mesh(boxGeo, paseoMat(PASEO_COLORS[(rng() * PASEO_COLORS.length) | 0], h)); m.scale.set(L.w, h, L.d); m.position.set(cx, h / 2, cz); g.add(m);
+    const m = new THREE.Mesh(boxGeo, conCallejon(paseoMat(PASEO_COLORS[(rng() * PASEO_COLORS.length) | 0], h), L, alley, h)); m.scale.set(L.w, h, L.d); m.position.set(cx, h / 2, cz); g.add(m);
     const sx = L.a ? 1 : -1, sz = L.b ? 1 : -1;
     for (let f = 1; f < h / 3; f++) {
       const y = f * 3 + 0.35;
@@ -2332,7 +2397,7 @@ function buildCasitas(g, x0, z0, rng) {
 function buildCentro(g, x0, z0, rng, alley) {
   for (const L of lotRects(x0, z0, alley)) {
     const hi = (rng() * 4) | 0, h = HEIGHTS[hi];
-    const m = new THREE.Mesh(boxGeo, facadeMat((rng() * FACADES.length) | 0, hi));
+    const m = new THREE.Mesh(boxGeo, conCallejon(facadeMat((rng() * FACADES.length) | 0, hi), L, alley, h));
     m.scale.set(L.w, h, L.d); m.position.set(L.cx, h / 2, L.cz); g.add(m);
   }
 }
@@ -2340,7 +2405,7 @@ function buildTowers(g, x0, z0, rng, alley) {
   if (alley) {
     for (const L of lotRects(x0, z0, alley)) {
       const h = [24, 33, 42, 54][(rng() * 4) | 0];
-      const m = new THREE.Mesh(boxGeo, towerMat(TOWER_TINTS[(rng() * 4) | 0], h, 14)); m.scale.set(L.w, h, L.d); m.position.set(L.cx, h / 2, L.cz); g.add(m);
+      const m = new THREE.Mesh(boxGeo, conCallejon(towerMat(TOWER_TINTS[(rng() * 4) | 0], h, 14), L, alley, h)); m.scale.set(L.w, h, L.d); m.position.set(L.cx, h / 2, L.cz); g.add(m);
       const top = box(7, 2, 7, mat(0x4a4458)); top.position.set(L.cx, h + 1, L.cz); g.add(top);
     }
   } else if (rng() < 0.45) {
