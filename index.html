@@ -620,6 +620,7 @@ function clampWalk(o, lim = WALK, half = 0.4) {
     if (zoneOf(bi, bj) === 'plaza') { // parks are open ground; only the fountain is in the way
       const fx = bi * P + P / 2, fz = bj * P + P / 2, d = Math.hypot(o.x - fx, o.z - fz);
       if (d < 2.7 && d > 0.001) { o.x = fx + (o.x - fx) / d * 2.7; o.z = fz + (o.z - fz) / d * 2.7; }
+      const pu = yardObs.get(bi + ',' + bj); if (pu) for (const b of pu) pushOut(o, b, half);   // los puestos de la feria
       return;
     }
     const lot = lotObs(bi, bj);
@@ -664,7 +665,8 @@ function solidAt(x, z) {
   if (enSierra(x, z)) return solidoSierra(x, z);
   if (Math.abs(ox) <= HALF || Math.abs(oz) <= HALF || fuera(x, z, HALF - 1)) return false;
   const bi = Math.floor(x / P), bj = Math.floor(z / P);
-  if (zoneOf(bi, bj) === 'plaza' || zoneOf(bi, bj) === 'bajoau') return false;
+  if (zoneOf(bi, bj) === 'plaza') { const pu = yardObs.get(bi + ',' + bj); return !!pu && pu.some(b => x > b[0] && x < b[1] && z > b[2] && z < b[3]); }
+  if (zoneOf(bi, bj) === 'bajoau') return false;
   const lot = lotObs(bi, bj); if (lot) return lot.some(b => x > b[0] && x < b[1] && z > b[2] && z < b[3]);
   const al = alleyOf(bi, bj);
   if (al === 'z' && Math.abs(x - (bi * P + P / 2)) < ALLEY) return false;
@@ -2522,7 +2524,121 @@ function buildMansions(g, x0, z0, rng, i, j) {
   }
   return conEntrada ? bizSpot('mansion', i, j, x0 + 7, z0 + 28 + 1.6, 0, 1) : null;
 }
-function buildPlaza(g, x0, z0, rng, bprops) {
+/* ---------- ferias: en muchas plazas hay una feria de puestos con feriantes y gente comprando ----------
+   De frente a un puesto se compra (comida que cura, ropa para que no te reconozcan, algo para defenderte, una rifa, balas);
+   por atrás, al lado del feriante, se le roba la caja: te la da, sale corriendo o te encara (y los otros feriantes se meten). */
+const FERIA_TIPOS = [
+  { id: 'verdura', name: 'VERDULERÍA', col: 0x2f9a5a, goods: [0xd62828, 0xe0a63f, 0x3f8c6a, 0xffc93c], compra: 'COMPRAR FRUTA', precio: 25, cura: 1, pregon: ['¡TOMATE, LECHUGA, BARATO BARATO!', '¡LA BANANA A MITAD DE PRECIO!', '¡LLEVE DOS KILOS Y PAGUE UNO Y MEDIO!'], ok: ['¡RECIÉN CORTADA, VECINO!', '¡QUE LA DISFRUTES!'] },
+  { id: 'chori', name: 'CHORIPÁN', col: 0xc9483a, goods: [0x8a3b2a, 0xc98a4a, 0x6a2a1a], compra: 'COMPRAR UN CHORI', precio: 70, cura: 9, pregon: ['¡CHORI, CHORI, CHORIPÁN!', '¡CON CHIMI O SIN CHIMI!', '¡EL MEJOR CHORI DE LA CIUDAD!'], ok: ['¡SALE CON CHIMI!', '¡MARCHE UN CHORI!'] },
+  { id: 'ropa', name: 'ROPA', col: 0x5b6aa8, goods: [0xd62828, 0x2bb3a3, 0xffc93c, 0xf4f1ea, 0x9b5a7a, 0x2a2633], compra: 'COMPRAR ROPA NUEVA', precio: 150, pregon: ['¡REMERAS, BUZOS, TODO ORIGINAL... CASI!', '¡DOS REMERAS POR UNA!', '¡LLEVE, LLEVE, QUE SE ACABA!'], ok: ['¡TE QUEDA PINTADA!', '¡NI TU VIEJA TE VA A RECONOCER! xD'] },
+  { id: 'usados', name: 'TODO USADO', col: 0x8a6a44, goods: [0x8a8494, 0x5a4a2a, 0xa9b3bf, 0x3a3a44], compra: 'COMPRAR ALGO PARA DEFENDERTE', precio: 90, pregon: ['¡COMPRO Y VENDO DE TODO!', '¡HERRAMIENTAS, CASI NUEVAS!', '¡NO PREGUNTE DE DÓNDE SALIÓ!'], ok: ['NO SE ACEPTAN DEVOLUCIONES ;)', '¡BUENA ELECCIÓN, PIBE!'] },
+  { id: 'quesos', name: 'QUESOS Y FIAMBRES', col: 0xe0a63f, goods: [0xffc93c, 0xf2d9a0, 0xc9483a, 0xe8dcb5], compra: 'COMPRAR UNA PICADA', precio: 45, cura: 2, pregon: ['¡SALAME DE CAMPO, PRUEBE SIN COMPROMISO!', '¡QUESO DE LA SIERRA, DIRECTO DEL TAMBO!'], ok: ['¡UNA PICADA PARA EL CAMPEÓN!', '¡CON ESO REVIVÍS!'] },
+  { id: 'pan', name: 'PAN CASERO', col: 0xc98a4a, goods: [0xc98a4a, 0xe0a63f, 0xa8642e, 0xf2d9a0], compra: 'COMPRAR TORTAS FRITAS', precio: 20, cura: 1, pregon: ['¡TORTAS FRITAS CALENTITAS!', '¡PAN CASERO, COMO EL DE LA ABUELA!'], ok: ['¡CALENTITAS!', '¡CUIDADO QUE QUEMAN!'] },
+  { id: 'rifa', name: 'LA RIFA', col: 0x9b5a7a, goods: [0xf28ab2, 0xffc93c, 0x2bb3a3, 0xf4f1ea], compra: 'COMPRAR UNA RIFA', precio: 50, pregon: ['¡LA RIFA DEL CLUB! ¡SIEMPRE SALE!', '¡HOY PUEDE SER TU DÍA!', '¡UN NUMERITO, DALE!'], ok: ['A VER, A VER...', '¡SUERTE, CAMPEÓN!'] },
+  { id: 'balas', name: 'FERRETERÍA', col: 0x5a5f6a, goods: [0x5a5f6a, 0xffc93c, 0x8a8494, 0x2b2838], compra: 'COMPRAR BALAS (BAJO CUERDA)', precio: 180, pregon: ['¡TORNILLOS, CLAVOS... Y OTRAS COSITAS! ;)', '¡PREGUNTE SIN MIEDO, JEFE!'], ok: ['YO NO TE VENDÍ NADA, ¿ESTAMOS?', 'SHHH... GUARDALO RÁPIDO'] }
+];
+const FERIA_CLIENTES = ['¿A CUÁNTO EL KILO?', '¡ESTÁ CARÍSIMO! -_-', 'ME LLEVO DOS', '¿ME HACÉS PRECIO?', '¿ESTO ES FRESCO?', 'DESPUÉS PASO, EH', '¿ACEPTÁS TRANSFERENCIA?', '¡QUÉ LINDO DÍA PARA LA FERIA!'];
+const ferias = [];
+const feriaEn = (i, j) => zoneOf(i, j) === 'plaza' && !(i === 0 && j === -6) && ((i === 1 && j === -6) || (i === -1 && j === 4) || hash(i * 5 + 1, j * 7 + 2) % 100 < 65);
+function buildFeria(g, cx, cz, i, j) {
+  const F = { x: cx, z: cz, i, j, puestos: [], pob: false, robT: -999, hablaT: 3 }, obs = [], poste = mat(0x8a8494), cajon = lam(woodCv, 0xc9a070);
+  const orden = FERIA_TIPOS.map((t, k) => (k + hash(i, j)) % FERIA_TIPOS.length);
+  [-9.6, -5.6, 5.6, 9.6].forEach((dx, a) => [-1, 1].forEach((sz, b) => {
+    const T = FERIA_TIPOS[orden[a * 2 + b]], x = cx + dx, z = cz + sz * 3.6, f = -sz, pg = new THREE.Group(); pg.position.set(x, 0, z); pg.rotation.y = f > 0 ? 0 : PI;   // el frente mira al camino del medio
+    const add = (m, px, py, pz, rx) => { m.position.set(px, py, pz); if (rx) m.rotation.x = rx; pg.add(m); return m; };
+    add(box(2.6, 0.85, 1.0, cajon), 0, 0.425, 0); add(box(2.7, 0.5, 0.04, stripeMat(T.col)), 0, 0.6, 0.52);
+    for (const px of [-1.35, 1.35]) for (const pz of [-0.75, 0.75]) add(box(0.07, pz > 0 ? 2.25 : 2.45, 0.07, poste), px, pz > 0 ? 1.125 : 1.225, pz);
+    add(box(3.1, 0.07, 1.9, stripeMat(T.col)), 0, 2.38, 0, 0.13); add(box(3.1, 0.28, 0.04, stripeMat(T.col)), 0, 2.12, 0.95);
+    add(box(2.3, 0.44, 0.05, labelMat(T.name, '#' + T.col.toString(16).padStart(6, '0'), '#fff4e2')), 0, 2.72, 0.9);
+    if (T.id === 'chori') { add(box(1.1, 0.16, 0.7, mat(0x2b2838)), -0.55, 0.93, 0); add(box(0.95, 0.03, 0.55, basic(0xff7a2a)), -0.55, 1.02, 0); for (let k = 0; k < 4; k++) add(box(0.12, 0.1, 0.42, mat(0x8a3b2a)), -0.9 + k * 0.23, 1.08, 0); for (let k = 0; k < 3; k++) add(box(0.3, 0.14, 0.2, mat(0xe0b070)), 0.45 + k * 0.33, 0.92, 0.1); }
+    else if (T.id === 'ropa') { add(box(2.5, 0.05, 0.05, poste), 0, 1.95, -0.3); for (let k = 0; k < 7; k++) add(box(0.3, 0.55, 0.06, mat(T.goods[k % T.goods.length])), -1.05 + k * 0.35, 1.62, -0.3); for (let k = 0; k < 4; k++) add(box(0.5, 0.1, 0.4, mat(T.goods[(k + 2) % T.goods.length])), -0.9 + k * 0.6, 0.9, 0.2); }
+    else if (T.id === 'rifa') { add(box(0.9, 0.9, 0.08, mat(0xf4f1ea)), -0.6, 1.4, -0.2); add(box(0.5, 0.5, 0.09, mat(0xd62828)), -0.6, 1.4, -0.19); add(box(0.6, 0.5, 0.5, mat(0xe8c766)), 0.6, 1.1, 0); for (let k = 0; k < 5; k++) add(box(0.18, 0.02, 0.1, mat(T.goods[k % 4])), -0.2 + k * 0.1, 0.87, 0.3 - (k % 2) * 0.15); }
+    else for (let a2 = 0; a2 < 6; a2++) for (let b2 = 0; b2 < 2; b2++) { const h = 0.12 + ((a2 * 7 + b2 * 3) % 3) * 0.05; add(box(0.34, h, 0.34, mat(T.goods[(a2 + b2) % T.goods.length])), -1.0 + a2 * 0.4, 0.85 + h / 2, -0.2 + b2 * 0.42); }
+    add(box(0.42, 0.14, 0.3, mat(0x3a3a44)), 1.0, 0.92, -0.3);   // la cajita de la plata
+    add(box(0.7, 0.5, 0.5, cajon), -1.0, 0.25, -1.3); add(box(0.7, 0.5, 0.5, cajon), -0.2, 0.25, -1.45);
+    g.add(pg); obs.push([x - 1.35, x + 1.35, z - 0.55, z + 0.55]);
+    F.puestos.push({ T, x, z, f, vx: x + 0.35, vz: z - f * 1.05, fx: x, fz: z + f * 1.45, vend: null, robT: -999, lado: dx < 0 ? -1 : 1 });
+  }));
+  for (const sx of [-1, 1]) for (const [ax, az, bx, bz] of [[sx * 11.3, -4.4, sx * 3.9, -4.4], [sx * 11.3, 4.4, sx * 3.9, 4.4]]) garland(g, cx + ax, cz + az, cx + bx, cz + bz);
+  const ca = box(5.2, 0.9, 0.12, labelMat('FERIA DE LA PLAZA', '#c9483a', '#fff4e2')); ca.position.set(cx, 3.4, cz - 13.2); g.add(ca); const cb = ca.clone(); cb.position.z = cz + 13.2; g.add(cb);
+  for (const z of [cz - 13.2, cz + 13.2]) for (const sx of [-1, 1]) { const po = box(0.14, 3.9, 0.14, poste); po.position.set(cx + sx * 2.6, 1.95, z); g.add(po); obs.push([cx + sx * 2.6 - 0.1, cx + sx * 2.6 + 0.1, z - 0.1, z + 0.1]); }
+  yardObs.set(i + ',' + j, obs); ferias.push(F); return F;
+}
+function updateFerias(dt) {
+  for (const F of ferias) {
+    const d = Math.hypot(F.x - player.x, F.z - player.z);
+    if (d > 78) { F.pob = false; continue; }
+    if (!F.pob) {
+      if (d > 62 || elapsed - F.robT < 90) continue;
+      F.pob = true; F.peds = [];
+      for (const q of F.puestos) {   // un feriante por puesto, con delantal
+        const rig = randomRig(Math.random() < 0.2), p = makePed(rig, q.vx, q.vz, 0, q.f);
+        p.post = { x: q.vx, z: q.vz, face: faceTo(0, q.f) }; p.rig.g.rotation.y = p.post.face; p.tried = true; p.chat = true; p.feriante = q; p.cash = Math.round(rand(40, 90)); if (p.mood === 'calm') p.mood = 'fight'; q.vend = p; F.peds.push(p);
+      }
+      for (let k = 0, n = 6 + ((Math.random() * 4) | 0); k < n; k++) {   // gente mirando y comprando
+        const q = pick(F.puestos), x = q.fx + rand(-0.9, 0.9), z = q.fz + q.f * rand(0, 0.5), p = makePed(randomRig(false), x, z, 0, -q.f);
+        p.post = { x, z, face: faceTo(0, -q.f) }; p.rig.g.rotation.y = p.post.face; p.tried = true; p.chat = true; p.feriaLado = q.lado; p.cambiaT = rand(3, 14); F.peds.push(p);
+      }
+    }
+    const vivos = F.peds.filter(p => p.post && p.state === 'walk' && peds.indexOf(p) >= 0);
+    for (const p of vivos) if (p.feriaLado) {   // cada tanto se van a mirar otro puesto (del mismo lado de la fuente)
+      p.cambiaT -= dt; if (p.cambiaT > 0) continue; p.cambiaT = rand(6, 16);
+      const q = pick(F.puestos.filter(o => o.lado === p.feriaLado)), x = q.fx + rand(-0.9, 0.9), z = q.fz + q.f * rand(0, 0.5);
+      if (!vivos.some(o => o !== p && Math.hypot(o.post.x - x, o.post.z - z) < 0.7)) p.post = { x, z, face: faceTo(0, -q.f) };
+    }
+    F.hablaT -= dt;
+    if (F.hablaT <= 0 && d < 34 && state === 'play') {   // pregones y regateos
+      F.hablaT = rand(2.6, 5);
+      const v = vivos.filter(p => p.feriante), c = vivos.filter(p => p.feriaLado);
+      if (v.length && (Math.random() < 0.6 || !c.length)) { const p = pick(v); pop(pick(p.feriante.T.pregon), p.x, 2.8, p.z, 'talk'); }
+      else if (c.length) { const p = pick(c); pop(pick(FERIA_CLIENTES), p.x, 2.8, p.z, 'talk'); }
+    }
+  }
+}
+const vendedorDe = q => q.vend && peds.indexOf(q.vend) >= 0 && q.vend.state !== 'ko' && q.vend.post && !q.vend.angry && !(q.vend.scared > 0) && Math.hypot(q.vend.x - q.vx, q.vend.z - q.vz) < 1.5 ? q.vend : null;
+function ctxFeria() {   // qué se puede hacer en el puesto que tenés al lado
+  for (const F of ferias) {
+    if (Math.abs(F.x - player.x) > 14 || Math.abs(F.z - player.z) > 8) continue;
+    for (const q of F.puestos) {
+      if (Math.hypot(q.vx - player.x, q.vz - player.z) < 1.7 && elapsed - q.robT > 120) return ['ROBAR LA CAJA DEL PUESTO', () => robarPuesto(F, q)];
+      if (Math.hypot(q.fx - player.x, q.fz - player.z) < 1.9 && vendedorDe(q)) return [q.T.compra + ' ($' + q.T.precio + ')', () => comprarPuesto(q)];
+    }
+  }
+  return null;
+}
+function comprarPuesto(q) {
+  const T = q.T, v = vendedorDe(q), di = t => pop(t, player.x, 2.4, player.z, 'got'); if (!v) return;
+  if (player.money < T.precio) { sfx('click'); pop(pick(['¡ACÁ NO SE FÍA!', 'CON ESO NO TE ALCANZA, PIBE', 'VOLVÉ CUANDO TENGAS PLATA -_-']), v.x, 2.8, v.z, 'talk'); return; }
+  if (T.cura && player.hp >= player.maxHp) { sfx('click'); di('YA ESTÁS LLENO'); return; }
+  if (T.id === 'balas') { const A = player.gun, G = A && GUNS[A.key]; if (!G || G.throw || G.rocket) { sfx('click'); pop(A ? 'PARA ESO NO TENGO NADA, JEFE' : '¿BALAS? ¿Y EL FIERRO? xD', v.x, 2.8, v.z, 'talk'); return; } A.reserve += G.ammo; updateShootBtn(); di('+1 CARGADOR'); }
+  else if (T.cura) { player.hp = Math.min(player.maxHp, player.hp + T.cura); drawHearts(); di(T.cura > 3 ? '¡VIDA LLENA! +♥' : '+' + '♥'.repeat(T.cura)); }
+  else if (T.id === 'ropa') {
+    const col = pick([0x2bb3a3, 0xffc93c, 0x5b6aa8, 0xf4f1ea, 0x3f8c6a, 0x9b5a7a, 0xe07a2a, 0x2a2633]); player.rig.mats[0].color.setHex(col); player.rig.mats[1].color.setHex(col);
+    if (wanted.level <= 1 && (wanted.level > 0 || wanted.pending > 0)) { wanted.heat = 0; wanted.pending = 0; wanted.unseen = 0; setWantedLevel(); drawWanted(); showZone('TE CAMBIASTE LA PINTA: YA NO TE RECONOCEN ;)'); } else di(wanted.level > 1 ? 'ROPA NUEVA (ESTÁS MUY BUSCADO PARA ZAFAR)' : '¡ROPA NUEVA!');
+  }
+  else if (T.id === 'usados') { const k = pick(['bate', 'cano', 'sarten', 'palo']); equip(k); di('¡' + WEAPONS[k].name.toUpperCase() + '!'); }
+  else if (T.id === 'rifa') {
+    const r = Math.random(), premio = r < 0.03 ? 2000 : r < 0.38 ? Math.round(rand(80, 400) / 10) * 10 : 0;
+    setTimeout(() => { if (premio) { addMoney(premio); sfx('cash'); pop(premio >= 2000 ? '¡¡EL PREMIO MAYOR!! +$' + premio : '¡GANASTE! +$' + premio, player.x, 2.4, player.z, 'cash'); } else pop(pick(['SEGUÍ PARTICIPANDO xD', 'CASI, CASI... NO', 'LA PRÓXIMA SALE, SEGURO ;)']), v.x, 2.8, v.z, 'talk'); }, 900);
+  }
+  addMoney(-T.precio); sfx(T.id === 'rifa' ? 'click' : 'pick'); pop(pick(T.ok), v.x, 2.8, v.z, 'talk');
+}
+function robarPuesto(F, q) {
+  q.robT = elapsed; F.robT = elapsed;
+  const v = vendedorDe(q), armado = !!player.gun, plata = Math.round(rand(120, 340) / 10) * 10, dar = () => { addMoney(plata); sfx('cash'); pop('+$' + plata, player.x, 2.2, player.z, 'cash'); };
+  pop(pick(['¡DAME LA RECAUDACIÓN!', '¡LA CAJA, YA!', '¡LA PLATA DEL DÍA, DALE!']), player.x, 2.8, player.z, 'talk'); if (armado) shootPose = 0.6;
+  if (!v) dar();
+  else {
+    const r = Math.random(), cede = armado ? 0.55 : 0.25, huye = armado ? 0.75 : 0.5;
+    if (r < cede) { v.manos = true; pop(pick(['¡TOMÁ, TOMÁ! ¡NO ME HAGAS NADA!', '¡ES TODO LO DEL DÍA! :(', '¡LLEVATELA, PERO NO TIRES!']), v.x, 2.8, v.z, 'talk'); setTimeout(dar, 600); setTimeout(() => { if (peds.indexOf(v) >= 0 && v.state !== 'ko') { v.manos = false; v.post = null; v.scared = 9; } }, 3500); }
+    else if (r < huye) { v.post = null; v.scared = 10; pop(pick(['¡SOCORRO! ¡ME ROBAN!', '¡UN CHORRO EN LA FERIA!']), v.x, 2.8, v.z, 'talk'); setTimeout(dar, 500); }
+    else { v.post = null; v.angry = true; v.cd = 0.5; v.speed = Math.max(v.speed, 2.4); hold(v.rig, 'palo'); v.weapon = 'palo'; pop(pick(['¡LA PLATA DE MI LABURO NO!', '¡SOLTÁ ESO, CHORRO!', '¡AHORA VAS A VER!']), v.x, 2.8, v.z, 'talk'); }
+  }
+  let n = 0;   // los otros feriantes no se quedan mirando
+  for (const o of F.puestos) { const w = o !== q && vendedorDe(o); if (w && Math.random() < 0.35) { w.post = null; w.angry = true; w.cd = rand(0.5, 1.2); w.speed = Math.max(w.speed, 2.3); if (Math.random() < 0.6) { hold(w.rig, 'palo'); w.weapon = 'palo'; } if (n++ < 2) setTimeout(() => pop(pick(['¡CON LOS FERIANTES NO TE METÁS!', '¡AGARRENLO, MUCHACHOS!', '¡ACÁ NOS CUIDAMOS ENTRE TODOS!']), w.x, 2.8, w.z, 'talk'), 400 + n * 300); } }
+  alarm(F.x, F.z, 22, armado); addHeat(1.5);
+}
+function buildPlaza(g, x0, z0, rng, bprops, feria) {
   const cx = x0 + 14, cz = z0 + 14;
   const grass = tbox(28, 0.12, 28, lawnMat, 4); grass.position.set(cx, 0.06, cz); g.add(grass);
   const p1 = tbox(28, 0.14, 2.6, sandPath, 4); p1.position.set(cx, 0.07, cz); g.add(p1);
@@ -2533,19 +2649,19 @@ function buildPlaza(g, x0, z0, rng, bprops) {
   const col = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.4, 1.7, 10), stoneMat); col.position.set(cx, 1.4, cz); g.add(col);
   const bowl = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 0.6, 0.35, 16), stoneMat); bowl.position.set(cx, 2.3, cz); g.add(bowl);
   const top = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, 0.06, 16), basic(0x8fdcf0)); top.position.set(cx, 2.48, cz); g.add(top);
-  for (const [dx, dz, ry] of [[-6.5, 2.2, 0], [6.5, -2.2, PI], [2.2, 6.5, PI / 2], [-2.2, -6.5, -PI / 2]]) {
+  for (const [dx, dz, ry] of [[-6.5, 2.2, 0], [6.5, -2.2, PI], [2.2, 6.5, PI / 2], [-2.2, -6.5, -PI / 2]].slice(feria ? 2 : 0)) {
     const bg = new THREE.Group(); bg.position.set(cx + dx, 0, cz + dz); bg.rotation.y = ry;
     const seat = box(2.2, 0.12, 0.6, woodMat); seat.position.y = 0.5; bg.add(seat);
     const back = box(2.2, 0.5, 0.1, woodMat); back.position.set(0, 0.8, 0.28); bg.add(back);
     for (const lx of [-0.9, 0.9]) { const leg = box(0.1, 0.5, 0.5, mat(0x2b2838)); leg.position.set(lx, 0.25, 0); bg.add(leg); }
     g.add(bg);
   }
-  for (const [dx, dz] of [[-9, -9], [9, -9], [-9, 9], [9, 9], [-5, -10.5], [5, 10.5], [-10.5, 5], [10.5, -5]]) {
+  for (const [dx, dz] of [[-9, -9], [9, -9], [-9, 9], [9, 9], [-5, -10.5], [5, 10.5], [-10.5, 5], [10.5, -5]].slice(0, feria ? 6 : 8)) {
     const pr = makeProp('tree', cx + dx, cz + dz, 0, 0, treeMats[(rng() * 3) | 0]); g.add(pr.g); bprops.push(pr);
   }
   for (const [dx, dz] of [[-3.6, -3.6], [3.6, 3.6]]) { const pr = makeProp('lamp', cx + dx, cz + dz, 0, 0); g.add(pr.g); bprops.push(pr); }
   const flowerCols = [0xef5a3c, 0xffc93c, 0xd96c9a, 0xf2efe6];
-  for (let k = 0; k < 6; k++) { const fl = box(1.6, 0.35, 0.8, flowerMat(flowerCols[k % 4])); fl.position.set(cx + rand(-11, 11), 0.18, cz + (k % 2 ? 1 : -1) * rand(3.5, 11)); if (Math.abs(fl.position.x - cx) > 2) g.add(fl); }
+  for (let k = 0; k < 6; k++) { const fl = box(1.6, 0.35, 0.8, flowerMat(flowerCols[k % 4])); fl.position.set(cx + rand(-11, 11), 0.18, cz + (k % 2 ? 1 : -1) * rand(feria ? 7.5 : 3.5, 11)); if (Math.abs(fl.position.x - cx) > 2) g.add(fl); }
 }
 function buildBeach(g, i, rng, bprops) {
   const xA = i * P;
@@ -2790,7 +2906,7 @@ function makeBlock(i, j) {
     streetProps.push(...bprops); scene.add(g);
     return { g, shop: null, i, j, props: bprops };
   }
-  const alley = alleyOf(i, j), special = specialOf(i, j); let yardBiz = null, terrResto = null, mansionSpot = null;
+  const alley = alleyOf(i, j), special = specialOf(i, j); let yardBiz = null, terrResto = null, mansionSpot = null, feriaB = null;
   if (special) terrResto = buildSpecial(g, x0, z0, special, rng) || null;
   else if (zone === 'puerto') yardBiz = buildPortYard(g, x0, z0, rng);
   else if (zone === 'industrial') yardBiz = buildIndustrial(g, x0, z0, rng);
@@ -2799,7 +2915,7 @@ function makeBlock(i, j) {
   else if (zone === 'obrero') buildMonoblocks(g, x0, z0, rng);
   else if (zone === 'bajoau') buildBajoAu(g, x0, z0, rng);
   else if (zone === 'colina') mansionSpot = buildMansions(g, x0, z0, rng, i, j);
-  else if (zone === 'plaza') buildPlaza(g, x0, z0, rng, bprops);
+  else if (zone === 'plaza') { const conFeria = feriaEn(i, j); buildPlaza(g, x0, z0, rng, bprops, conFeria); if (conFeria) feriaB = buildFeria(g, x0 + 14, z0 + 14, i, j); }
   else if (zone === 'paseo') buildPaseo(g, x0, z0, rng, alley);
   else if (zone === 'casitas') buildCasitas(g, x0, z0, rng);
   else buildCentro(g, x0, z0, rng, alley);
@@ -2850,7 +2966,7 @@ function makeBlock(i, j) {
   if (i === 0 && j === -1) shop = { side: 0, off: 7 };
   else if (!station && !special && zone !== 'plaza' && zone !== 'colina' && zone !== 'casitas' && zone !== 'puerto' && zone !== 'industrial' && rng() < 0.42) shop = { side: (rng() * 4) | 0, off: rng() < 0.5 ? 7 : 21 };
   if (shop && hwySide(i, j, shop.side)) shop = null;
-  const bizes = bizesDe(i, j), bizHere = [], terr = terrResto ? [terrResto] : [];
+  const bizes = puertasDe(i, j), bizHere = [], terr = terrResto ? [terrResto] : [];
   if (mansionSpot) bizHere.push(mansionSpot);
   for (const b of bizes) if (shop && shop.side === b.side) { if (bizes.some(o => o !== b && o.side === b.side)) shop = null; else shop.off = b.off === 7 ? 21 : 7; }
   if (shop && bizes.some(b => TERRAZA[b.kind] && b.side === shop.side)) shop = null;   // la armería no va en la vereda de una terraza
@@ -2862,7 +2978,8 @@ function makeBlock(i, j) {
       const split = biz.side < 2 ? alley === 'x' : alley === 'z', [a, b] = split ? (biz.off < 14 ? [0, 11.5] : [16.5, 28]) : (biz.off < 14 ? [0.15, 13.85] : [14.15, 27.85]);
       banda = [((a + b) / 2 - biz.off) * (biz.side === 0 || biz.side === 3 ? 1 : -1), b - a - 0.1];
     }
-    buildStorefront(sg, biz.kind, zone === 'barrio', banda); g.add(sg);
+    if (biz.viv) buildPortal(sg, biz.kind, banda); else buildStorefront(sg, biz.kind, zone === 'barrio', banda);
+    g.add(sg);
     bizHere.push(bizSpot(biz.kind, i, j, dx + nx * 1.6, dz + nz * 1.6, nx, nz));
     if (bizes.filter(o => o.kind === biz.kind).length > 1) bizHere[bizHere.length - 1].id += '#' + biz.side;   // dos del mismo tipo en la cuadra: cada uno con su id
     if (TERRAZA[biz.kind] && !hwySide(i, j, biz.side)) {   // mesas afuera, con sombrilla, a los costados de la puerta
@@ -2903,7 +3020,7 @@ function makeBlock(i, j) {
     shops.push(shop);
   }
   scene.add(g);
-  return { g, shop, i, j, props: bprops, biz: bizHere, terr };
+  return { g, shop, i, j, props: bprops, biz: bizHere, terr, feria: feriaB };
 }
 function updateBlocks() {
   const pi = Math.floor(player.x / P), pj = Math.floor(player.z / P), R = player.air ? 3 : 2;
@@ -2917,6 +3034,7 @@ function updateBlocks() {
       if (b.shop) shops.splice(shops.indexOf(b.shop), 1);
       if (b.biz) for (const sp of b.biz) bizSpots.splice(bizSpots.indexOf(sp), 1);
       if (b.terr) for (const T of b.terr) terrazas.splice(terrazas.indexOf(T), 1);
+      if (b.feria) ferias.splice(ferias.indexOf(b.feria), 1);
       for (const pr of b.props) pr.state = 'gone';
       streetProps = streetProps.filter(pr => pr.state !== 'gone');
       b.g.traverse(o => { const s = spinners.indexOf(o); if (s >= 0) spinners.splice(s, 1); if (o.geometry && o.geometry.userData.once) o.geometry.dispose(); });
@@ -4209,6 +4327,12 @@ function drawMap() {
   }
   for (const s of bizSpots) {
     if (s.kind === 'comisaria' || s.trasera) continue;
+    if (BIZ[s.kind].hogar || BIZ[s.kind].vecinos) {   // casas y edificios: una casita chica (no tapa a los locales)
+      const x = (s.x - player.x) * sc + cx, y = (s.z - player.z) * sc + cy;
+      mg.fillStyle = robbedAt.has(s.id) && elapsed - robbedAt.get(s.id) < 150 ? '#8a8494' : '#f4e2c4'; mg.strokeStyle = '#1d1b2e'; mg.lineWidth = 2.5;
+      mg.beginPath(); mg.moveTo(x, y - 8); mg.lineTo(x + 7, y - 1); mg.lineTo(x + 5, y - 1); mg.lineTo(x + 5, y + 6); mg.lineTo(x - 5, y + 6); mg.lineTo(x - 5, y - 1); mg.lineTo(x - 7, y - 1); mg.closePath(); mg.fill(); mg.stroke();
+      continue;
+    }
     const x = (s.x - player.x) * sc + cx, y = (s.z - player.z) * sc + cy, big = BIZ[s.kind].bank ? 4 + BIZ[s.kind].bank * 2 : 0, h = 8 + big;
     mg.fillStyle = robbedAt.has(s.id) && elapsed - robbedAt.get(s.id) < 150 ? '#8a8494' : '#5fd068'; mg.strokeStyle = '#1d1b2e'; mg.lineWidth = 3;
     mg.fillRect(x - h, y - h, h * 2, h * 2); mg.strokeRect(x - h, y - h, h * 2, h * 2);
@@ -6128,6 +6252,14 @@ const BIZ = {
     cash: [1500, 2200], pay: 12, clerks: 1, guards: 0, cust: [1, 3], alarm: 0.15, call: 0.3, arrive: 30, heat: 2, brave: 0.2, hello: '¡BUEN DÍA! ¿QUÉ TE DOY?' },
   mansion:  { name: 'MANSIÓN', enter: 'ENTRAR A LA MANSIÓN', sign: ['#1d1b2e', '#e8c766'], front: 0xf4f1ea, awn: 0x2f4a3a, uni: 0x1d1b2e, wall: '#f4ecdc', trim: '#2f4a3a', floor: 'marble', counter: 'dark', W: 15, D: 11,
     cash: [4000, 6500], pay: 16, clerks: 1, guards: 2, cust: [1, 3], alarm: 0.9, call: 0.6, arrive: 20, heat: 6, brave: 0, silent: true, hello: '¿Y USTED QUIÉN ES? ¿LO INVITARON?' },
+  casa:     { name: 'CASA DE FAMILIA', enter: 'ENTRAR A LA CASA', sign: ['#f4f1ea', '#2a2633'], front: 0xe8dcb5, awn: 0x8a3b2a, uni: 0xc9483a, wall: '#f2e2c8', trim: '#8a5a3a', floor: 'terra', counter: 'wood', W: 9, D: 7.5, hogar: true,
+    cash: [900, 1500], pay: 9, clerks: 1, guards: 0, cust: [1, 3], alarm: 0.1, call: 0.45, arrive: 30, heat: 2.5, brave: 0.45, hello: ['¿SÍ? ¿A QUIÉN BUSCÁS?', '¿Y VOS QUIÉN SOS? ¿QUÉ HACÉS EN MI CASA?', '¡LA PUERTA ESTABA ABIERTA OTRA VEZ! -_-'] },
+  casita:   { name: 'CASITA', enter: 'ENTRAR A LA CASITA', sign: ['#f4f1ea', '#2a2633'], front: 0xf4f1ea, awn: 0x2bb3a3, uni: 0x2bb3a3, wall: '#e6f0e8', trim: '#2f7a6a', floor: 'checker', counter: 'white', W: 7.5, D: 6.5, hogar: true,
+    cash: [500, 900], pay: 8, clerks: 1, guards: 0, cust: [0, 2], alarm: 0.05, call: 0.4, arrive: 32, heat: 2, brave: 0.4, hello: ['¿HOLA? ¿TE CONOZCO?', '¿VENÍS POR EL ALQUILER? ESTE MES NO LLEGO :(', '¿QUIÉN TE ABRIÓ?'] },
+  depto:    { name: 'DEPARTAMENTO', enter: 'ENTRAR AL DEPARTAMENTO', sign: ['#2a2633', '#ffc93c'], front: 0xc4c0b8, awn: 0x5a5660, uni: 0x5b6aa8, wall: '#e2dccf', trim: '#6a5a4a', floor: 'vinyl', counter: 'white', W: 7.5, D: 6.5, hogar: true,
+    cash: [400, 800], pay: 8, clerks: 1, guards: 0, cust: [1, 3], alarm: 0.05, call: 0.35, arrive: 32, heat: 2, brave: 0.55, hello: ['¿QUÉ QUERÉS? ACÁ NO COMPRAMOS NADA', '¿SOS EL DEL GAS?', '¿Y VOS DE QUÉ MONOBLOCK SOS?'] },
+  edificio: { name: 'EDIFICIO DE DEPARTAMENTOS', enter: 'ENTRAR AL EDIFICIO', sign: ['#2a2633', '#e8c766'], front: 0xb8b0a4, awn: 0x2a2633, uni: 0x5b6aa8, wall: '#e9e2d2', trim: '#5a5660', floor: 'marble', counter: 'wood', W: 10, D: 7, paso: true, vecinos: true,
+    cash: [300, 600], pay: 7, clerks: 1, guards: 0, cust: [1, 2], alarm: 0.2, call: 0.5, arrive: 26, heat: 3, brave: 0.3, hello: ['BUENAS. ¿A QUÉ DEPARTAMENTO VA?', 'EL ASCENSOR NO ANDA, VAYA POR EL PASILLO', '¿LO ESPERAN? TOQUE EL TIMBRE'] },
   restaurante: { name: 'RESTAURANTE', enter: 'ENTRAR AL RESTAURANTE', sign: ['#1d1b2e', '#e8c766'], front: 0x2a2633, awn: 0x8a2a3a, uni: 0x1d1b2e, wall: '#efe2cf', trim: '#8a2a3a', floor: 'marble', counter: 'dark', W: 16, D: 12,
     cash: [3500, 5200], pay: 16, clerks: 2, guards: 1, cust: [3, 6], alarm: 0.45, call: 0.45, arrive: 22, heat: 4, brave: 0.1, hello: 'BUENAS NOCHES. ¿TIENEN RESERVA?' },
   comisaria: { name: 'COMISARÍA', enter: 'ENTRAR A LA COMISARÍA', sign: ['#24345c', '#ffffff'], front: 0x24345c, awn: 0x24345c, uni: 0x24345c, wall: '#e6e8ee', trim: '#24345c', floor: 'vinyl', counter: 'wood', W: 14, D: 9,
@@ -6174,6 +6306,18 @@ function comidaOf(i, j, primero) {
   return null;
 }
 const bizesDe = (i, j) => { const a = bizOf(i, j), b = comidaOf(i, j, a); return [a, b].filter(Boolean); };
+/* viviendas: además de los locales, casi todas las cuadras tienen una puerta de casa, de departamento o de edificio para entrar (en una cara sin locales) */
+const VIVIENDA = { centro: 'edificio', torres: 'edificio', paseo: 'edificio', barrio: 'casa', casitas: 'casita', obrero: 'depto' };
+function viviendaOf(i, j) {
+  const kind = VIVIENDA[zoneOf(i, j)];
+  if (!kind || stationAt(i, j) || specialOf(i, j) || (i === 0 && j === -1)) return null;
+  for (const k in GANGS) for (const Z of GANGS[k].zonas) { const gi = Z.x / P, gj = Z.z / P; if ((i === gi || i === gi - 1) && (j === gj || j === gj - 1)) return null; }
+  const h = hash(i * 19 + 3, j * 23 + 7); if (h % 100 >= 74) return null;
+  const otros = bizesDe(i, j);
+  for (let k = 0; k < 4; k++) { const side = ((h >>> 6) + k) % 4; if (hwySide(i, j, side) || otros.some(b => b.side === side)) continue; return { kind, side, off: (h >>> 10) & 1 ? 7 : 21, viv: true }; }
+  return null;
+}
+const puertasDe = (i, j) => [...bizesDe(i, j), viviendaOf(i, j)].filter(Boolean);
 /* Which shopfront (if any) a block has: same answer every time, so the full map can show them too. */
 function bizOf(i, j) {
   if (i === 0 && j === -2) return { kind: 'kiosco', side: 0, off: 21 };   // one on the first street you walk
@@ -6243,6 +6387,38 @@ function bizFrontMats(kind) {
   return (bizFrontCache[kind] = { win: new THREE.MeshBasicMaterial({ map: texOf(bizWindowCv(kind)) }), sign: labelMat(B.name, B.sign[0], B.sign[1]), awn: stripeMat(B.awn), panel: mat(B.front), wall: lam(plasterCv, B.front) });
 }
 const bandaMat = lam(plasterCv, 0xe9dfcc);
+/* la entrada de una vivienda: portal de edificio con marquesina y portero eléctrico, portoncito de casa con buzón, o el palier de un monoblock */
+const APELLIDOS = ['GÓMEZ', 'PEREYRA', 'ROSSI', 'ACOSTA', 'FERRARI', 'MOLINA', 'SOSA', 'BENÍTEZ', 'ROMANO', 'IBARRA', 'CABRERA', 'LEDESMA'];
+const EDIFICIOS = ['SAN MARTÍN', 'LAS ACACIAS', 'DEL SOL', 'MIRAMAR', 'BELGRANO', 'LOS TILOS', 'ALVEAR', 'DEL PARQUE', 'RIVADAVIA', 'LA AURORA'];
+function buildPortal(sg, kind, banda) {   // local +z mira a la calle
+  const add = (w, h, d, m, x, y, z) => { const b = box(w, h, d, m); b.position.set(x, y, z); sg.add(b); return b; };
+  if (kind === 'edificio') {
+    if (banda) { const [bx, bw] = banda; add(bw, 4.6, 0.2, bandaMat, bx, 2.3, -0.2); add(bw + 0.08, 0.32, 0.5, stoneMat, bx, 4.66, -0.12); for (const s of [-1, 1]) add(0.45, 4.5, 0.4, stoneMat, bx + s * (bw / 2 - 0.22), 2.25, -0.12); }
+    add(4.6, 3.7, 0.16, mat(0x3a3642), 0, 1.85, 0);
+    for (const sx of [-1, 1]) { add(1.5, 2.8, 0.06, bizDoorMat, sx * 0.78, 1.4, 0.1); add(0.9, 0.9, 0.9, mat(0x6a6672), sx * 2.9, 0.45, 0.55); const pl = new THREE.Mesh(topGeo, mat(0x3f7a3e)); pl.scale.setScalar(0.45); pl.position.set(sx * 2.9, 1.25, 0.55); sg.add(pl); }
+    add(5.2, 0.16, 1.7, mat(0x2a2633), 0, 3.25, 0.85); add(5.2, 0.5, 0.1, mat(0xe8c766), 0, 3.02, 1.68);
+    add(4, 0.72, 0.1, labelMat('EDIFICIO ' + pick(EDIFICIOS), '#2a2633', '#e8c766'), 0, 4.0, 0.14);
+    add(0.42, 0.62, 0.06, mat(0xc9ccd2), 1.95, 1.45, 0.11); for (let k = 0; k < 6; k++) add(0.1, 0.06, 0.03, basic(k % 3 ? 0x2a2633 : 0x5fd068), 1.86 + (k % 2) * 0.18, 1.6 - Math.floor(k / 2) * 0.14, 0.15);   // portero eléctrico
+    add(3.4, 0.05, 1.5, mat(0x7a2a3a), 0, 0.03, 0.9);
+    return;
+  }
+  if (kind === 'depto') {   // palier de monoblock: un pórtico de hormigón pegado al edificio
+    add(3.4, 3.1, 1.1, lam(concreteCv, 0xb8b4ac, 1), 0, 1.55, -0.45); add(3.9, 0.2, 1.9, mat(0x5a5660), 0, 3.2, -0.1);
+    add(1.5, 2.4, 0.06, mat(0x2a2633), 0, 1.2, 0.12); add(0.5, 0.9, 0.03, basic(0x9fd0ff), 0, 1.6, 0.16);
+    add(2.6, 0.5, 0.06, labelMat('MONOBLOCK ' + (1 + ((Math.random() * 28) | 0)), '#2a2633', '#ffc93c'), 0, 2.8, 0.12);
+    add(0.5, 0.7, 0.06, mat(0x8a8494), 1.25, 1.4, 0.12);
+    return;
+  }
+  const chica = kind === 'casita', pilar = chica ? whiteMat : lam(plasterCv, 0xc98a6a), puerta = chica ? whiteMat : woodMat;
+  for (const sx of [-1, 1]) { add(0.5, 2.0, 0.5, pilar, sx * 1.25, 1.0, 0.05); add(0.62, 0.12, 0.62, stoneMat, sx * 1.25, 2.06, 0.05); }
+  add(3.1, 0.22, 0.6, mat(chica ? 0x2f7a6a : 0x8a3b2a), 0, 2.25, 0.05);
+  for (let k = -3; k <= 3; k++) add(0.2, 1.15, 0.07, puerta, k * 0.28, 0.62, 0.1);
+  add(2.0, 0.1, 0.09, puerta, 0, 0.95, 0.1); add(2.0, 0.1, 0.09, puerta, 0, 0.3, 0.1);
+  add(1.7, 0.37, 0.05, labelMat('FLIA. ' + pick(APELLIDOS), '#f4f1ea', '#2a2633'), 0, 2.58, 0.1);
+  add(0.08, 1.05, 0.08, mat(0x2b2838), 1.95, 0.52, 0.35); add(0.34, 0.26, 0.46, mat(chica ? 0x2bb3a3 : 0xc9483a), 1.95, 1.15, 0.35);   // el buzón
+  add(1.7, 0.05, chica ? 3.2 : 5.2, stoneMat, 0, 0.13, chica ? -1.9 : -2.9);   // el senderito hasta la casa
+  add(2.4, 0.04, 1.3, stoneMat, 0, 0.03, 0.85);
+}
 function buildStorefront(sg, kind, standalone, banda) {   // local +z looks out onto the street
   const M = bizFrontMats(kind), add = (w, h, d, m, x, y, z, rx) => { const b = box(w, h, d, m); b.position.set(x, y, z); if (rx) b.rotation.x = rx; sg.add(b); return b; };
   if (standalone) add(7.8, 4.4, 4, M.wall, 0, 2.2, -2.1);
@@ -6338,6 +6514,7 @@ const ratesMat = (() => {   // exchange rates board
 const bagMat = (() => { const [c, g] = cv(64, 64); g.fillStyle = '#8a6a44'; g.fillRect(0, 0, 64, 64); grain(g, 64, 64, 0.2); g.fillStyle = '#1d1b2e'; g.font = '900 40px "Arial Black", Impact, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('$', 32, 35); return lam(c); })();
 const billMat = (() => { const [c, g] = cv(64, 32); g.fillStyle = '#7fc98a'; g.fillRect(0, 0, 64, 32); g.strokeStyle = '#2f6a3a'; g.lineWidth = 3; g.strokeRect(3, 3, 58, 26); g.fillStyle = '#2f6a3a'; g.beginPath(); g.arc(32, 16, 8, 0, PI * 2); g.fill(); return new THREE.MeshBasicMaterial({ map: texOf(c), side: THREE.DoubleSide }); })();
 const GOODS = {
+  casa: [0xf4f1ea, 0xe8dcb5, 0xc9483a, 0x5b6aa8, 0xe0a63f], casita: [0xf4f1ea, 0x2bb3a3, 0xe8dcb5, 0xffc93c], depto: [0xf4f1ea, 0xe8dcb5, 0x8a8494, 0xc9483a],
   mansion: [0x5a3a24, 0x2f4a3a, 0x7a2a3a, 0xe8dcb5, 0x24345c], restaurante: [0x5a1a2a, 0x3f6a3a, 0x7a2a3a, 0xe8dcb5, 0x2a1e1a], bar: [0x3f8c6a, 0x7a2a3a, 0xe0a63f, 0x5a4a2a, 0xf4f1ea, 0x2f6a3a], cafe: [0x6b4a2e, 0xf4f1ea, 0xc98a4a, 0x2f6a5a, 0xe8dcb5], panaderia: [0xc98a4a, 0xe0a63f, 0xa8642e, 0xf2d9a0, 0x8a4a22],
   kiosco: [0xd62828, 0xffc93c, 0x2bb3a3, 0xf28ab2, 0x5b6aa8, 0xf4f1ea], almacen: [0x7a4a2e, 0xc9483a, 0xe0a63f, 0x3f8c6a, 0xf2efe6, 0x6b2a3a],
   farmacia: [0xf4f1ea, 0x2f9a5a, 0x5b8bd9, 0xf2efe6, 0xd96c9a, 0xe8dcb5], nafta: [0xd62828, 0xffc93c, 0x1f5a8a, 0xf4f1ea, 0x2bb3a3, 0x7a4a2e], super: [0xd62828, 0xffc93c, 0x2bb3a3, 0xf4f1ea, 0x5b6aa8, 0xe0a63f, 0x3f8c6a]
@@ -6431,6 +6608,9 @@ function planoDe(kind, W, D) {
     return planoPasillo(W, D, q);
   };
   if (kind === 'mansion') return Pp({ a: 2.2, cx: 0, piso: 'marble', izq: [['dormitorio', 'DORMITORIO PRINCIPAL', 5.5, { piso: 'marble' }], ['estudio', 'ESTUDIO', 4.5, { piso: 'terra' }]], der: [['cocina', 'COCINA', 5, { piso: 'checker' }], banio(2.6), ['juegos', 'SALA DE JUEGOS', 5, { piso: 'terra' }]] });
+  if (kind === 'casa') return Pp({ a: 1.5, piso: 'terra', izq: [['dormitorio', 'DORMITORIO', 3.6, { piso: 'terra' }], banio(2.2), ['pieza', 'PIEZA DE LOS CHICOS', 3.4, { piso: 'terra' }]] });
+  if (kind === 'casita' || kind === 'depto') return Pp({ a: 1.5, izq: [['dormitorio', 'DORMITORIO', 3.4], banio(2.2)] });
+  if (kind === 'edificio') return Pp({ a: 2, cx: 0, piso: 'checker', izq: [['dep1', 'DEPTO. A', 3.6], ['dep2', 'DEPTO. B', 3.6], ['dep3', 'DEPTO. C', 3.6]], der: [['dep4', 'DEPTO. D', 3.6], ['dep5', 'DEPTO. E', 3.6], ['expensas', 'ADMINISTRACIÓN', 3.2]] });
   if (kind === 'restaurante') return Pp({ a: 2, cx: 0, piso: 'marble', izq: [['cocina', 'COCINA', 5.5, { piso: 'checker' }], ['bodega', 'BODEGA', 4, { piso: 'terra' }]], der: [banio(2.6), ['oficina', 'OFICINA', 3.5, { piso: 'marble' }]] });
   if (GASTRO.has(kind)) return Pp({ a: 1.5, izq: [['cocina', 'COCINA', 3.5, { piso: 'checker' }], banio(2.2), ['deposito', 'DEPÓSITO', 4, { piso: 'terra' }]] });
   if (TIENDAS.has(kind) && kind !== 'super') return Pp({ a: 1.5, izq: [['oficina', 'OFICINA', 3], banio(2.2), ['deposito', 'DEPÓSITO', 4.5, { piso: 'terra' }]] });
@@ -6582,6 +6762,10 @@ function abrirCeldas(R) {
 }
 /* ---------- charlas de cada lugar y lugares donde no tenés que meterte ---------- */
 const CHARLA = {
+  casa: { cli: ['MA, ¿QUÉ HAY DE COMER?', '¿QUIÉN TIENE EL CONTROL REMOTO?', '¡ME TOCA EL BAÑO A MÍ!', 'SE CORTÓ LA LUZ OTRA VEZ', '¿PUEDO SALIR A JUGAR?'], emp: ['MILANESAS CON PURÉ', '¡LAVATE LAS MANOS!', 'PONÉ LA MESA, DALE', '¡BAJÁ EL VOLUMEN DE LA TELE!', '¿HICISTE LA TAREA?'] },
+  casita: { cli: ['¿HAY MATE?', 'VINO LA BOLETA DE LA LUZ -_-', 'HOY JUEGA EL CUADRO', '¿ME PRESTÁS PARA EL BONDI?'], emp: ['PONÉ LA PAVA', 'OTRA VEZ AUMENTÓ TODO', 'FIDEOS CON TUCO, COMO SIEMPRE', '¡CERRÁ LA PUERTA QUE ENTRA FRÍO!'] },
+  depto: { cli: ['EL DE ARRIBA NO PARA DE HACER RUIDO', '¿HAY MATE?', 'SE TAPÓ LA CAÑERÍA OTRA VEZ', '¿QUIÉN SE COMIÓ MIS GALLETITAS?'], emp: ['PONÉ LA PAVA', '¡NO HAY AGUA DESDE AYER! -_-', 'HOY HAY GUISO', 'BAJÁ A COMPRAR PAN, DALE'] },
+  edificio: { cli: ['¿LLEGÓ ALGO PARA EL 3° B?', '¿CUÁNDO ARREGLAN EL ASCENSOR?', 'LAS EXPENSAS ESTÁN CARÍSIMAS', 'EL DEL 2° A HIZO FIESTA OTRA VEZ'], emp: ['EL ASCENSOR LO ARREGLAN EL MES QUE VIENE xD', 'DEJARON UN PAQUETE PARA USTED', 'ESO HÁBLELO CON EL CONSORCIO', 'YO NO VI NADA, SEÑORA'] },
   mansion: { cli: ['TRAEME OTRO CHAMPAGNE', '¿QUIÉN DEJÓ ENTRAR A ESTE? ¬¬', 'MAÑANA NOS VAMOS A PUNTA DEL ESTE', 'EL JARDINERO NO VINO OTRA VEZ'], emp: ['ENSEGUIDA, SEÑOR', 'COMO USTED DIGA, SEÑORA', 'EL CHAMPAGNE ESTÁ FRÍO, SEÑOR', 'LA PILETA YA ESTÁ LIMPIA'] },
   restaurante: { cli: ['¿QUÉ VINO ME RECOMIENDA?', 'EL BIFE A PUNTO, POR FAVOR', 'ESTO ESTÁ CARÍSIMO -_-', 'LA CUENTA, POR FAVOR', '¿HAY POSTRE?'], emp: ['EL MALBEC DE LA CASA, SEÑOR', 'SALE EN DIEZ MINUTOS', 'LA PROPINA NO ESTÁ INCLUIDA ;)', 'EXCELENTE ELECCIÓN', 'TENEMOS FLAN CASERO'] },
   bar: { cli: ['¡OTRA RONDA!', 'DAME UNA BIRRA BIEN FRÍA', '¿QUIÉN GANÓ EL PARTIDO?', 'UN FERNET CON COCA', '¡PONÉ LA TELE QUE EMPIEZA!', 'ANOTALO EN MI CUENTA'], emp: ['¡SALE UNA BIRRA!', 'ACÁ NO SE FÍA, AMIGO', 'LA COCINA CIERRA A LAS DOCE', '¿LA PICADA PARA DOS?', 'SI ROMPÉS UN VASO, LO PAGÁS'] },
@@ -6605,7 +6789,7 @@ const CHARLA = {
   oficinas: { cli: ['TENGO UNA REUNIÓN CON GERENCIA', 'VENGO POR LA ENTREVISTA', '¿DÓNDE ESTÁ EL BAÑO?'], emp: ['FIRME ACÁ, POR FAVOR', 'LA REUNIÓN SE PASÓ PARA EL LUNES', 'EL ASCENSOR NO ANDA -_-'] }
 };
 const charlaDe = kind => CHARLA[kind] || (BIZ[kind] && BIZ[kind].bank ? CHARLA.banco : kind === 'muniG' ? CHARLA.muni : null);
-const PRIVADO = { dormitorio: '¡EY! ¡ESE ES MI DORMITORIO!', estudio: '¿QUÉ HACÉS EN MI ESTUDIO?', juegos: '¡ESA SALA ES SOLO PARA LA FAMILIA!', cocina: '¡EY! ¡A LA COCINA NO SE PUEDE PASAR!', bodega: '¡EY! ¡LOS VINOS NO SE TOCAN!', deposito: '¿QUÉ HACÉS EN EL DEPÓSITO? ¡CHE!', boveda: '¡EY! ¡A LA BÓVEDA NO SE PUEDE PASAR!', gerencia: '¿USTED QUIÉN ES? ¡ES SOLO PARA EMPLEADOS!', despacho: '¡EY! ¡ESE ES UN DESPACHO PRIVADO!',
+const PRIVADO = { pieza: '¡EY! ¡ESA ES LA PIEZA DE LOS CHICOS!', dep1: '¡EY! ¿QUÉ HACÉS EN MI DEPARTAMENTO?', dep2: '¿Y VOS QUIÉN SOS? ¡SALÍ DE MI CASA!', dep3: '¡EY! ¿QUÉ HACÉS EN MI DEPARTAMENTO?', dep4: '¡EY! ¡ESTE ES MI DEPARTAMENTO!', dep5: '¿QUIÉN TE ABRIÓ? ¡SALÍ DE ACÁ!', expensas: '¿QUÉ BUSCÁS EN LA ADMINISTRACIÓN?', dormitorio: '¡EY! ¡ESE ES MI DORMITORIO!', estudio: '¿QUÉ HACÉS EN MI ESTUDIO?', juegos: '¡ESA SALA ES SOLO PARA LA FAMILIA!', cocina: '¡EY! ¡A LA COCINA NO SE PUEDE PASAR!', bodega: '¡EY! ¡LOS VINOS NO SE TOCAN!', deposito: '¿QUÉ HACÉS EN EL DEPÓSITO? ¡CHE!', boveda: '¡EY! ¡A LA BÓVEDA NO SE PUEDE PASAR!', gerencia: '¿USTED QUIÉN ES? ¡ES SOLO PARA EMPLEADOS!', despacho: '¡EY! ¡ESE ES UN DESPACHO PRIVADO!',
   archivo: '¿QUÉ BUSCÁS EN EL ARCHIVO?', armeria: '¿QUIÉN TE DEJÓ PASAR A LA ARMERÍA?', calabozo: '¿QUÉ HACÉS EN LOS CALABOZOS?', vestuario: '¡EY! ¡ES EL VESTUARIO DE LA POLICÍA!', descanso: '¿Y VOS QUIÉN SOS? ¡FUERA!',
   quirofano: '¡NO PUEDE ENTRAR AL QUIRÓFANO!', sacristia: '¡HIJO, LA SACRISTÍA ES PRIVADA!', admin: '¿QUÉ HACÉS EN ADMINISTRACIÓN?', hab1: '¡EY! ¡ESA HABITACIÓN ESTÁ OCUPADA!', hab2: '¡EY! ¡ESA HABITACIÓN ESTÁ OCUPADA!' };
 function updateCharla(dt) {
@@ -6622,8 +6806,8 @@ function updateCharla(dt) {
   /* te metiste donde no tenías que meterte: primero te avisan y, si insistís, se arma */
   if (R.B.noRobo && player.disfraz) return;
   const cu = R.cuartos ? cuartoDe(R, R.px, R.pz) : null, salon = !cu || cu === R.cuartos[0];
-  const pasilloPriv = cu && cu.corredor && !PASILLO_PUBLICO.has(R.kind) ? '¡EY! ¡EL PASILLO ES SOLO PARA EMPLEADOS!' : null;   // el pasillo de atrás también es del personal
-  const priv = salon ? (R.pz < R.cz - 0.45 ? '¡EY! ¡DEL MOSTRADOR PARA ALLÁ NO!' : null) : cu.priv || PRIVADO[cu.id] || pasilloPriv || null;
+  const pasilloPriv = cu && cu.corredor && !PASILLO_PUBLICO.has(R.kind) ? (R.B.hogar ? '¡EY! ¿A DÓNDE VAS? ¡ESA ES LA PARTE DE ATRÁS DE MI CASA!' : '¡EY! ¡EL PASILLO ES SOLO PARA EMPLEADOS!') : null;   // el pasillo de atrás también es del personal
+  const priv = salon ? (R.pz < R.cz - 0.45 && !R.B.paso ? (R.B.hogar ? '¡EY! ¡SALÍ DE MI COCINA!' : '¡EY! ¡DEL MOSTRADOR PARA ALLÁ NO!') : null) : cu.priv || PRIVADO[cu.id] || pasilloPriv || null;
   if (!R.B.noRobo) { seguirPrivado(R, dt, priv, salon); return; }   // en los negocios: el empleado te sigue (la comisaría tiene lo suyo)
   if (!priv) { R.privT = Math.min(R.privT === undefined ? 0.6 : R.privT, 0.6); return; }
   R.privT = (R.privT === undefined ? 0.6 : R.privT) - dt; if (R.privT > 0) return;
@@ -6645,13 +6829,13 @@ function updateCharla(dt) {
 }
 /* te metiste atrás: el empleado más cercano te sigue y te va diciendo cosas; a los 10 s agarra el celular y llama a la policía.
    Si volvés antes al salón, te dice que te portes bien y vuelve a lo suyo. */
-const PASILLO_PUBLICO = new Set(['hotel', 'hospital', 'muni', 'muniG', 'iglesia']);   // ahí el público usa los pasillos
+const PASILLO_PUBLICO = new Set(['hotel', 'hospital', 'muni', 'muniG', 'iglesia', 'edificio']);   // ahí el público usa los pasillos
 function seguirPrivado(R, dt, priv, salon) {
   const S = R.seg;
   if (S && !priv && !S.llamo) { S.fuera = (S.fuera || 0) + dt; if (S.fuera < 1.2) return; }   // cruzando un marco de puerta no cuenta: tenés que volver de verdad
   else if (S) S.fuera = 0;
   if (!priv) {
-    if (S && !S.llamo) { if (S.a.st === 'idle') roomSay(S.a, ['BUENO... PORTATE BIEN, ¿EH?', 'ASÍ ME GUSTA. ¡Y NO VUELVAS A PASAR!', 'GRACIAS. ESO ES SOLO PARA EMPLEADOS ¬¬']); S.a.sigueJug = false; R.seg = null; }
+    if (S && !S.llamo) { if (S.a.st === 'idle') roomSay(S.a, R.B.hogar || R.B.vecinos ? ['BUENO... PORTATE BIEN, ¿EH?', 'ASÍ ME GUSTA. ¡Y NO VUELVAS A PASAR!', '¡LA PRÓXIMA TOCÁ EL TIMBRE! ¬¬'] : ['BUENO... PORTATE BIEN, ¿EH?', 'ASÍ ME GUSTA. ¡Y NO VUELVAS A PASAR!', 'GRACIAS. ESO ES SOLO PARA EMPLEADOS ¬¬']); S.a.sigueJug = false; R.seg = null; }
     return;
   }
   if (R.heist || R.copsIn || (S && S.llamo)) return;
@@ -6666,7 +6850,7 @@ function seguirPrivado(R, dt, priv, salon) {
   S.t += dt;
   if (S.t > 3.5 && S.dijo < 1) { S.dijo = 1; roomSay(S.a, ['VOLVÉ PARA ADELANTE, DALE', 'ACÁ ATRÁS NO PODÉS ESTAR', '¿TE PERDISTE? LA SALIDA ES PARA ALLÁ']); }
   if (S.t > 7 && S.dijo < 2) { S.dijo = 2; roomSay(S.a, ['¡SALÍ DE ACÁ O LLAMO A LA POLICÍA!', '¡ÚLTIMO AVISO! ¡VOLVÉ PARA ALLÁ!', '¡VOY A AVISAR A LA POLICÍA, EH!']); }
-  if (S.t > 10) { S.llamo = true; S.a.llamaT = 3.5; roomSay(S.a, ['¿HOLA, POLICÍA? HAY UN TIPO METIDO ATRÁS...', '¿911? ¡VENGAN QUE HAY UNO RARO EN EL LOCAL!', 'SÍ, OFICIAL, NO SE QUIERE IR...']); }
+  if (S.t > 10) { S.llamo = true; S.a.llamaT = 3.5; roomSay(S.a, R.B.hogar || R.B.vecinos ? ['¿HOLA, POLICÍA? ¡SE METIÓ UN TIPO EN MI CASA!', '¿911? ¡HAY UN EXTRAÑO ADENTRO!', 'SÍ, OFICIAL, NO SE QUIERE IR...'] : ['¿HOLA, POLICÍA? HAY UN TIPO METIDO ATRÁS...', '¿911? ¡VENGAN QUE HAY UNO RARO EN EL LOCAL!', 'SÍ, OFICIAL, NO SE QUIERE IR...']); }
 }
 /* coberturas: cajas, mostradores, escritorios y muebles bajos frenan las balas si estás pegado atrás */
 function cobertura(R, put, x, z, w, d, h, m) { put(box(w, h, d, m || lam(woodCv, 0xb08050)), x, h / 2, z); R.obs.push([x - w / 2, x + w / 2, z - d / 2, z + d / 2]); }
@@ -6754,6 +6938,7 @@ function amueblarCuartos(R, kind, put) {
   const operario = () => makePerson({ shirt: B.uni, skin: pick(SKINS), pants: 0x2a2633, hair: pick(HAIRS), hat: 0xffc93c });
   const medico = () => staffRig(0xf4f1ea), enfermera = () => staffRig(0x6ac3c9), empleado = () => staffRig(pick([0x5b6aa8, 0x8a8494, 0xd9cfbd, 0x2a2633]));
   const jefe = (shirt, hair) => () => makePerson({ shirt, skin: pick(SKINS), pants: 0x1d1b2e, hair, wide: 1.2 });
+  const pesado = () => { const r = randomRig(true); darPistola(r); return r; };
   let nCaja = 0;
   const caja = (x, z, total, nombre, seg = 5, alAbrir) => {   // caja fuerte contra la pared de atrás del cuarto (cada una se abre una sola vez)
     const k = 'caja' + nCaja++; cajaFuerteV(R, put, x, z, 0);
@@ -6784,8 +6969,40 @@ function amueblarCuartos(R, kind, put) {
       else if (kind === 'fabrica') { caja(cxr, za + 0.5, 4500, 'CAJA FUERTE'); ex.push({ rol: 'oficinista', rig: jefe(0x5b6aa8, 0x8a8494), x: X(1.8), z: czr + 0.2, face: mira, frase: ['¡LOS SUELDOS SON DEL MES QUE VIENE!', '¡ESTOY EN QUIEBRA, NO TENGO NADA! ...BUENO, ALGO'] }); }
       else if (kind === 'super') { caja(cxr, za + 0.5, Math.round(rand(1200, 1800) / 10) * 10, 'CAJA CHICA', 3.5); ex.push({ rol: 'oficinista', rig: () => staffRig(B.uni), x: X(1.8), z: czr + 0.2, face: mira }); }
     } else if (id === 'dormitorio') {   // cama grande, mesitas, placard y la caja fuerte
-      cama(R, put, cxr - dir * 0.4, czr, 0, 0x7a2a3a); armario(R, put, X(1.2), zb - 0.3, 2.2, 0, 0x5a3a24);
-      caja(cxr + dir * 1.4, za + 0.5, Math.round(rand(4500, 6500) / 10) * 10, 'CAJA FUERTE', 6);
+      cama(R, put, cxr - dir * 0.4, czr, 0, B.hogar ? pick([0x5b6aa8, 0x7a2a3a, 0x3f8c6a, 0xe0a63f]) : 0x7a2a3a); armario(R, put, X(1.2), zb - 0.3, 2.2, 0, 0x5a3a24);
+      if (B.hogar) {   // casa de familia: los ahorros en una cajita y, a veces, alguien durmiendo la siesta
+        const tot = Math.round(rand(kind === 'casa' ? 900 : 500, kind === 'casa' ? 1800 : 1100) / 10) * 10;
+        caja(cxr + dir * 1.4, za + 0.5, tot, 'CAJA DE LOS AHORROS', 4);
+        if (Math.random() < 0.45) ex.push({ rol: 'oficinista', rig: () => randomRig(Math.random() < 0.25), x: cxr + dir * 0.9, z: czr + 0.6, face: mira, frase: ['¡LOS AHORROS DE TODA LA VIDA!', '¡ESTABA DURMIENDO LA SIESTA! >:(', '¡ESO ES PARA LAS VACACIONES!'] });
+      } else caja(cxr + dir * 1.4, za + 0.5, Math.round(rand(4500, 6500) / 10) * 10, 'CAJA FUERTE', 6);
+    } else if (id === 'pieza') {   // la pieza de los chicos: dos camas, juguetes y la alcancía
+      cama(R, put, X(1.15), za + 1.5, -dir * PI / 2, 0x5b8bd9); if (d > 4.6) cama(R, put, X(1.15), zb - 1.5, -dir * PI / 2, 0xd96c9a);
+      for (let k = 0; k < 5; k++) put(box(0.22, 0.22, 0.22, mat(pick([0xd62828, 0xffc93c, 0x2bb3a3, 0x5b6aa8]))), X(w - 0.8) + rand(-0.3, 0.3), 0.11, czr + rand(-1.2, 1.2), rand(0, 3));
+      put(box(0.9, 0.6, 0.05, basic(0x9fd0ff)), cxr, 1.7, za + 0.05);
+      const ax = X(0.5), az = czr, chancho = put(box(0.3, 0.24, 0.2, mat(0xf28ab2)), ax, 0.75, az); put(box(0.5, 0.63, 0.5, woodMat), ax, 0.32, az); roomRect(R, ax, az, 0.5, 0.5, 0);
+      accion(R, ax + dir * -0.9, az, 'ROMPER LA ALCANCÍA', () => { chancho.visible = false; R.alcancia = true; const m = Math.round(rand(60, 180) / 10) * 10; addMoney(m); sfx('cash'); pop('+$' + m + ' ...QUÉ BAJO CAÍSTE xD', R.px, 2.3, R.pz, 'cash'); if (!R.heist) startHeist('hit'); }, () => !R.alcancia, 1.3);
+      if (Math.random() < 0.6) ex.push({ rol: 'oficinista', rig: () => { const r = randomRig(false); r.g.scale.multiplyScalar(0.72); return r; }, x: X(w - 1.1), z: czr + 0.4, face: mira, frase: ['¡MAMÁ! ¡HAY UN SEÑOR EN MI PIEZA!', '¡MI ALCANCÍA NO! :(', '¡PAPÁ TE VA A AGARRAR!'] });
+    } else if (/^dep\d/.test(id)) {   // un departamento: cama, mesa, sillón, tele, el vecino y algo de plata guardada
+      const n = +id.slice(3), col = [0x5b6aa8, 0xc9483a, 0x3f8c6a, 0xe0a63f, 0x9b5a7a][n % 5], agu = R.aguantadero === n;
+      cama(R, put, X(1.15), zb - 1.4, -dir * PI / 2, col);
+      cobertura(R, put, X(0.75), za + 1.5, 0.9, 1.5, 0.76, woodMat); put(box(0.4, 0.86, 0.4, mat(0x3a2a20)), X(1.6), 0.43, za + 1.5);
+      put(box(0.05, 0.6, 1.0, basic(agu ? 0x2a2633 : 0x5b8bd9)), xo - dir * 0.04, 1.6, czr + 0.2);
+      put(box(1.2, 0.02, 1.6, mat(col)), cxr, 0.012, czr);
+      const px = X(w - 0.75), pz = za + 0.32; armario(R, put, px, pz, 1.3, 0, 0x6b4a32);
+      if (agu) {   // el aguantadero: dos pesados armados y un bolso con plata
+        for (let k = 0; k < 3; k++) put(box(0.55, 0.4, 0.4, bagMat), cxr + (k - 1) * 0.6, 0.2, zb - 0.45);
+        accion(R, cxr, zb - 1.1, 'AGARRAR EL BOLSO ESCONDIDO', () => abrir(R, cxr, zb - 0.6, 3, Math.round(rand(2200, 3600) / 10) * 10, 'BOLSO', () => { R.bolsoAgu = true; if (!R.heist) startHeist('hit'); }), () => !R.bolsoAgu, 1.5);
+        ex.push({ rol: 'guard', rig: pesado, x: X(2.0), z: czr, face: faceTo(-dir, 0), hp: 7 }, { rol: 'guard', rig: pesado, x: X(1.9), z: za + 1.2, face: faceTo(-dir, 0), hp: 7 });
+      } else {
+        accion(R, px, pz + 1.0, 'REVISAR EL PLACARD', () => { R['plac' + n] = true; const m = Math.round(rand(250, 750) / 10) * 10; addMoney(m); sfx('cash'); pop('+$' + m, R.px, 2.3, R.pz, 'cash'); if (!R.heist) startHeist('hit'); }, () => !R['plac' + n], 1.3);
+        const frases = [['¡ESE ES MI DEPARTAMENTO!', '¡LLAMEN AL PORTERO!', '¡SOCORRO, VECINOS!'], ['¡ESTOY PAGANDO LAS EXPENSAS PARA ESTO!', '¡NO TENGO NADA, SOY JUBILADO!'], ['¡LLEVATE LA TELE PERO NO ME HAGAS NADA!', '¡VOY A LLAMAR AL CONSORCIO!']];
+        const cuantos = Math.random() < 0.25 ? 0 : Math.random() < 0.6 ? 1 : 2;
+        for (let k = 0; k < cuantos; k++) ex.push({ rol: 'oficinista', rig: () => randomRig(Math.random() < 0.15), x: X(2.2 + k * 0.9), z: czr + (k ? -0.8 : 0.5), face: k ? mira : faceTo(-dir, 0), frase: pick(frases) });
+      }
+    } else if (id === 'expensas') {   // la administración del consorcio: la plata de las expensas
+      escritorio(R, put, X(1.0), czr, rotEsc); armario(R, put, X(1.6), zb - 0.3, 1.8, 0, 0x7a808c);
+      caja(cxr, za + 0.5, Math.round(rand(1600, 2600) / 10) * 10, 'CAJA DE LAS EXPENSAS', 4.5);
+      if (Math.random() < 0.6) ex.push({ rol: 'oficinista', rig: () => staffRig(0x8a8494), x: X(1.9), z: czr, face: mira, frase: ['¡ESA ES LA PLATA DEL CONSORCIO!', '¡CON ESO ÍBAMOS A ARREGLAR EL ASCENSOR!'] });
     } else if (id === 'estudio') {   // escritorio, biblioteca y otra caja
       escritorio(R, put, X(1.0), czr, rotEsc); roomShelf(R, X(0.3), za + 1.6, Math.min(3, d - 1.6), 0.45, 2.2, -dir * PI / 2, GOODS.mansion);
       caja(cxr + dir * 0.6, zb - 0.6, Math.round(rand(2000, 3200) / 10) * 10, 'CAJA DEL ESTUDIO', 4);
@@ -7020,7 +7237,7 @@ function buildRoom(kind, sp) {
   for (let k = 0; k < B.clerks; k++) {
     const x = -W / 2 + (k + 0.5) * cw / B.clerks;
     R.clerkSpots.push({ x, z: cz - 0.95, face: PI });
-    put(box(0.46, 0.22, 0.36, mat(0x2b2838)), x + 0.4, 1.17, cz - 0.05); put(box(0.3, 0.12, 0.03, basic(0x5fd068)), x + 0.4, 1.36, cz + 0.12);
+    if (!B.hogar) { put(box(0.46, 0.22, 0.36, mat(0x2b2838)), x + 0.4, 1.17, cz - 0.05); put(box(0.3, 0.12, 0.03, basic(0x5fd068)), x + 0.4, 1.36, cz + 0.12); }
     if (B.bank || kind === 'cambio') {   // teller windows
       put(box(cw / B.clerks - 0.3, 1.1, 0.04, glassMat), x, 1.62, cz);
       put(box(0.08, 1.2, 0.08, mat(0xc9ccd2)), x - (cw / B.clerks) / 2 + 0.1, 1.66, cz);
@@ -7046,6 +7263,25 @@ function buildRoom(kind, sp) {
     put(box(1.6, 1.0, 1.2, mat(0x1d1b2e)), -W / 2 + 1.4, 0.5, D / 2 - 1.6); put(box(1.5, 0.05, 0.4, whiteMat), -W / 2 + 1.4, 1.03, D / 2 - 2.05); R.obs.push([-W / 2 + 0.6, -W / 2 + 2.2, D / 2 - 2.2, D / 2 - 1]);   // piano
     put(box(2.2, 2.4, 0.5, stoneMat), W / 2 - 1.6, 1.2, cz + 0.9); put(box(1.2, 0.9, 0.1, basic(0xff8a2a)), W / 2 - 1.6, 0.6, cz + 1.17); R.obs.push([W / 2 - 2.7, W / 2 - 0.5, cz + 0.65, cz + 1.15]);   // chimenea
     for (const sx of [-1, 1]) roomPlant(R, sx * (W / 2 - 0.6), D / 2 - 0.7);
+  } else if (B.hogar) {   // cocina-comedor de una casa: mesada con alacenas, mesa, sillón frente a la tele, alfombra y cuadros
+    backShelf();
+    const tela = mat(pick([0x5b6aa8, 0x7a5a3a, 0x3f6a5a, 0x8a3a4a])), sx0 = -W / 2 + Math.min(3.0, W / 2 - 2.0), sz = cz + 3.2;
+    put(box(0.95, 0.45, 2.3, tela), sx0, 0.23, sz); put(box(0.28, 0.9, 2.3, tela), sx0 + 0.45, 0.45, sz); R.obs.push([sx0 - 0.5, sx0 + 0.6, sz - 1.15, sz + 1.15]);
+    put(box(0.4, 0.5, 1.7, woodMat), -W / 2 + 0.25, 0.25, sz); R.obs.push([-W / 2, -W / 2 + 0.45, sz - 0.85, sz + 0.85]); put(box(0.06, 0.7, 1.25, basic(0x5b8bd9)), -W / 2 + 0.3, 1.0, sz);   // la tele
+    put(box(1.5, 0.02, 2.4, mat(pick([0x7a2a3a, 0x2f4a7a, 0xc9a070]))), (sx0 - W / 2) / 2 + 0.1, 0.012, sz);
+    const mx = W / 2 - 2.1; cobertura(R, put, mx, sz, 1.2, 1.9, 0.76, woodMat); put(box(1.1, 0.02, 1.8, mat(pick([0xf4f1ea, 0xd62828, 0x2bb3a3]))), mx, 0.775, sz);
+    for (const s of [-1, 1]) for (const t of [-0.5, 0.5]) put(box(0.4, 0.86, 0.4, mat(0x3a2a20)), mx + s * 0.9, 0.43, sz + t);
+    for (const [x, z, ry] of [[-W / 2 + 0.03, cz + 1.2, PI / 2], [W / 2 - 0.03, D / 2 - 1.4, -PI / 2], [-2.6, D / 2 - 0.03, PI]]) { const m = put(box(0.8, 0.6, 0.04, mat(pick([0x5b6aa8, 0xc9483a, 0x3f8c6a, 0xe0a63f]))), x, 1.8, z, ry); const f = box(0.9, 0.7, 0.02, mat(0x3a2a20)); f.position.z = -0.02; m.add(f); }
+    roomPlant(R, W / 2 - 0.6, D / 2 - 0.7);
+    if (kind !== 'casita') put(box(0.5, 0.3, 0.4, mat(0x2a2633)), ccx - cw / 2 + 0.6, 1.2, cz);   // la radio en la mesada
+  } else if (kind === 'edificio') {   // el palier: portería, buzones, ascensor (que no anda) y un banco para esperar
+    wallSign('PORTERÍA', '#2a2633', '#e8c766', 2.4);
+    for (let a = 0; a < 5; a++) for (let b = 0; b < 3; b++) put(box(0.04, 0.26, 0.4, mat(b % 2 ? 0x9aa3ad : 0xc9ccd2)), -W / 2 + 0.03, 1.1 + b * 0.32, cz + 1.4 + a * 0.46);   // buzones
+    banco(R, put, -W / 2 + 2.2, D / 2 - 1.2, 2.6); roomPlant(R, -W / 2 + 0.6, D / 2 - 0.6); roomPlant(R, W / 2 - 0.6, D / 2 - 0.6);
+    for (const s of [-1, 1]) put(box(0.05, 2.3, 0.85, mat(0xb8bcc4)), W / 2 - 0.03, 1.15, cz + 2.6 + s * 0.45);
+    put(box(0.05, 0.3, 1.2, labelMat('NO FUNCIONA', '#d62828', '#ffffff')), W / 2 - 0.06, 2.65, cz + 2.6);
+    put(box(2.2, 0.02, D / 2 - cz - 1, mat(0x7a2a3a)), 0, 0.012, (D / 2 + cz) / 2 + 0.3);
+    R.aguantadero = Math.random() < 0.3 ? 1 + ((Math.random() * 5) | 0) : 0;
   } else if (kind === 'restaurante') {   // salón grande y elegante: barra de vinos, mesas con mantel y velas, plantas y una alfombra al medio
     backShelf(); wallSign('RESTAURANTE', B.sign[0], B.sign[1], 3.4);
     const alf = put(box(2.4, 0.02, D - 3.2, mat(0x7a2a3a)), 0, 0.012, cz + (D / 2 - cz) / 2 + 0.6);
@@ -7289,7 +7525,7 @@ function enterBiz(s) {
   player.h = 0; player.yaw = player.aim = R.porAtras ? PI : 0; camYaw = player.yaw; camLook = 0; shootHeld = false;
   player.rig.g.position.set(R.px, 0, R.pz); player.rig.g.rotation.y = player.yaw;
   while (bullets.length) scene.remove(bullets.pop().m);
-  for (const c of R.clerkSpots) roomActor(R, staffRig(B.uni), 'clerk', c.x, c.z, c.face);
+  for (const c of R.clerkSpots) roomActor(R, B.hogar ? randomRig(Math.random() < 0.2) : staffRig(B.uni), 'clerk', c.x, c.z, c.face);
   R.guardSpots.forEach(c => roomActor(R, guardRig(!!B.gArm), 'guard', c.x, c.z, c.face));
   const n = Math.round(rand(B.cust[0], B.cust[1])), spots = R.browse.slice().sort(() => Math.random() - 0.5);
   for (let k = 0; k < n && k < spots.length; k++) { const p = spots[k], a = roomActor(R, randomRig(Math.random() < 0.15), 'customer', p.x, p.z, rand(0, 6.28)); a.tx = p.x; a.tz = p.z; }
@@ -7368,7 +7604,7 @@ function startHeist(cause) {
   for (const a of R.actors) {
     if (a.st === 'ko') continue;
     if (a.role === 'clerk') {
-      if (!guarded && Math.random() < B.brave * (aimed ? 0.3 : 1)) { hold(a.rig, 'bate'); setSt(a, 'fight'); a.speed = 1.5; say(a, ['¡ACÁ NO, CHORRO!', '¡ANDATE DE MI NEGOCIO!']); }
+      if (!guarded && Math.random() < B.brave * (aimed ? 0.3 : 1)) { hold(a.rig, 'bate'); setSt(a, 'fight'); a.speed = 1.5; say(a, R.B.hogar ? ['¡EN MI CASA NO, CHORRO!', '¡ANDATE DE MI CASA!', '¡CON MI FAMILIA NO TE METÉS!'] : ['¡ACÁ NO, CHORRO!', '¡ANDATE DE MI NEGOCIO!']); }
       else { setSt(a, 'handsup'); say(a, ['¡NO ME HAGAS NADA!', '¡TOMÁ, LLEVATE TODO!', '¡TRANQUILO, TRANQUILO!']); }
     } else if (a.role === 'guard') { setSt(a, B.gArm ? 'fight' : 'shoot'); a.speed = 1.6; say(a, ['¡ALTO! ¡SEGURIDAD!', '¡TIRÁ EL ARMA!']); }
     else if (a.role === 'oficinista') { if (a.frase) say(a, a.frase); else if (a.intendente) say(a, ['¡ESA PLATA ES DEL PUEBLO! ...BAH, MÍA xD', '¡NO SABE CON QUIÉN SE METE!']); setSt(a, Math.random() < 0.6 ? 'down' : 'flee'); a.exitX = rand(-0.5, 0.5); }
@@ -8333,11 +8569,12 @@ function updatePlayer(dt) {
     for (const a of aircraft) { const d = Math.hypot(a.x - player.x, a.z - player.z); if (d < nad && a.y - hgt(a.x, a.z) < 0.5) { nad = d; na = a; } }
     let nearBiz = null;
     for (const s of bizSpots) if (Math.hypot(s.x - player.x, s.z - player.z) < 2.6) nearBiz = s;
-    const cm = ctxMision();
+    const cm = ctxMision(), cf = !cm && !nearShop && !nearBiz ? ctxFeria() : null;
     if (cm) setCtx(cm[0], cm[1]);
     else if (nearShop) setCtx('ENTRAR A LA ARMERÍA', openShop);
     else if (nearBiz && nearBiz.trasera) setCtx(nearBiz.abierta ? 'ENTRAR POR ATRÁS' : 'FORZAR LA PUERTA DE ATRÁS', nearBiz.abierta ? () => enterBiz(nearBiz) : () => forzarTrasera(nearBiz));
     else if (nearBiz) setCtx(BIZ[nearBiz.kind].enter, () => enterBiz(nearBiz));
+    else if (cf) setCtx(cf[0], cf[1]);
     else if (player.gun && restoCerca()) { const T = restoCerca(); setCtx('ROBAR LA CAJA DE LA BARRA', () => robarCajaResto(T)); }
     else if (player.gun && terrazaCerca()) { const T = terrazaCerca(); setCtx('¡ARRIBA LAS MANOS! (ROBAR LA MESA)', () => robarMesa(T)); }
     else if (na) setCtx('SUBIR: ' + AIR[na.type].name.toUpperCase(), () => enterAir(na));
@@ -8507,7 +8744,7 @@ function frame(now) {
     const alive = peds.filter(p => p.state !== 'ko').length;
     const busy = curZone === 'paseo';
     if (spawnT <= 0 && alive < (busy ? 26 : 16)) { if (enSierra(player.x, player.z)) spawnAldeanos(); else if (Math.random() < 0.16) spawnChat(); else spawnPed(); spawnT = Math.max(0.8, 2.2 - elapsed * 0.01) * rand(0.7, 1.3) * (busy ? 0.3 : 1); }   // más gente en la calle
-    updateTerrazas(); updateAmbienteLocales(dt);
+    updateTerrazas(); updateFerias(dt); updateAmbienteLocales(dt);
     itemT -= dt * (player.walking ? 1 : 0.3);
     if (itemT <= 0 && pickups.length < 4) { spawnPickup(); itemT = rand(9, 16); }
     const zt = zonaDe(player.x, player.z), turfNow = zt ? zt[0] : null;

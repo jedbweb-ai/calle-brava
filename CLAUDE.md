@@ -129,6 +129,17 @@ Cosas nuevas y dónde están: rampas del parque y `hRampa`/`hRestoLoma` cerca de
   municipalidad $5000–7500 (20 s) y la central $9000–13000 (24 s), bancos $5000–7000 / $8500–12000 / $16000–23000 (18/22/28 s). `BIZ[k].pay` = segundos que tarda en soltar todo mientras estés cerca del cajero.
   Pegar o APUNTAR arranca el asalto; cajeros pagan mientras estés cerca; clientes se tiran, huyen (pueden llamar a la policía) o pelean; guardias disparan.
   Alarma según `BIZ[kind].alarm` → llegan policías adentro; al salir: búsqueda, o sospecha + patrullero despachado al local. Local robado cerrado 150 s.
+- **Viviendas para entrar** (`VIVIENDA`, `viviendaOf(i, j)`, `puertasDe` = `bizesDe` + la vivienda; `makeBlock` usa `puertasDe`, el mapa grande sigue con `bizesDe`): el 74 % de las cuadras tiene, en una cara sin locales, una puerta de vivienda (~140 en total):
+  `edificio` en centro/torres/paseo, `casa` en barrio, `casita` en casitas, `depto` en los monoblocks. La entrada la arma `buildPortal(sg, kind, banda)` (portal con marquesina y portero eléctrico, portoncito con buzón y cartel "FLIA. …", o pórtico de monoblock).
+  Son `BIZ` comunes (se roban igual que un local) con banderas: `hogar` (casa/casita/depto: el "cajero" es el dueño de casa con ropa común, sin caja registradora, frases de casa, `brave` alto), `paso` (edificio: pasar detrás del mostrador no es zona privada) y `vecinos`.
+  Adentro: casas = cocina-comedor (mesada con alacenas, mesa, sillón y tele) + pasillo con dormitorio (`CAJA DE LOS AHORROS`, a veces alguien durmiendo), baño y, en `casa`, pieza de los chicos (`ROMPER LA ALCANCÍA`).
+  Edificio = palier con portero, buzones y ascensor roto + pasillo en L (público) con 5 departamentos `dep1..dep5` (vecinos, `REVISAR EL PLACARD` $250–750) y la administración (`CAJA DE LAS EXPENSAS`); el 30 % tiene un **aguantadero** (`R.aguantadero` = número de depto: dos pesados con pistola y `AGARRAR EL BOLSO ESCONDIDO` $2200–3600).
+  Meterse en un depto o en la parte de atrás de una casa dispara el `seguirPrivado` de siempre (el vecino te sigue y llama a la policía). En el minimapa son una casita color crema.
+- **Ferias en las plazas** (sección "ferias", antes de `buildPlaza`: `feriaEn(i, j)`, `buildFeria`, `ferias`, `updateFerias`, `ctxFeria`, `comprarPuesto`, `robarPuesto`): en el 65 % de las plazas chicas, en la plaza grande `(1,-6)` y en el parque `(-1,4)`.
+  8 puestos (`FERIA_TIPOS`) en dos filas que miran al camino del medio, banderines y cartel "FERIA DE LA PLAZA"; un feriante por puesto (`p.feriante`) y 6–9 personas que van de puesto en puesto del mismo lado de la fuente (`p.feriaLado`), con pregones y regateos.
+  **De frente** al puesto: comprar (fruta/tortas fritas +1♥, picada +2♥, chori vida llena, ropa nueva $150 = cambia el color y te limpia si buscado ≤ 1, arma de mano usada, rifa con premio, un cargador para el arma de la mano).
+  **Por atrás**, al lado del feriante: `ROBAR LA CAJA DEL PUESTO` ($120–340; te la da, huye o te encara con un palo; 35 % de los otros feriantes se meten); suma búsqueda y la feria no se vuelve a llenar por 90 s.
+  Los puestos chocan (`yardObs` de esa cuadra, usado en la rama de plaza de `clampWalk` y `solidAt`). En las plazas con feria no van los dos bancos del camino ni dos árboles.
 - **Callejones** (`alleyOf`, `lotRects`): la cara de cada edificio que mira al callejón usa `alleyWallMat(h, ancho, v)` (vía `conCallejon(mats, L, alley, h)`, índices de la caja 0 +x, 1 −x, 4 +z, 5 −z) en centro, paseo y microcentro: pared gris gastada, planta baja de piedra, pocas ventanas chicas (algunas con reja), balconcitos de hierro con macetas, escaleras de incendio en zigzag, caños, aires, ropa colgada, puerta de servicio de chapa y algún garabato. Sin negocios ni balcones de calle.
 - **Predios caminables** (iglesia, hospital, escuela, bancos, nafta, súper, zona industrial y patios del puerto): solo bloquea lo que tiene volumen (`lotObs`).
   Industrial y puerto se arman al azar, así que sus obstáculos (galpones, contenedores, tanques, chimeneas, cercas) se guardan en `yardObs` al construir la cuadra.
@@ -227,6 +238,9 @@ de esquinas muy juntas se pisaban. **Plan acordado:** agrandar esta ciudad de a 
 De esa rama se pueden reusar ideas (relieve con sierra y lago, autopistas elevadas con `nivel`, nombres de barrio en el cartel, mapa grande pintado en canvas, recorridos de policía por calle), no el mapa.
 
 ## Pendiente / ideas acordadas para más adelante
+
+- [ ] **Seguir con "más lugares para interactuar"** (pedido del 2/12/2026; ya se hizo: ferias, edificios con departamentos, casas, casitas y monoblocks). Ideas que quedaron: mostrar ferias y viviendas en el mapa grande, que se pueda comprar en los locales (hoy solo robar), varios pisos en los edificios, mansiones y casas del Pueblo del Valle con la misma lógica, más variedad de fachadas/edificios, gente haciendo cosas en las plazas sin feria (músicos, ajedrez, chicos jugando).
+- [ ] No probado a mano (solo pruebas automáticas): ferias y viviendas en celular real (rendimiento con ~16 personas más por feria), tiroteo dentro de un aguantadero, feriantes enojados persiguiéndote, que los peatones de la feria no se traben con los puestos.
 
 - [ ] **Helicóptero divertido:** hoy solo se lo pierde metiéndose en callejones. Pensar formas de escapar o pelearlo (esconderse bajo techos/túneles, derribarlo, que se vaya tras un tiempo, etc.).
 - [ ] **Dificultad de la policía:** seguir afinando con juego real (ya se bajó la velocidad de patrulleros).
