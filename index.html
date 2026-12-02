@@ -2715,11 +2715,11 @@ function bandaSuena(dt, vol, solo) {   // una vuelta de 16 pasos a ~136 pulsos p
   bandaT -= dt; if (bandaT > 0) return; bandaT += 0.11; if (bandaT < -0.3) bandaT = 0; const k = bandaPaso++ % 16;
   try {
     const vb = solo === 'bateria' ? 0 : vol, vj = solo === 'bajo' ? 0 : vol, vg = solo === 'guitarra' ? 0 : vol;   // el instrumento que tocás vos, la banda lo deja de tocar
-    if (k % 4 === 0) tone('sine', 120, 42, 0.16, 0.5 * vb);
-    if (k % 8 === 4) noise(1900, 0.11, 0.3 * vb);
-    if (k % 2 === 0) noise(7500, 0.03, 0.08 * vb, 'highpass');
-    if (BAJO_N[k]) tone('triangle', BAJO_N[k], BAJO_N[k], 0.2, 0.3 * vj);
-    if (VIOLA_N[k]) { tone('sawtooth', VIOLA_N[k], VIOLA_N[k] * 0.995, 0.16, 0.07 * vg); tone('square', VIOLA_N[k] * 1.5, VIOLA_N[k] * 1.5, 0.12, 0.03 * vg); }
+    if (vb && k % 4 === 0) parche('bombo', 0.55 * vb);
+    if (vb && k % 8 === 4) parche('redo', 0.4 * vb);
+    if (vb && k % 2 === 0) noise(7500, 0.03, 0.08 * vb, 'highpass');
+    if (vj && BAJO_N[k]) notaBajo(BAJO_N[k], 0, 0.2, 0.42 * vj);
+    if (vg && VIOLA_N[k]) notaViola(VIOLA_N[k] / 2, 0, 0.2, 0.13 * vg, true);
   } catch (e) {}
 }
 /* recital en el parque (la cuadra (0, 4) del parque central): escenario con techo, banda tocando y un montón de gente saltando */
@@ -4548,6 +4548,41 @@ function tone(type, f0, f1, dur, vol, when = 0) {
   o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
   g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
   o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + dur + 0.02);
+}
+/* instrumentos de la banda. Bajo eléctrico: sierra + cuadrada + sub por un pasabajos que se cierra (el "plum"). Guitarra eléctrica: dos sierras
+   desafinadas (y la quinta, si es acorde) por una distorsión, con vibrato en las notas largas (el "bim" de un punteo). Parches de batería aparte. */
+let curvaDist = null;
+function notaBajo(f, when = 0, dur = 0.42, vol = 0.9) {
+  const t = ac.currentTime + when, fl = ac.createBiquadFilter(), g = ac.createGain();
+  fl.type = 'lowpass'; fl.Q.value = 7; fl.frequency.setValueAtTime(Math.min(2400, f * 14), t); fl.frequency.exponentialRampToValueAtTime(Math.max(160, f * 2.2), t + dur * 0.55);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.008); g.gain.exponentialRampToValueAtTime(vol * 0.45, t + 0.14); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  for (const [tipo, mult, gan, det] of [['sawtooth', 1, 0.6, 0], ['square', 1, 0.3, -7], ['sine', 0.5, 0.7, 0], ['triangle', 2, 0.25, 4]]) {
+    const o = ac.createOscillator(), og = ac.createGain(); o.type = tipo; o.frequency.setValueAtTime(f * mult * 1.03, t); o.frequency.exponentialRampToValueAtTime(f * mult, t + 0.05); o.detune.value = det; og.gain.value = gan;
+    o.connect(og); og.connect(fl); o.start(t); o.stop(t + dur + 0.05);
+  }
+  fl.connect(g); g.connect(ac.destination);
+}
+function notaViola(f, when = 0, dur = 0.45, vol = 0.4, acorde = false) {
+  if (!curvaDist) { curvaDist = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = i / 512 - 1; curvaDist[i] = Math.tanh(x * 9) * 0.9 + Math.sin(x * 3) * 0.1; } }
+  const t = ac.currentTime + when, pre = ac.createGain(), ws = ac.createWaveShaper(), lp = ac.createBiquadFilter(), hp = ac.createBiquadFilter(), pk = ac.createBiquadFilter(), g = ac.createGain();
+  ws.curve = curvaDist; ws.oversample = '2x'; pre.gain.value = 0.9;
+  lp.type = 'lowpass'; lp.frequency.value = 3800; lp.Q.value = 0.7; hp.type = 'highpass'; hp.frequency.value = 140; pk.type = 'peaking'; pk.frequency.value = 1500; pk.gain.value = 7; pk.Q.value = 1.2;
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.006); g.gain.setValueAtTime(vol * 0.85, t + dur * 0.6); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  const lfo = dur > 0.5 ? ac.createOscillator() : null, lg = lfo ? ac.createGain() : null;
+  if (lfo) { lfo.frequency.value = 5.6; lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(f * 0.012, t + 0.3); lfo.connect(lg); lfo.start(t); lfo.stop(t + dur + 0.05); }
+  for (const [mult, gan, det] of acorde ? [[1, 0.5, -6], [1, 0.5, 6], [1.5, 0.45, 0], [2, 0.35, 3]] : [[1, 0.6, -5], [1, 0.6, 5], [2, 0.15, 0]]) {
+    const o = ac.createOscillator(), og = ac.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f * mult * 0.985, t); o.frequency.exponentialRampToValueAtTime(f * mult, t + 0.03); o.detune.value = det; og.gain.value = gan;
+    if (lg) lg.connect(o.frequency); o.connect(og); og.connect(pre); o.start(t); o.stop(t + dur + 0.05);
+  }
+  pre.connect(ws); ws.connect(hp); hp.connect(pk); pk.connect(lp); lp.connect(g); g.connect(ac.destination);
+}
+function parche(q, vol = 1) {   // bombo, redoblante, platillo o tom, con cuerpo
+  const t = ac.currentTime, ruido = (freq, dur, v, tipo, Q = 0.8) => { const sr = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); sr.buffer = noiseBuf; sr.loop = true; f.type = tipo; f.frequency.value = freq; f.Q.value = Q; g.gain.setValueAtTime(v * vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur); sr.connect(f); f.connect(g); g.connect(ac.destination); sr.start(t, Math.random() * 0.2); sr.stop(t + dur + 0.03); };
+  const golpe = (tipo, f0, f1, dur, v) => { const o = ac.createOscillator(), g = ac.createGain(); o.type = tipo; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur * 0.7); g.gain.setValueAtTime(v * vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur); o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + dur + 0.03); };
+  if (q === 'bombo') { golpe('sine', 165, 42, 0.32, 1.0); golpe('triangle', 90, 45, 0.12, 0.5); ruido(1800, 0.02, 0.35, 'lowpass'); }
+  else if (q === 'redo') { ruido(3200, 0.2, 0.75, 'bandpass', 0.6); ruido(7000, 0.12, 0.35, 'highpass'); golpe('triangle', 235, 170, 0.11, 0.55); }
+  else if (q === 'plato') { ruido(8500, 0.9, 0.5, 'highpass'); ruido(5200, 0.5, 0.3, 'bandpass', 2); golpe('square', 5400, 5200, 0.06, 0.05); }
+  else { golpe('sine', 260, 115, 0.34, 0.9); golpe('triangle', 390, 180, 0.1, 0.3); ruido(900, 0.04, 0.2, 'lowpass'); }
 }
 function noise(freq, dur, vol, kind = 'lowpass') {
   const t = ac.currentTime, s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
@@ -8025,7 +8060,7 @@ function buildRoom(kind, sp) {
     put(box(5, 0.9, 0.06, labelMat('EN VIVO', '#f28ab2', '#1d1b2e')), scx, 3.05, sz0 - 0.24); put(box(sx1 - sx0, 0.12, 0.12, mat(0x8a8494)), scx, H - 0.25, sz1 - 0.6);
     for (let k = 0; k < 8; k++) put(box(0.3, 0.26, 0.3, basic([0xf28ab2, 0xffc93c, 0x2bb3a3, 0x5b8bd9, 0xef5a3c][k % 5])), sx0 + 1 + k * (sx1 - sx0 - 2) / 7, H - 0.42, sz1 - 0.6);
     R.inst = I; R.bandaViva = true;
-    for (const [que, nom, dz] of [['guitarra', 'LA GUITARRA', 0.7], ['bajo', 'EL BAJO', 0.7], ['bateria', 'LA BATERÍA', -0.75]]) accion(R, I[que][0] + (que === 'bateria' ? 0 : 0.7), I[que][1] + dz, 'TOCAR ' + nom, () => tocarInstrumento(R, que), que === 'bateria' ? () => !bateriaOn : null, 1.2);
+    for (const [que, nom, dz] of [['guitarra', 'LA GUITARRA', 0.7], ['bajo', 'EL BAJO', 0.7], ['bateria', 'LA BATERÍA', -0.75]]) accion(R, I[que][0] + (que === 'bateria' ? 0 : 0.7), I[que][1] + (que === 'bateria' ? 1.75 : dz), 'TOCAR ' + nom, () => tocarInstrumento(R, que), que === 'bateria' ? () => !bateriaOn : null, que === 'bateria' ? 2.7 : 1.3);
     R.extras.push({ rol: 'oficinista', rig: () => randomRig(Math.random() < 0.3), x: I.guitarra[0], z: I.guitarra[1] - 0.6, face: PI, banda: 'guitarra', frase: ['¡LA VIOLA NO!', '¡ES UNA RÉPLICA, NO VALE NADA! ...CREO'] },
       { rol: 'oficinista', rig: () => randomRig(false), x: I.bajo[0], z: I.bajo[1] - 0.6, face: PI, banda: 'bajo', frase: ['¡NADIE SE ACUERDA DEL BAJISTA HASTA QUE HAY UN ROBO!'] },
       { rol: 'oficinista', rig: () => randomRig(Math.random() < 0.4), x: I.bateria[0], z: I.bateria[1], face: PI, banda: 'bateria', frase: ['¡LOS PLATILLOS SON PRESTADOS!', '¡YO SOLO TOCO LA BATERÍA!'] },
@@ -8185,13 +8220,15 @@ function updateBandaSala(R, dt) {
   if (bateriaOn) { if (room !== bateriaR || state !== 'inside') cerrarBateria(); else { const pr = player.rig, g2 = bateriaGolpe > 0; bateriaGolpe -= dt; pr.armL.rotation.x = -1.15 + (g2 && bateriaMano ? 0.7 : 0); pr.armR.rotation.x = -1.15 + (g2 && !bateriaMano ? 0.7 : 0); pr.armL.rotation.z = 0.2; pr.armR.rotation.z = -0.2; } }
 }
 /* tocar los instrumentos (con o sin robo): el bajo hace "plum plum plum", la guitarra un punteo "bim bim bim" y la batería abre un minijuego */
-const RIFF_BAJO = [82, 82, 98, 82, 110, 98, 82, 73], RIFF_VIOLA = [330, 392, 440, 494, 440, 392, 494, 587];
+const RIFF_BAJO = [[82, 0.26], [82, 0.26], [123, 0.26], [82, 0.26], [98, 0.26], [110, 0.26], [123, 0.26], [98, 0.5]];   // [nota, cuánto dura] — "plum plum plum"
+const RIFF_VIOLA = [[165, 0.34, 1], [330, 0.15], [392, 0.15], [440, 0.15], [494, 0.15], [587, 0.15], [659, 0.15], [587, 0.15], [494, 0.15], [659, 1.0]];   // un acorde y el punteo, con la última nota larga
 function tocarInstrumento(R, que) {
   if (que === 'bateria') { abrirBateria(R); return; }
-  initAudio(); R.tocaT = que === 'bajo' ? 2.1 : 1.5; R.tocaQue = que;
+  initAudio(); R.tocaT = que === 'bajo' ? 2.6 : 2.8; R.tocaQue = que;
   if (ac && settings.sound) try {
-    if (que === 'bajo') RIFF_BAJO.forEach((f, k) => { tone('triangle', f * 1.02, f, 0.2, 0.5, k * 0.24); tone('sine', f / 2, f / 2, 0.22, 0.35, k * 0.24); });
-    else RIFF_VIOLA.forEach((f, k) => { tone('sawtooth', f * 1.01, f, 0.13, 0.11, k * 0.17); tone('square', f * 2, f * 2, 0.07, 0.035, k * 0.17); tone('triangle', f, f, 0.16, 0.12, k * 0.17); });
+    let t = 0;
+    if (que === 'bajo') for (const [f, d] of RIFF_BAJO) { notaBajo(f, t, d * 1.5, 1.0); t += d; }
+    else for (const [f, d, ac2] of RIFF_VIOLA) { notaViola(f, t, d * (d > 0.5 ? 1 : 1.6), 0.5, !!ac2); t += d; }
   } catch (e) {}
   pop(que === 'bajo' ? '♪ PLUM PLUM PLUM PLUM ♪' : '♪ BIM BIM BIM BIM ♪', R.px, 2.9, R.pz, 'got');
   const m = R.actors.find(a => a.banda === que && a.st === 'idle'); if (m && !R.heist && Math.random() < 0.4) setTimeout(() => { if (room === R) roomSay(m, ['¡EY! ...BUENO, DALE, TOCÁ UNA', '¡NO ME LA DESAFINES!', '¡MIRÁ QUE SALE CARA, EH!']); }, 500);
@@ -8203,10 +8240,7 @@ const BAT = { plato: ['▲', 'PLATILLO', '#e8c766'], redo: ['◀', 'REDOBLANTE',
 function golpeBateria(q) {
   initAudio(); bateriaGolpe = 0.12; bateriaMano = !bateriaMano; bateriaN++;
   if (ac && settings.sound) try {
-    if (q === 'plato') { noise(9000, 0.4, 0.22, 'highpass'); noise(5500, 0.25, 0.14, 'bandpass'); }
-    else if (q === 'redo') { noise(2400, 0.14, 0.45); tone('triangle', 200, 150, 0.09, 0.25); }
-    else if (q === 'bombo') { tone('sine', 130, 38, 0.22, 0.8); noise(350, 0.05, 0.25); }
-    else { tone('sine', 230, 120, 0.24, 0.55); noise(900, 0.05, 0.12); }
+    parche(q, 1);
   } catch (e) {}
   const b = bateriaUI && bateriaUI.querySelector('[data-b="' + q + '"]'); if (b) { b.style.transform = 'scale(0.88)'; b.style.filter = 'brightness(1.5)'; setTimeout(() => { b.style.transform = ''; b.style.filter = ''; }, 90); }
   const R = bateriaR; if (R && room === R && !R.heist && bateriaN % 12 === 0) { const pub = R.actors.filter(a => a.role === 'customer' && a.st === 'browse'); if (pub.length) roomSay(pick(pub), ['¡DALE, BATERO!', '¡QUÉ REDOBLE!', '¡BRAVO!', '¡OTRA, OTRA!']); }
