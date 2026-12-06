@@ -69,7 +69,10 @@ Cosas nuevas y dónde están: rampas del parque y `hRampa`/`hRestoLoma` cerca de
 
 - **Controles a pie (estilo GTA):** la cámara manda. Arrastrar gira `player.aim` (continuo); se camina hacia donde mira la cámara.
   ▲ a pie: mantener = caminar (toque corto = unos pasos, `input.fwd`), dos toques rápidos = caminar solo (`player.walking`), otro toque frena (`fwdPress`); en auto/avión ▲ sigue siendo toggle de acelerador. W igual en teclado.
-  ▼ caminar atrás mientras se mantiene (en auto: freno/marcha atrás), ◀ ▶ de costado (6,3 m/s), doble toque gira 90° alineado a la calle.
+  ▼ caminar atrás mientras se mantiene (en auto: freno/marcha atrás), ◀ ▶ de costado.
+  **Movimiento con inercia y correr (6/12/2026):** `moverPie(dt, on, vAdel, vLado, vAtras)` lleva `player.vf`/`player.vs` hacia la velocidad pedida (acelera y frena suave, en diagonal × 0,8) y `posePie` anima las piernas también de costado; lo usan `updatePlayer` y `updateRoomPlayer`.
+  **Shift = correr** (`input.run`, × 1,55 adelante, × 1,35 de costado; solo teclado, en celular no hay botón todavía). De costado 6,2 m/s en la calle y 4,6 adentro.
+  **Se sacó el giro de las esquinas** (pedido de la persona): ya no existe el doble toque en ◀ ▶ que giraba 90° ni el tirón hacia la calle (`player.pull`) ni sus carteles; se gira solo con la cámara.
   `player.h` es solo la dirección cardinal derivada (la usan spawns y lógica de calles). Mira `#aim` = punto a 14 m al frente; tiros y golpes van ahí.
   En auto/avión arrastrar es mirada libre (`camLook`) que vuelve sola (con arma de fuego tarda 2,5 s en volver).
 - **Mouse en la compu** (después del bloque de arrastre, `DESKTOP`, `lockMouse`, `syncMouseLock`): solo si `(hover: hover) and (pointer: fine)`. Pointer lock: el mouse queda tomado al tocar JUGAR / SEGUIR JUGANDO / cualquier clic mientras se juega, y mover gira la cámara sin clic (`movementX · 0,0032`, se ignoran saltos > 250 px) × `settings.mouseSens` (barra "Sensibilidad del mouse" en Opciones, 0,3–3, solo en compu).
@@ -187,6 +190,9 @@ Cosas nuevas y dónde están: rampas del parque y `hRampa`/`hRestoLoma` cerca de
   choques entre autos (`(fuerza-3)·3`, repartido por peso), paredes (`(fuerza-5)·2`) y postes (6). Bajo 50 % humo gris, bajo 25 % negro; en 0 `explodeCar`:
   radio 6,5 m, desmaya gente, lastima al jugador (2–3 corazones), voltea árboles/faroles, empuja y daña autos cercanos (explosiones en cadena), queda carcasa negra en llamas que no se puede usar.
   Si lo causó el jugador, suma búsqueda. Manejando, el cartel de arriba muestra "DAÑO x %".
+- **Llamadas de testigos mejoradas (6/12/2026):** el que llama levanta UNA mano con el celular a la oreja (`POSE_TEL`, pantalla prendida) y arriba de la cabeza tiene un ícono (`iconoDe`: 911 azul = policía, cruz roja = ambulancia; sprite pintado en canvas). La llamada dura `LLAMADA` = 4,2 s.
+  Si le pegás o lo desmayás mientras habla, se corta (`cortarLlamada`, "¡LLAMADA CORTADA!"): la policía no se entera y la ambulancia no viene (`E.caller`, `p.llamadaOk`; otro testigo puede llamar después). La ambulancia se pide antes (desmayado hace 1,8 s, antes 4) y más seguido (75 %), así suele haber uno llamando al 911 y otro a la ambulancia a la vez.
+- **Pandilleros:** el 16 % lleva metralleta (`rig.metra` en `gangRig`, tira en ráfagas) y al desmayarse siempre sueltan algo, como la policía: su arma (pistola 55 % / metralleta 70 %) o una caja de balas.
 - **Llamadas por celular** (sección "phone calls"): un NPC que llama se queda quieto con la mano en la oreja (`p.phone`, celular en `armR`) y dice la frase en globo.
   Ambulancia: si hay un desmayado hace más de 4 s cerca del jugador, el 60 % de las veces alguien llama; llega una ambulancia (`state 'medic'`, para en el carril del lado del herido),
   bajan dos enfermeros (`medicRig`, `p.medic`), se arrodillan y hacen RCP 4,5 s: 60 % se levanta ("¡ME SALVARON!"), 40 % no ("UY... ESTE ESTÁ MUERTO", `p.muerto`). Después van caminando al siguiente desmayado a menos de 45 m de la ambulancia ("¡HAY OTRO MÁS!"), uno por uno hasta que no quede nadie; al final se llevan a todos los que no se salvaron (`E.muertos`). Pausa de 20–35 s entre llamadas (ver "Varias ambulancias").

@@ -253,7 +253,7 @@ body.menu-open #hud,body.menu-open #controls,body.menu-open #hint,body.menu-open
     <div class="legend">
       <span class="chip m">▲</span><span>Mantenelo apretado para caminar (un toque corto da unos pasos). Dos toques rápidos: caminás solo; otro toque frena. Siempre vas hacia donde mira la cámara. Manejando, un toque acelera o suelta</span>
       <span class="chip m">▼</span><span>Caminar para atrás mientras lo mantenés apretado. Manejando, frena y da marcha atrás</span>
-      <span class="chip m">◀ ▶</span><span>Moverte de costado. Dos toques rápidos en ◀ giran a la izquierda; dos en ▶, a la derecha</span>
+      <span class="chip m">◀ ▶</span><span>Moverte de costado (para girar, arrastrá la pantalla)</span>
       <span class="chip m">MIRA</span><span>Arrastrá el dedo sobre la pantalla para girar la cámara (en la compu el juego toma el mouse: lo movés y gira, sin hacer clic; Esc lo suelta): el personaje gira con ella y la mira del centro marca adónde van los tiros y los golpes. Manejando, arrastrar solo mira a los costados</span>
       <span class="chip p">PIÑA</span><span>Golpe rápido. Con un arma en la mano, la usás</span>
       <span class="chip m">DISPARAR</span><span>Con pistola o metralleta. Manejando también: sacás el arma por la ventana y tirás hacia la mira; arrastrá la pantalla para apuntar a los costados o para atrás. Si tenés pistola y metralleta, el botón chico de arriba (o la Q) cambia de una a otra; cada una guarda sus balas. En la armería hay fusiles, bazuca, granadas y granadas de humo; las granadas se tiran hacia la mira</span>
@@ -271,7 +271,7 @@ body.menu-open #hud,body.menu-open #controls,body.menu-open #hint,body.menu-open
       <span class="chip c">TRABAJOS</span><span>Subite a un taxi o a una ambulancia (hay una en cada hospital) y te ofrecen un turno. Seguí la flecha y la luz amarilla, frená al lado de la persona para que suba y llevala a destino antes de que se acabe el tiempo. En el taxi, si llegás rápido y sin chocar, hay propina. Con el pasajero arriba, pasar raspando gente, autos, árboles o postes sin tocarlos te da plata extra (y combo). Si te persigue la policía, el viaje paga mucho más</span>
     </div>
     <p>La ciudad: microcentro al este, paseo turístico y el puerto al sudeste, zona industrial más allá, barrios y aeropuerto al oeste, mansiones en la loma al norte, la playa al sur. Pasando la loma está la sierra: el Pueblo del Valle (con un almacén para robar), el lago, un bosque cerrado con senderos y un camping, y el Cerro Alto con el mirador. Su ruta es un circuito que sale y vuelve a la ciudad: ideal para picadas y para escaparte de la policía. Dos autopistas la cruzan. Tocá el minimapa (o la tecla M) para ver el mapa completo.</p>
-    <span class="keys">Teclado: W caminar (mantener; dos toques: solo) / acelerar · S atrás/freno · Q cambiar de arma · A D o ← → costado y volante (dos toques: girar) · mouse: mirar y apuntar sin hacer clic (Esc lo suelta y pausa) · clic izquierdo disparar (sin arma de fuego: piña) · clic derecho patada · clic de la rueda piña · J piña (auto: freno, avión: subir) · K patada (avión: bajar) · E entrar o salir · F subir/bajar · L disparar · R recargar · P pausa</span>
+    <span class="keys">Teclado: W caminar (mantener; dos toques: solo) / acelerar · Shift correr · S atrás/freno · Q cambiar de arma · A D o ← → costado y volante · mouse: mirar y apuntar sin hacer clic (Esc lo suelta y pausa) · clic izquierdo disparar (sin arma de fuego: piña) · clic derecho patada · clic de la rueda piña · J piña (auto: freno, avión: subir) · K patada (avión: bajar) · E entrar o salir · F subir/bajar · L disparar · R recargar · P pausa</span>
     <button id="helpBack" class="big">ENTENDIDO</button>
   </div>
 </div>
@@ -3740,7 +3740,7 @@ const faceTo = (fx, fz) => Math.atan2(-fx, -fz);
 const player = {
   rig: makePerson({ shirt: 0xe0483a, skin: 0xe8b48e, pants: 0x2f4a7a, hair: 0x1e1a22, shoe: 0xf2efe6, hood: true, style: 4 }),
   x: 7.5, z: -22, h: 0, yaw: 0, aim: 0, hp: 5, maxHp: 5, walking: false, attack: null, side: 1, invuln: 0, phase: 0, flashT: 0, down: 0,
-  blocked: false, pull: 0, car: null, air: null, gas: false, gun: null, guns: {}, weapon: null, uses: 0, kickBonus: 0, money: 0, earned: 0
+  blocked: false, pull: 0, vf: 0, vs: 0, car: null, air: null, gas: false, gun: null, guns: {}, weapon: null, uses: 0, kickBonus: 0, money: 0, earned: 0
 };
 let room = null;   // the shop interior you are standing in, if any
 const active = () => state === 'play' || state === 'inside';
@@ -4752,7 +4752,7 @@ function resolveHit(kind) {
   sfx(W ? (W.cleave ? 'blade' : 'blunt') : kind);
   shake = Math.max(shake, kind === 'punch' ? 0.12 : 0.22);
   for (const p of targets) {
-    cancelScript(p);
+    cortarLlamada(p); cancelScript(p);
     p.hp -= dmg; p.flashT = 0.12; flash(p.rig, true);
     pop(pick(W && W.cleave ? A.blade : A.words), p.x, 2.2 * p.rig.s, p.z);
     const kb = A.kb * (W ? 1 + W.dmg * 0.08 : 1);
@@ -4778,6 +4778,7 @@ function resolveHit(kind) {
   }
 }
 function knockOut(p, kb, fx, fz, award = true) {
+  if (award) cortarLlamada(p);
   cancelScript(p); p.attended = false; if (p.rig.g.visible === false) p.rig.g.visible = true;
   p.state = 'ko'; p.koT = 0; p.kbx = fx * kb; p.kbz = fz * kb;
   p.rig.g.rotation.y = faceTo(-fx, -fz);
@@ -4789,7 +4790,8 @@ function knockOut(p, kb, fx, fz, award = true) {
   if (p.weapon) { hold(p.rig, null); dropPickup(p.weapon, p.x + rand(-0.6, 0.6), p.z + rand(-0.6, 0.6)); }
   else if (p.military && Math.random() < 0.35) dropPickup('fusil', p.x + rand(-0.6, 0.6), p.z + rand(-0.6, 0.6));
   else if (p.cop) dropPickup(Math.random() < 0.55 ? 'pistola' : 'balas', p.x + rand(-0.6, 0.6), p.z + rand(-0.6, 0.6));   // los policías siempre sueltan algo: la pistola o balas
-  else if ((p.cop || p.gang || p.pistol) && Math.random() < 0.4) dropPickup('pistola', p.x + rand(-0.6, 0.6), p.z + rand(-0.6, 0.6));   // armed ones may drop their gun
+  else if (p.gang) dropPickup(p.rig.metra ? (Math.random() < 0.7 ? 'metralleta' : 'balas') : p.rig.pistolMesh || p.pistol ? (Math.random() < 0.55 ? 'pistola' : 'balas') : 'balas', p.x + rand(-0.6, 0.6), p.z + rand(-0.6, 0.6));   // los pandilleros, igual que la policía: sueltan el arma que tenían o balas
+  else if (p.pistol && Math.random() < 0.4) dropPickup('pistola', p.x + rand(-0.6, 0.6), p.z + rand(-0.6, 0.6));   // armed ones may drop their gun
   const st = new THREE.Group();
   for (let i = 0; i < 3; i++) {
     const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.11, 0), basic(0xffd23c));
@@ -5071,20 +5073,30 @@ mapCv.addEventListener('click', openMap); document.getElementById('mapClose').ad
 window.addEventListener('keydown', e => { if (e.key.toLowerCase() === 'm') { if (state === 'map') closeMap(); else openMap(); } else if (e.key === 'Escape' && state === 'map') closeMap(); });
 
 /* ---------- input ---------- */
-const input = { l: false, r: false, brake: false, back: false, fwd: false };
-const lastSide = { l: 0, r: 0 };
+const input = { l: false, r: false, brake: false, back: false, fwd: false, run: false };
 function sidePress(key) {
   if (!active() || player.down) return;
-  if (!player.car && !player.air) {
-    const now = performance.now();
-    if (now - lastSide[key] < 340) {   // second tap: turn a quarter that way
-      lastSide[key] = 0; input.l = input.r = input.fwd = false;
-      player.h = (cardinal(player.aim) + (key === 'l' ? 3 : 1)) % 4; player.aim += angDiff(player.aim, -player.h * PI / 2); if (state === 'play' && inCross(player.x, player.z) && !enSierra(player.x, player.z)) player.pull = 0.6; sfx('turn');
-      return;
-    }
-    lastSide[key] = now;
-  }
   input[key] = true;
+}
+/* Movimiento a pie con inercia: la velocidad (player.vf adelante, player.vs de costado) va hacia la que pedís en vez de saltar,
+   en diagonal no se suma y con Shift se corre. Lo usan la calle (updatePlayer) y los locales (updateRoomPlayer). */
+function moverPie(dt, on, vAdel, vLado, vAtras) {
+  const run = on && input.run, k = run ? 1.55 : 1;
+  let wf = !on ? 0 : (player.walking || input.fwd) ? vAdel * k : input.back ? -vAtras * (run ? 1.3 : 1) : 0;
+  let ws = on ? (input.r - input.l) * vLado * (run ? 1.35 : 1) : 0;
+  if (wf && ws) { wf *= 0.8; ws *= 0.8; }
+  const af = Math.min(1, dt * (Math.abs(wf) > Math.abs(player.vf) ? 12 : 16)), as = Math.min(1, dt * (Math.abs(ws) > Math.abs(player.vs) ? 12 : 16));
+  player.vf += (wf - player.vf) * af; player.vs += (ws - player.vs) * as;
+  if (!wf && Math.abs(player.vf) < 0.05) player.vf = 0;
+  if (!ws && Math.abs(player.vs) < 0.05) player.vs = 0;
+  return run && (wf || ws);
+}
+function posePie(r, dt, run, vRef) {
+  const v = Math.hypot(player.vf, player.vs), moving = v > 0.3;
+  if (moving) player.phase += dt * 2.4 * Math.max(v, 3) * (player.vf < -0.3 ? -1 : 1);
+  walkPose(r, player.phase, moving ? (run ? 0.85 : 0.6) * Math.min(1, v / 3) : 0.06);
+  r.body.rotation.set(run && player.vf > 1 ? 0.13 : 0, 0, -clamp(player.vs / vRef, -1.3, 1.3) * 0.09);
+  return moving;
 }
 function sideBtn(b, key) {
   b.addEventListener('pointerdown', e => { e.preventDefault(); initAudio(); b.classList.add('down'); sidePress(key); });
@@ -5181,16 +5193,19 @@ window.addEventListener('keydown', e => {
   else if (k === 'arrowright' || k === 'd') sidePress('r');
   else if (k === 'arrowup' || k === 'w') fwdPress();
   else if (k === 'arrowdown' || k === 's') backBtn(true);
+  else if (k === 'shift') input.run = true;
   else if (k === 'j' || k === 'z') punchBtn();
   else if (k === 'k' || k === 'x') kickBtn();
   else if (k === 'e' || k === 'f' || k === 'enter') { if (player.car) exitCar(); else if (ctxAction) ctxAction(); }
 });
+window.addEventListener('blur', () => { input.run = false; });
 window.addEventListener('keyup', e => {
   const k = e.key.toLowerCase();
   if (k === 'arrowup' || k === 'w') fwdRelease();
   if (k === 'arrowleft' || k === 'a') input.l = false;
   if (k === 'arrowright' || k === 'd') input.r = false;
   if (k === 'arrowdown' || k === 's') backBtn(false);
+  if (k === 'shift') input.run = false;
   if (k === 'arrowdown' || k === 's' || k === 'j' || k === 'z') { input.brake = false; input.up = false; }
   if (k === 'k' || k === 'x') input.down = false;
 });
@@ -5758,7 +5773,10 @@ function repBanda(k, d, silencio) {
 function zonaDe(x, z) { for (const k in GANGS) for (const Z of GANGS[k].zonas) if (Math.hypot(x - Z.x, z - Z.z) < Z.r) return [k, Z]; return null; }
 function gangRig(k) {
   const G = GANGS[k], rig = makePerson({ shirt: G.color, skin: pick(SKINS), pants: 0x1d1b2e, hair: 0x1e1a22, bandana: G.color, hood: Math.random() < 0.5, sleeveless: Math.random() < 0.3, scale: 1.05 });
-  rig.tough = false; darPistola(rig); return rig;
+  rig.tough = false;
+  if (Math.random() < 0.16) { const g = makeGun('metralleta'); g.position.y = -0.66; rig.armR.add(g); rig.pistolMesh = g; rig.metra = true; }   // cada tanto, uno con metralleta
+  else darPistola(rig);
+  return rig;
 }
 function spawnGangster(k, Z) {
   const n = Z.r > 50 ? 1 : 0, cx = Z.x + P * ((Math.random() * (2 * n + 1)) | 0) - P * n, cz = Z.z + P * ((Math.random() * (2 * n + 1)) | 0) - P * n;   // una esquina de la zona
@@ -6184,7 +6202,7 @@ function shooterLogic(p, dt, dist, tx, tz) {
   p.x += ux * mv * sp * dt; p.z += uz * mv * sp * dt;
   if (mv) { p.phase += dt * 6; walkPose(r, p.phase, 0.5); } else walkPose(r, 0, 0);
   r.g.rotation.y = faceTo(ux, uz);
-  if (p.cd <= 0 && dist < 24 && !player.down && losClear(p.x, p.z, player.x, player.z)) { npcShoot(p, ux, uz); p.cd = p.military ? rand(0.22, 0.45) : rand(1.3, 2.4) * (p.cop ? 0.85 : 1); p.shootT = 0.3; }
+  if (p.cd <= 0 && dist < 24 && !player.down && losClear(p.x, p.z, player.x, player.z)) { npcShoot(p, ux, uz); p.cd = p.military ? rand(0.22, 0.45) : p.rig.metra ? (Math.random() < 0.7 ? rand(0.16, 0.24) : rand(1.2, 2)) : rand(1.3, 2.4) * (p.cop ? 0.85 : 1); p.shootT = 0.3; }
   if (p.shootT > 0) { p.shootT -= dt; r.armR.rotation.x = PI / 2; } else r.armR.rotation.x = 0.7;
   clampWalk(p);
   return true;
@@ -6234,7 +6252,7 @@ function foeLogic(p, dt) {   // pelea con otro NPC: los armados tiran a distanci
   if (mv) { p.phase += dt * 6; walkPose(r, p.phase, 0.6); } else walkPose(r, 0, 0);
   r.g.rotation.y = faceTo(ux, uz); r.body.rotation.set(0, 0, 0);
   if (armed) {
-    if (p.cd <= 0 && d < 22 && losClear(p.x, p.z, f.x, f.z)) { npcShootAt(p, f); p.cd = rand(0.7, 1.4); p.shootT = 0.25; }
+    if (p.cd <= 0 && d < 22 && losClear(p.x, p.z, f.x, f.z)) { npcShootAt(p, f); p.cd = p.rig.metra ? (Math.random() < 0.7 ? rand(0.16, 0.24) : rand(0.9, 1.5)) : rand(0.7, 1.4); p.shootT = 0.25; }
     if (p.shootT > 0) { p.shootT -= dt; r.armR.rotation.x = PI / 2; } else r.armR.rotation.x = 0.7;
   } else if (p.cd <= 0 && d < 1.5) {
     p.cd = rand(0.7, 1.1); r.armR.rotation.x = -2.2; sfx('punch');
@@ -6267,7 +6285,7 @@ function updateIncidentes(dt) {
       for (const w of peds) {
         if (w === p || w === v || w.state !== 'walk' || w.cop || w.gang || w.phone || w.medic || w.culpable) continue;
         if (Math.hypot(w.x - v.x, w.z - v.z) > 30) continue;
-        if (!llamo && !w.angry && !w.tough) { startPhone(w, 'polnpc', p.x, p.z); llamo = true; I.polT = 3.6 + rand(5, 8); continue; }
+        if (!llamo && !w.angry && !w.tough) { startPhone(w, 'polnpc', p.x, p.z); llamo = true; I.polT = LLAMADA + rand(5, 8); continue; }
         if (dijo < 3) { const ww = w; setTimeout(() => { if (vivoNPC(ww)) pop(pick(FRASES_TESTIGO), ww.x, 2.7 * ww.rig.s, ww.z, 'talk'); }, 300 + dijo * 600); dijo++; }
         if (Math.random() < 0.45) w.scared = rand(4, 7);
       }
@@ -8721,9 +8739,10 @@ function updateRoomPlayer(dt) {
   const R = room, r = player.rig;
   if (player.down) return;
   if (bateriaOn) { input.l = input.r = input.fwd = input.back = false; player.walking = false; }   // sentado en la batería no caminás
-  const [fx, fz] = fwd(), rx = -fz, rz = fx, move = input.r - input.l, back = input.back ? 1 : 0, o = { x: R.px, z: R.pz };
-  o.x += rx * move * 5 * dt - fx * back * 2.6 * dt; o.z += rz * move * 5 * dt - fz * back * 2.6 * dt;
-  let step = player.walking || input.fwd ? 4.2 * dt : 0;
+  const [fx, fz] = fwd(), rx = -fz, rz = fx, o = { x: R.px, z: R.pz };
+  const run = moverPie(dt, true, 4.2, 4.6, 2.6);
+  o.x += rx * player.vs * dt + fx * Math.min(0, player.vf) * dt; o.z += rz * player.vs * dt + fz * Math.min(0, player.vf) * dt;
+  let step = Math.max(0, player.vf) * dt;
   for (const a of R.actors) {   // people are in the way
     if (a.st === 'ko') continue;
     const ox = a.x - o.x, oz = a.z - o.z, ah = ox * fx + oz * fz, sd = ox * rx + oz * rz;
@@ -8731,10 +8750,7 @@ function updateRoomPlayer(dt) {
   }
   o.x += fx * step; o.z += fz * step;
   roomClamp(R, o, 0.35); R.px = o.x; R.pz = o.z;
-  const moving = step > 1e-4 || back > 0;
-  if (moving) player.phase += dt * 3.4 * 2.4;
-  walkPose(r, player.phase, moving ? 0.6 : 0.06);
-  r.body.rotation.set(0, 0, -move * 0.08);
+  const moving = posePie(r, dt, run, 4.6);
   if (!moving && !r.held) { r.armL.rotation.x = r.armR.rotation.x = 1.0; r.armL.rotation.z = 0.25; r.armR.rotation.z = -0.25; }
   poseAttack(r, dt);
   if (player.gun && (shootPose > 0 || (R.heist && !player.attack))) { r.armL.rotation.x = PI / 2; r.armL.rotation.z = 0; }   // gun pointed at them
@@ -9194,24 +9210,44 @@ function updateRefuerzosCalle(dt) {
     }
   }
 }
+/* El testigo que llama: se queda quieto, levanta UNA mano con el celular a la oreja (la otra queda abajo) y arriba de la cabeza
+   se ve a quién llama (911 azul = policía, cruz roja = ambulancia). Si le pegás antes de que termine, la llamada se corta. */
+const pantallaMat = basic(0x9fe6ff), LLAMADA = 4.2, POSE_TEL = [-2.6, 0, -0.38];
+const iconoLlamada = {};
+function iconoDe(amb) {
+  const k = amb ? 'amb' : 'pol'; if (iconoLlamada[k]) return iconoLlamada[k];
+  const cv = document.createElement('canvas'); cv.width = cv.height = 128; const g = cv.getContext('2d');
+  g.beginPath(); g.arc(64, 64, 56, 0, PI * 2); g.fillStyle = amb ? '#ffffff' : '#2a6df0'; g.fill(); g.lineWidth = 9; g.strokeStyle = amb ? '#e23b3b' : '#ffffff'; g.stroke();
+  if (amb) { g.fillStyle = '#e23b3b'; g.fillRect(52, 26, 24, 76); g.fillRect(26, 52, 76, 24); }
+  else { g.fillStyle = '#ffffff'; g.font = '900 50px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('911', 64, 68); }
+  return iconoLlamada[k] = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), depthWrite: false, fog: false });
+}
 function startPhone(p, kind, x, z) {
   cancelScript(p);
-  p.phone = 3.6; p.phoneKind = kind; p.phoneSaid = false; p.callX = x; p.callZ = z; p.post = null; p.scared = 0; p.angry = false;
-  const m = box(0.07, 0.16, 0.03, phoneMat); m.position.set(0, -0.68, -0.1); p.rig.armR.add(m); p.phoneMesh = m;
+  p.phone = LLAMADA; p.phoneKind = kind; p.phoneSaid = false; p.llamadaOk = false; p.callX = x; p.callZ = z; p.post = null; p.scared = 0; p.angry = false;
+  const m = new THREE.Group(), c = box(0.1, 0.2, 0.035, phoneMat), pa = box(0.08, 0.16, 0.01, pantallaMat); pa.position.z = -0.022; m.add(c); m.add(pa);
+  m.position.set(0, -0.7, -0.09); p.rig.armR.add(m); p.phoneMesh = m;
+  const ic = new THREE.Sprite(iconoDe(kind === 'amb')); ic.position.y = 3.05; ic.scale.set(0.62, 0.62, 1); p.rig.g.add(ic); p.phoneIcon = ic;
 }
 function cancelScript(p) {
   if (p.phoneMesh) { p.rig.armR.remove(p.phoneMesh); p.phoneMesh = null; }
+  if (p.phoneIcon) { p.rig.g.remove(p.phoneIcon); p.phoneIcon = null; }
   p.phone = 0; p.medic = null;
+}
+function cortarLlamada(p) {   // le pegaste (o lo bajaron) mientras hablaba
+  if (!(p.phone > 0)) return;
+  pop('¡LLAMADA CORTADA!', p.x, 3.3 * p.rig.s, p.z, 'got');
 }
 function phonePed(p, dt) {   // stand still, phone to the ear, then do what the call was for
   const r = p.rig;
   walkPose(r, 0, 0); r.body.rotation.x = 0;
-  r.armR.rotation.set(-2.85, 0, 0.5); r.body.rotation.y = Math.sin(p.phone * 3) * 0.12;
+  r.armR.rotation.set(POSE_TEL[0], POSE_TEL[1], POSE_TEL[2]); r.armL.rotation.set(0.12, 0, 0.1); r.body.rotation.y = Math.sin(p.phone * 3) * 0.12;
+  if (p.phoneIcon) { const k = 0.62 + Math.sin(p.phone * 9) * 0.06; p.phoneIcon.scale.set(k, k, 1); }
   const ex = p.callX - p.x, ez = p.callZ - p.z, d = Math.hypot(ex, ez); if (d > 0.5) r.g.rotation.y = faceTo(ex / d, ez / d);
-  if (!p.phoneSaid && p.phone < 3.2) { p.phoneSaid = true; pop(pick(CALL_LINES[p.phoneKind]), p.x, 2.7 * r.s, p.z, 'talk'); }
+  if (!p.phoneSaid && p.phone < LLAMADA - 0.4) { p.phoneSaid = true; pop(pick(CALL_LINES[p.phoneKind]), p.x, 2.7 * r.s, p.z, 'talk'); }
   p.phone -= dt;
   if (p.phone <= 0) {
-    const kind = p.phoneKind; cancelScript(p);
+    const kind = p.phoneKind; cancelScript(p); p.llamadaOk = true;
     if (kind === 'pol') { policeCalled(p.callX, p.callZ); p.scared = rand(4, 7); }
   }
 }
@@ -9260,22 +9296,26 @@ function updateMedicsUna(dt) {
   if (!medicEv) {
     medicCd -= dt; if (medicCd > 0) return;
     medicCd = 2.5;
-    const vic = peds.find(p => p.state === 'ko' && !p.attended && !p.jobPatient && p.koT > 4 && !fuera(p.x, p.z, 0) && Math.hypot(p.x - player.x, p.z - player.z) < 50 && !onHwy(p.x, p.z));
+    const vic = peds.find(p => p.state === 'ko' && !p.attended && !p.jobPatient && p.koT > 1.8 && !fuera(p.x, p.z, 0) && Math.hypot(p.x - player.x, p.z - player.z) < 50 && !onHwy(p.x, p.z));
     if (!vic) return;
     vic.attended = true;
     const muchos = peds.filter(p => p.state === 'ko' && !p.muerto && Math.hypot(p.x - vic.x, p.z - vic.z) < 40).length >= 3;   // después de un tiroteo siempre viene alguna ambulancia
-    if (Math.random() < 0.4 && !vic.incidente && !muchos) return;   // nobody bothered to call this time (si lo atropelló un NPC, siempre llaman)
+    if (Math.random() < 0.25 && !vic.incidente && !muchos) return;   // nobody bothered to call this time (si lo atropelló un NPC, siempre llaman)
     let caller = null, cd = 26;
     for (const p of peds) if (p !== vic && p.state === 'walk' && !p.cop && !p.gang && !p.angry && !(p.scared > 0) && !p.phone && !p.medic && !p.tough && !p.chat) { const d = Math.hypot(p.x - vic.x, p.z - vic.z); if (d < cd) { cd = d; caller = p; } }
     if (!caller && !muchos) { vic.attended = false; medicCd = 4; return; }
     if (caller) startPhone(caller, 'amb', vic.x, vic.z);   // si no quedó nadie en la calle, igual alguien avisó desde una ventana
-    medicEv = { vic, stage: 'call', t: 3.6 + rand(5, 9), car: null, medics: [] };
+    medicEv = { vic, stage: 'call', t: LLAMADA + rand(5, 9), car: null, medics: [], caller };
     return;
   }
   const E = medicEv, v = E.vic, c = E.car;
   const gone = peds.indexOf(v) < 0 || (c && (cars.indexOf(c) < 0 || c.wreck || c.state === 'player'));
   if (gone) { for (const m of E.medics) if (peds.indexOf(m) >= 0) { m.medic = null; m.scared = 3; } medicEv = null; medicCd = rand(15, 25); return; }
   if (E.stage === 'call') {
+    if (E.caller) {   // si le cortaron la llamada al que avisaba, la ambulancia no viene (otro puede llamar después)
+      if (E.caller.llamadaOk) E.caller = null;
+      else if (!(E.caller.phone > 0) || E.caller.phoneKind !== 'amb') { v.attended = false; medicEv = null; medicCd = 5; return; }
+    }
     E.t -= dt; if (E.t > 0) return;
     if (v.state !== 'ko') { medicEv = null; return; }
     const L = laneTowards(v.x, v.z, 38);
@@ -9514,7 +9554,7 @@ function updatePlayer(dt) {
     return;
   }
   if (player.air) {
-    setTurnMode(false);
+    setTurnMode(false); player.vf = player.vs = 0;
     const a = player.air, S = AIR[a.type], alt = a.y - hgt(a.x, a.z);
     setCtx(alt < 0.4 && Math.abs(a.speed) < 3 ? 'BAJARSE' : null, exitAir);
     const t = carHintT > 0 ? (a.type === 'heli' ? '▲ AVANZAR · ◀ ▶ GIRAR · PIÑA SUBE · PATADA BAJA' : '▲ MOTOR · ▼ FRENO Y MARCHA ATRÁS · ◀ ▶ GIRAR · PIÑA DESPEGA')
@@ -9523,7 +9563,7 @@ function updatePlayer(dt) {
     hintEl.hidden = false; return;
   }
   if (player.car) {
-    setTurnMode(false); setCtx(null);
+    setTurnMode(false); setCtx(null); player.vf = player.vs = 0;
     { const c = player.car, r = player.rig, aimNow = player.gun && (shootPose > 0 || shootHeld);
       if (aimNow) { const rel = angDiff(c.th, camYaw + camLook); r.g.rotation.y = rel; r.armL.rotation.set(PI / 2, 0, 0); }
       else if (r.g.rotation.y !== 0) { r.g.rotation.y = 0; const k = c.spec.moto ? 1.25 : 1.1; r.armL.rotation.set(k, 0, c.spec.moto ? 0.12 : 0); } }
@@ -9533,36 +9573,26 @@ function updatePlayer(dt) {
   }
   const playing = state === 'play';
   const [fx, fz] = fwd(), [rx, rz] = right();
-  const cross = inCross(player.x, player.z) && !enSierra(player.x, player.z);
-  const move = playing ? (input.r - input.l) : 0, back = playing && input.back ? 1 : 0;
-  player.x += rx * move * 6.8 * dt - fx * back * 3.8 * dt; player.z += rz * move * 6.8 * dt - fz * back * 3.8 * dt;
-
   const speed = Math.min(6.2, 4.6 + elapsed * 0.01);   // caminar (un poco más rápido que antes: 3,6 → 5,2)
-  let step = playing && (player.walking || input.fwd) ? speed * dt : 0;
+  const run = moverPie(dt, playing, speed, 6.2, 3.8);
+  player.x += rx * player.vs * dt + fx * Math.min(0, player.vf) * dt; player.z += rz * player.vs * dt + fz * Math.min(0, player.vf) * dt;
+  let step = Math.max(0, player.vf) * dt;
   player.blocked = false;
   for (const p of peds) {
     if (p.state === 'ko') continue;
     const ox = p.x - player.x, oz = p.z - player.z, ah = ox * fx + oz * fz, sd = ox * rx + oz * rz;
     if (ah > 0.25 && Math.abs(sd) < 0.75 && ah - step < 1.0) {
       if (step > 0) player.blocked = true;
-      step = Math.max(0, Math.min(step, ah - 1.0));
+      step = Math.max(0, Math.min(step, ah - 1.0)); player.vf = Math.min(player.vf, step / Math.max(dt, 1e-4));
     } else if (Math.abs(ah) <= 0.25 && Math.abs(sd) < 0.6) {
       const sg = sd >= 0 ? 1 : -1; p.x += rx * sg * 3 * dt; p.z += rz * sg * 3 * dt;
     }
   }
   player.x += fx * step; player.z += fz * step;
-  if (player.pull > 0) { // after a turn, ease back toward the road so the sidewalk trees don't hide you
-    player.pull -= dt;
-    if (DIRS[player.h][0] === 0) { const c = nearest(player.x), o = player.x - c; player.x = c + o + (clamp(o, -3, 3) - o) * Math.min(1, dt * 6); }
-    else { const c = nearest(player.z), o = player.z - c; player.z = c + o + (clamp(o, -3, 3) - o) * Math.min(1, dt * 6); }
-  }
   clampWalk(player); nivelEntidad(player, 0.4);
   pushOutOfCars(player);
 
-  const moving = step > 0.0001 || back > 0;
-  if (moving) player.phase += dt * speed * 2.4 * (step > 0.0001 ? 1 : -0.7);
-  walkPose(r, player.phase, moving ? 0.6 : 0.06);
-  r.body.rotation.set(0, 0, -move * 0.08);
+  const moving = posePie(r, dt, run, 6.2);
   if (!moving && !r.held) { r.armL.rotation.x = r.armR.rotation.x = 1.0; r.armL.rotation.z = 0.25; r.armR.rotation.z = -0.25; }
   poseAttack(r, dt);
   if (shootPose > 0 && player.gun) { r.armL.rotation.x = PI / 2; r.armL.rotation.z = 0; }
@@ -9617,9 +9647,7 @@ function updatePlayer(dt) {
     else if (nc) setCtx(nc.driver ? '¡BAJÁ AL CHOFER Y SUBITE!' : 'SUBIR: ' + nc.spec.name.toUpperCase(), () => enterCar(nc));
     else setCtx(null);
     let hint = '';
-    if (cross && elapsed < 90) hint = 'ESQUINA: DOS TOQUES EN ◀ O ▶ PARA DOBLAR';
-    else if (elapsed > 6 && elapsed < 13) hint = 'DOS TOQUES EN ◀ O ▶: GIRÁS PARA ESE LADO';
-    else if (elapsed > 13 && elapsed < 21) hint = 'ARRASTRÁ LA PANTALLA PARA MIRAR Y APUNTAR';
+    if (elapsed > 6 && elapsed < 13) hint = DESKTOP ? 'MANTENÉ SHIFT PARA CORRER' : 'ARRASTRÁ LA PANTALLA PARA MIRAR Y APUNTAR';
     else if (!player.walking && !input.fwd && elapsed < 6) hint = 'MANTENÉ ▲ O TOCALO DOS VECES';
     hintEl.hidden = !hint; if (hint) hintEl.textContent = hint;
   } else { setCtx(null); hintEl.hidden = true; }
