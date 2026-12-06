@@ -5224,12 +5224,13 @@ const SHOP = [
   { id: 'pistola', gun: true }, { id: 'metralleta', gun: true }, { id: 'fusil', gun: true }, { id: 'ruso', gun: true },
   { id: 'bazuca', gun: true }, { id: 'cohetes', name: 'Cohetes', desc: '2 cohetes más para la bazuca (hasta 6).', price: 180 },
   { id: 'granada', gun: true }, { id: 'humo', gun: true },
-  { id: 'balas', name: 'Caja de balas', desc: 'Un cargador de reserva para el arma que tenés en la mano (hasta 5).', price: 40 },
+  { id: 'balas', name: 'Caja de balas', desc: 'Un cargador de reserva para cada arma de balas que llevás (hasta 5 por arma). $40 por arma.', price: 40 },
   { id: 'bate', w: true }, { id: 'cano', w: true }, { id: 'espada', w: true }, { id: 'katana', w: true },
   { id: 'botines', name: 'Botines con punta', desc: '+1 de daño en cada patada. Para siempre en esta partida.', price: 80 },
   { id: 'curita', name: 'Curita', desc: 'Recuperás 1 corazón.', price: 25 },
   { id: 'botiquin', name: 'Botiquín', desc: 'Recuperás toda la vida.', price: 70 }
 ];
+const armasSinLlenar = () => Object.values(player.guns).filter(a => a && GUNS[a.key] && !GUNS[a.key].throw && !GUNS[a.key].rocket && a.reserve < GUNS[a.key].ammo * 5);   // armas de balas con lugar para otro cargador
 let nearShop = null;
 const shopOv = document.getElementById('shopOv'), itemsEl = document.getElementById('items');
 function renderShop() {
@@ -5239,10 +5240,14 @@ function renderShop() {
   itemsEl.innerHTML = '';
   for (const it of SHOP) {
     const W = it.w && WEAPONS[it.id], G = it.gun && GUNS[it.id];
-    const name = W ? W.name : G ? G.name : it.name, price = W ? W.price : G ? G.price : it.price;
+    const name = W ? W.name : G ? G.name : it.name; let price = W ? W.price : G ? G.price : it.price;
     const desc = W ? `Daño ${W.dmg} · ${W.uses} golpes${W.cleave ? ' · corta a varios juntos' : ''}` : G ? G.desc : it.desc;
     let blocked = player.money < price, label = '$' + price;
-    if (it.id === 'balas' && (!player.gun || GUNS[player.gun.key].throw || GUNS[player.gun.key].rocket || player.gun.reserve >= GUNS[player.gun.key].ammo * 5)) { blocked = true; label = !player.gun || GUNS[player.gun.key].throw || GUNS[player.gun.key].rocket ? 'SIN ARMA DE BALAS' : 'RESERVA LLENA'; }
+    if (it.id === 'balas') {
+      const faltan = armasSinLlenar(), n = Math.min(faltan.length, Math.floor(player.money / it.price));
+      if (!faltan.length) { blocked = true; label = Object.values(player.guns).some(a => a && GUNS[a.key] && !GUNS[a.key].throw && !GUNS[a.key].rocket) ? 'RESERVA LLENA' : 'SIN ARMA DE BALAS'; }
+      else if (n > 0) { price = it.price * n; blocked = false; label = '$' + price; }
+    }
     if (it.id === 'cohetes' && (!player.guns.bazuca || player.guns.bazuca.ammo + player.guns.bazuca.reserve >= 6)) { blocked = true; label = player.guns.bazuca ? 'LLENO' : 'SIN BAZUCA'; }
     if (G && G.throw && player.guns[it.id] && player.guns[it.id].ammo >= G.ammo * 3) { blocked = true; label = 'LLENO'; }
     if (it.id === 'botines' && player.kickBonus) { blocked = true; label = 'YA LOS TENÉS'; }
@@ -5255,12 +5260,17 @@ function renderShop() {
   }
 }
 function buy(it, price) {
+  if (it.id === 'balas') {
+    let n = 0; const mano = player.gun;
+    for (const a of armasSinLlenar().sort((p, q) => (q === mano) - (p === mano))) { if (player.money < it.price) break; addMoney(-it.price); a.reserve = Math.min(GUNS[a.key].ammo * 5, a.reserve + GUNS[a.key].ammo); n++; }
+    if (n) { sfx('cash'); updateShootBtn(); }
+    drawHearts(); renderShop(); return;
+  }
   if (player.money < price) return;
   addMoney(-price); sfx('cash');
   if (it.w) equip(it.id);
   else if (it.gun && GUNS[it.id].throw && player.guns[it.id]) { player.guns[it.id].ammo += GUNS[it.id].ammo; equipGun(it.id, false); }
   else if (it.gun) equipGun(it.id);
-  else if (it.id === 'balas') { player.gun.reserve += GUNS[player.gun.key].ammo; updateShootBtn(); }
   else if (it.id === 'cohetes') { player.guns.bazuca.reserve += 2; updateShootBtn(); }
   else if (it.id === 'botines') player.kickBonus = 1;
   else if (it.id === 'curita') player.hp = Math.min(player.maxHp, player.hp + 1);
