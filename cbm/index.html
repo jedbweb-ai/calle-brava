@@ -804,6 +804,7 @@ function aplicarCielo() {
   hemi.intensity = 0.95 - 0.42 * k; luzPisoMat.opacity = 0.34 * k; luzPisoMat.visible = k > 0.03; faroMat.opacity = 0.6 * k; faroMat.visible = k > 0.03; sun.color.copy(SOL_DIA).lerp(SOL_NOCHE, k); sun.intensity = 0.75 - 0.53 * k;
 }
 function updateCiclo(dt) {
+  if (netInv() && net.nk != null) { if (Math.abs(net.nk - nocheK) > 0.003 || (net.nk === 0) !== (nocheK === 0)) { nocheK = net.nk; aplicarCielo(); } return; }
   if (settings.nocheFija) { if (nocheK !== 1) { nocheK = 1; faseCiclo = 'noche'; aplicarCielo(); } return; }
   if (!settings.ciclo) { if (nocheK) { nocheK = 0; reloj = 0; faseCiclo = 'dia'; aplicarCielo(); } return; }
   reloj = (reloj + dt / 600) % 1;   // 5 min de día, 1 de atardecer, 3 de noche y 1 de amanecer
@@ -3734,7 +3735,8 @@ function makePerson(o) {
   const sh = new THREE.Mesh(shadowGeo, shadowMat); sh.rotation.x = -PI / 2; sh.position.y = 0.015; sh.scale.setScalar(s); g.add(sh);
   scene.add(g);
   sombrear(g, false); sh.castShadow = false;
-  return { g, body, head, armL: arms[0], armR: arms[1], legL: legs[0], legR: legs[1], mats: [shirt, shirtF, skin, face], s, held: null, shadow: sh };
+  g.traverse(n => { n.userData.nb = 1; }); g.userData.rigRaiz = 1;   // CBM: lo que se agregue después (armas, celular, mochila) se le manda al otro jugador
+  return { g, body, head, armL: arms[0], armR: arms[1], legL: legs[0], legR: legs[1], mats: [shirt, shirtF, skin, face], s, held: null, shadow: sh, o };
 }
 function hold(r, key) {
   if (r.held) { r.armR.remove(r.held); r.held = null; }
@@ -3804,6 +3806,7 @@ function randomRig(tough, tourist) {   // men and women, young and old, each dre
 /* How bystanders take it when you start trouble: some run, some come for you, some keep walking. */
 const SCREAMS = ['¡AAAH!', '¡SOCORRO!', '¡POLICÍA!', '¡CORRAN!', '¡ESTÁ LOCO!', '¡AYUDA!'], TAUNTS = ['¡EH, VOS!', '¡PARÁ, LOCO!', '¡VENÍ PARA ACÁ!', '¡DEJALO EN PAZ!', '¡A ESE!'];
 function alarm(x, z, rad, shot, except) {
+  if (netInv() && !net.eco) netEnviar({ t: 'alarma', x: Math.round(x), z: Math.round(z), rad, shot: shot ? 1 : 0 });
   let said = 0;
   for (const p of peds) {
     if (p === except || p.state === 'ko' || p.cop || p.gang || p.angry || p.scared > 0 || p.phone > 0 || p.medic || Math.hypot(p.x - x, p.z - z) > rad) continue;
@@ -4142,6 +4145,7 @@ function makeCar(x, z, th, st, type, color) {
     hp: carMaxHp(spec), maxHp: carMaxHp(spec), smokeT: 0, wreck: false, byPlayer: false,
     polite: Math.random() < 0.5, stopT: 0, force: 0, t: 0, honkT: 0, angryExit: false,
     rev: 0, dodge: 0, dodgeT: 0, turn: null, planKey: null, plan: 0, latV: 0, vis: 0, tries: 0, forceNext: false, vx: 0, vz: 0, w: 0, roll: 0 };
+  g.traverse(n => { n.userData.nb = 1; });
   sombrear(g, false); c.faro = faro; c.col = col; cars.push(c); return c;
 }
 function seat(c, rig) {
@@ -4276,14 +4280,16 @@ function enterCar(c) {
   if (state !== 'play' || player.car || player.down || c.wreck || cars.indexOf(c) < 0) return;
   if (c.faro) c.faro.visible = true;
   const prestado = c.police && !c.driver && wanted.level === 0;
+  if (c.state === 'otro' || c.jug) { pop('ESE ES DEL OTRO JUGADOR', c.x, 2.6, c.z, 'got'); return; }
+  if (netInv()) { const habia = !!c.driver; netTomar(c); if (habia) addHeat(c.police ? 3 : 1, c.police); }
   if (c.driver) { driverOut(c, true); addHeat(c.police ? 3 : 1, c.police); } else if (c.police && !prestado && !c.prestado) addHeat(2);
   player.attack = null; player.walking = false; input.l = input.r = input.fwd = false;
   player.car = c; c.state = 'player'; c.turn = null; c.dodge = 0; c.speed = Math.min(c.speed, 2); seat(c, player.rig);
   player.gas = false; bF.classList.remove('on');
   pLab.textContent = 'FRENO'; bP.classList.remove('armed'); pBar.hidden = true; kLab.textContent = 'BAJAR';
   carHintT = 4; pop('¡' + c.spec.name.toUpperCase() + '!', c.x, 2.6, c.z, 'got');
-  if ((c.type === 'taxi' || c.type === 'ambulancia') && !job) setTimeout(() => offerJob(c), 900);
-  if (prestado && !c.prestado && !mision && !job) setTimeout(() => { if (player.car === c) ofrecerMision({ tipo: 'policia', car: c }); }, 900);
+  if ((c.type === 'taxi' || c.type === 'ambulancia') && !job && !netInv()) setTimeout(() => offerJob(c), 900);
+  if (prestado && !c.prestado && !mision && !job && !netInv()) setTimeout(() => { if (player.car === c) ofrecerMision({ tipo: 'policia', car: c }); }, 900);
   setCtx(null); updateShootBtn(); sfx('door');
 }
 function exitCar() {
@@ -4295,6 +4301,7 @@ function exitCar() {
   player.nivel = c.nivel || 0; player.y = c.y; player.rampa = c.rampa || null; player.x = out.x; player.z = out.z; clampWalk(player); nivelEntidad(player, 0.4);
   player.h = cardinal(c.th); player.yaw = player.aim = c.th; player.rig.g.rotation.y = c.th;
   updateAttackBtn(); updateShootBtn(); kLab.textContent = 'PATADA'; carHintT = 0; sfx('door');
+  netDejar(c);
 }
 /* saltos: en el parque, un auto que sale de una rampa queda en el aire (c.aire, c.yv, c.vy) hasta que vuelve a tocar el piso */
 function saltoAuto(c, piso, dt) {
@@ -4330,6 +4337,10 @@ function saltoAuto(c, piso, dt) {
 function updateCars(dt) {
   for (let i = cars.length - 1; i >= 0; i--) {
     const c = cars[i];
+    if (c.state === 'otro') { netAutoOtro(c, dt); continue; }
+    if (net.fijo && c.state === 'player') continue;
+    if (c.net && !c.mio) { netAutoPup(c, dt); continue; }
+    netFoco(c.x, c.z);
     const [fx, fz] = carF(c), rx = -fz, rz = fx;
     c.latV = 0;
     if (c.state === 'player') {
@@ -4500,7 +4511,8 @@ function updateCars(dt) {
     if (player.car === c) player.ySalto = c.aire ? c.yv - piso : 0;
     if (c.state !== 'player' && c.state !== 'race' && c.state !== 'escort' && c.state !== 'police' && !c.bombaM && !c.prestado && (Math.hypot(c.x - player.x, c.z - player.z) > 100 || c.borrar || (c.driver && fuera(c.x, c.z, 9)))) { scene.remove(c.g); cars.splice(i, 1); }
   }
-  for (let a = 0; a < cars.length; a++) for (let b = a + 1; b < cars.length; b++) collideCars(cars[a], cars[b]);
+  netFocoFin();
+  for (let a = 0; a < cars.length; a++) for (let b = a + 1; b < cars.length; b++) if (!(netKin(cars[a]) && netKin(cars[b]))) collideCars(cars[a], cars[b]);
 }
 /* Collisions exchange momentum: the push along the contact normal is shared by mass,
    the sideways part turns into a slide, and an off-centre hit spins the car. Nothing is zeroed,
@@ -4588,6 +4600,8 @@ const tmpV = new THREE.Vector3();
 const EMOTIS = [' xD', ' XD', ' :P', ' :D', ' ;)', ' -_-', ' o.O', ' :/', ' ¬¬'];
 function pop(text, x, y, z, cls) {
   if (cls === 'talk' && !/[xX]D|:P|;\)|:\)|:D|¬¬|o\.O|-_-|:\//.test(text) && Math.random() < 0.35) text += pick(EMOTIS);   // los NPCs hablan con emoticones de letras
+  if (net.ok && net.host && !net.eco && text !== '¡BOOM!' && otro.vis && Math.hypot(x - otro.x, z - otro.z) < 70 && (net.fijo || state === 'play')) netEnviar({ t: 'pop', a: [text, Math.round(x * 10) / 10, y, Math.round(z * 10) / 10, cls] });
+  if (net.fijo) return;
   tmpV.set(x, y + (room && state === 'inside' ? ySala(room, x, z) : hgt(x, z)), z).project(camera);
   if (tmpV.z > 1) return;
   const d = document.createElement('div');
@@ -4705,7 +4719,7 @@ function updateMotores() {
   });
 }
 function sfx(name) {
-  if (!ac || !settings.sound) return;
+  if (!ac || !settings.sound || net.fijo) return;
   try {
     if (name === 'punch') { tone('sine', 220, 55, 0.14, 0.5); noise(1800, 0.08, 0.35); }
     else if (name === 'kick') { tone('sine', 150, 40, 0.2, 0.6); noise(1200, 0.12, 0.4); }
@@ -4767,6 +4781,7 @@ function resolveHit(kind) {
   sfx(W ? (W.cleave ? 'blade' : 'blunt') : kind);
   shake = Math.max(shake, kind === 'punch' ? 0.12 : 0.22);
   for (const p of targets) {
+    if (netPup(p)) { netEnviar({ t: 'golpe', id: p.net, dmg, kb: A.kb * (W ? 1 + W.dmg * 0.08 : 1), fx, fz }); p.flashT = 0.12; flash(p.rig, true); pop(pick(W && W.cleave ? A.blade : A.words), p.x, 2.2 * p.rig.s, p.z); continue; }
     cortarLlamada(p); cancelScript(p);
     p.hp -= dmg; p.flashT = 0.12; flash(p.rig, true);
     pop(pick(W && W.cleave ? A.blade : A.words), p.x, 2.2 * p.rig.s, p.z);
@@ -4793,6 +4808,7 @@ function resolveHit(kind) {
   }
 }
 function knockOut(p, kb, fx, fz, award = true) {
+  if (netPup(p)) { if (!net.eco && p.state !== 'ko') { netEnviar({ t: 'ko', id: p.net, kb, fx, fz, aw: award ? 1 : 0 }); p.state = 'ko'; p.koLocal = performance.now(); } return; }
   if (award) cortarLlamada(p);
   cancelScript(p); p.attended = false; if (p.rig.g.visible === false) p.rig.g.visible = true;
   p.state = 'ko'; p.koT = 0; p.kbx = fx * kb; p.kbz = fz * kb;
@@ -4815,6 +4831,7 @@ function knockOut(p, kb, fx, fz, award = true) {
   st.position.set(0, 0.55, 1.85 * p.rig.s); p.rig.g.add(st); st.visible = false; p.stars = st;
 }
 function hurtPlayer(dmg) {
+  if (net.foco) { netDanoOtro(dmg); return; }
   if (player.invuln > 0 || !active() || player.car || player.air) return;
   player.hp = Math.max(0, player.hp - dmg);
   player.invuln = 0.9; player.flashT = 0.15; flash(player.rig, true);
@@ -5304,6 +5321,8 @@ const wreckMat = mat(0x262326), wreckFireMat = basic(0xff7a2a);
 const puffs = [], booms = [];
 function carMaxHp(spec) { return Math.round((spec.moto ? 35 : 30 + 70 * Math.sqrt(spec.m || 1)) * 1.3); }   // +30 % toughness over the first version
 function damageCar(c, n, byPlayer) {
+  if (c && c.state === 'otro') return;
+  if (c && c.net && !c.mio && netInv()) { if (byPlayer && !net.eco && n > 0) netEnviar({ t: 'dcar', id: c.net, n: Math.round(n * 10) / 10 }); return; }
   if (!c || c.wreck || !(n > 0)) return;
   c.hp -= n; if (byPlayer) c.byPlayer = true;
   if (c.hp <= 0) explodeCar(c);
@@ -5318,7 +5337,7 @@ function carSmoke(c, dt) {   // grey smoke under half health, black and thick ne
   c.smokeT = 0.12;
   const [fx, fz] = carF(c), back = c.wreck ? 0 : c.hl - 0.6, x = c.x + fx * back + rand(-0.3, 0.3), z = c.z + fz * back + rand(-0.3, 0.3);
   const m = new THREE.Mesh(boxGeo, smokeMats[c.wreck || c.hp < c.maxHp * 0.25 ? 1 : 0]); m.position.set(x, hgt(x, z) + 1.2, z); m.scale.setScalar(rand(0.3, 0.5));
-  (room ? room.scene : scene).add(m); puffs.push({ m, life: rand(0.9, 1.4), vx: rand(-0.3, 0.3), vz: rand(-0.3, 0.3) });
+  (room && !net.fijo ? room.scene : scene).add(m); puffs.push({ m, life: rand(0.9, 1.4), vx: rand(-0.3, 0.3), vz: rand(-0.3, 0.3) });
 }
 function updateCarFx(dt) {
   for (let i = puffs.length - 1; i >= 0; i--) {
@@ -5333,7 +5352,7 @@ function updateCarFx(dt) {
 }
 function explodeCar(c) {
   if (c.wreck) return;
-  c.wreck = true; c.hp = 0;
+  c.wreck = true; c.hp = 0; const netMio = !!c.mio && netInv();
   const x = c.x, z = c.z, by = !!c.byPlayer, R = 6.5;
   if (player.car === c) exitCar();
   if (c.driver) { const p0 = driverOut(c, false); for (const p of [p0, ...p0.acompanantes]) { const d = Math.hypot(p.x - x, p.z - z) || 1; knockOut(p, 6, (p.x - x) / d, (p.z - z) / d, by); } }
@@ -5342,23 +5361,26 @@ function explodeCar(c) {
   if (c.g.userData.bar) { for (const b of c.g.userData.bar) b.visible = false; c.g.userData.bar = null; }
   c.g.traverse(o => { if (o.isMesh && o.material !== shadowMat) o.material = wreckMat; });
   c.fire = new THREE.Mesh(flameGeo, wreckFireMat); c.fire.position.y = 1.4; c.fire.scale.set(1.4, 1.4, 1.4); c.g.add(c.fire); c.fireT = 14; c.smokeT = 0;
-  explosion(x, z, R, by, c);
+  if (netMio) net.calla = true;
+  explosion(x, z, R, by, c); if (netMio) net.calla = false;
 }
 /* una explosión cualquiera (autos, cohetes, granadas): bola de fuego, desmaya y empuja a todos, lastima al jugador, voltea postes y daña autos */
 function explosion(x, z, R, by, skip) {
+  if (net.ok && !net.eco && !net.calla) netEnviar({ t: 'boom', x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10, R });
   const fb = new THREE.Mesh(boomGeo, boomMat.clone()); fb.position.set(x, hgt(x, z) + 1, z); scene.add(fb); booms.push({ m: fb, t: 0 });
   burst(x, 1.2, z, 0xff7a2a, 14, 6); burst(x, 1, z, 0x2b2838, 10, 5); burst(x, 1.5, z, 0xffd23c, 8, 7);
-  sfx('boom'); pop('¡BOOM!', x, 3, z); if (by) alarm(x, z, 40, true); else asustar(x, z, 40);
+  sfx('boom'); pop('¡BOOM!', x, 3, z); if (net.eco) {} else if (by) alarm(x, z, 40, true); else asustar(x, z, 40);
   const pd = Math.hypot(player.x - x, player.z - z); shake = Math.max(shake, clamp(0.7 - pd * 0.02, 0.1, 0.7));
-  for (const p of peds) {   // everyone close is thrown off their feet
+  if (!net.eco) for (const p of peds) {   // everyone close is thrown off their feet
     if (p.state === 'ko') continue;
     const d = Math.hypot(p.x - x, p.z - z); if (d > R) continue;
     knockOut(p, (R - d) * 1.5 + 3, (p.x - x) / (d || 1), (p.z - z) / (d || 1), by);
   }
-  if (!player.car && !player.air && !player.down && pd < R) {
+  if (!player.car && !player.air && !player.down && pd < R && !(net.eco && net.host)) {
     player.invuln = 0; hurtPlayer(pd < 3.5 ? 3 : 2);
     const k = (R - pd) * 0.5 / (pd || 1); player.x += (player.x - x) * k; player.z += (player.z - z) * k; clampWalk(player);
   }
+  if (net.eco) return;
   for (const pr of streetProps) if (pr.state === 'up') { const d = Math.hypot(pr.x - x, pr.z - z); if (d < R * 0.7) knockProp(pr, (pr.x - x) / (d || 1), (pr.z - z) / (d || 1), by); }
   for (const o of cars) {   // neighbours are shoved and damaged; badly hurt ones go up too
     if (o === skip || o.wreck) continue;
@@ -5458,6 +5480,11 @@ function updateBullets(dt) {
   for (let i = bullets.length - 1; i >= 0; i--) {
     const b = bullets[i], step = 55 * dt, nx = b.x + b.fx * step, nz = b.z + b.fz * step;
     const kill = () => { scene.remove(b.m); bullets.splice(i, 1); };
+    if (b.eco) {   // CBM: tiro del otro jugador (o de una pelea que simula el anfitrión): solo se ve
+      if (solidAt(nx, nz)) { burst(nx, 1.4, nz, 0xb8a99a, 2, 1.2); kill(); continue; }
+      b.x = nx; b.z = nz; b.m.position.set(nx, b.ya != null ? b.ya : 1.5 + hgt(nx, nz), nz); b.life -= dt; if (b.life <= 0) kill();
+      continue;
+    }
     if (b.npc) {   // tiros de una pelea entre NPCs: le pegan al primero que se cruce (menos al que tiró)
       let hit = null; for (const p of peds) { if (p === b.npc || p.state === 'ko') continue; if (segDist(p.x, p.z, b.x, b.z, nx, nz) < 0.55) { hit = p; break; } }
       if (hit) { pop('¡BANG!', hit.x, 2.2, hit.z); hit.hp -= peleaB && (b.npc.gang || b.npc.cop) && (hit.gang || hit.cop) ? 1 : 3; if (hit.hp <= 0 || !hit.foe) knockOut(hit, 3.2, b.fx, b.fz, false); else { hit.flashT = 0.15; flash(hit.rig, true); } kill(); continue; }
@@ -6385,6 +6412,7 @@ function copWitness() {
   return heli && heli.sees ? heli : null;
 }
 function addHeat(n, seen) {
+  if (netInv()) { if (!net.eco && state === 'play' && n > 0) netEnviar({ t: 'heat', n, seen: seen ? 1 : 0 }); return; }
   if (state !== 'play' || !settings.police) return;
   if (mision && mision.policia && !seen) return;   // trabajando para la policía, nadie te denuncia (salvo que toques a un policía)
   if (wanted.level > 0 || seen || copWitness()) { wanted.heat = Math.min(30, wanted.heat + n + wanted.pending); wanted.pending = 0; wanted.unseen = 0; setWantedLevel(); }
@@ -9683,6 +9711,8 @@ function updatePlayer(dt) {
 function updatePeds(dt) {
   for (let i = peds.length - 1; i >= 0; i--) {
     const p = peds[i], r = p.rig;
+    if (p.net) { netPedPup(p, dt); continue; }
+    netFoco(p.x, p.z);
     if (p.flashT > 0) { p.flashT -= dt; if (p.flashT <= 0) flash(r, false); }
     const tx = player.x - p.x, tz = player.z - p.z, dist = Math.hypot(tx, tz);
     if (p.state === 'ko') {
@@ -9815,6 +9845,7 @@ function updatePeds(dt) {
     r.g.position.set(p.x, hgt(p.x, p.z) + hRampa(p.x, p.z), p.z);
     if (dist > 75) removePed(i);
   }
+  netFocoFin();
 }
 
 function updateWorld(dt) {
@@ -9845,8 +9876,9 @@ let last = performance.now();
    Etapa 1: se conectan con un link (WebRTC con PeerJS; con ?local se usa BroadcastChannel para probar en dos pestañas)
    y cada uno ve al otro caminar o manejar. La gente, los autos y la policía todavía son de cada uno. */
 const NET_Q = new URLSearchParams(location.search), sala = (NET_Q.get('sala') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8), NET_LOCAL = NET_Q.has('local');
-const net = { on: false, host: false, code: '', conn: null, peer: null, ok: false, sendT: 0, visto: 0, caidoT: 0 };
-const otro = { rig: makePerson({ shirt: 0x3fb7e8, skin: 0xd9a27a, pants: 0x2b2838, hair: 0x3a2a1a, shoe: 0xf2efe6, hood: true, style: 4 }), x: 0, z: 0, y: 0, yaw: 0, phase: 0, vis: false, s: null, carG: null, carKey: '' };
+const net = { on: false, host: false, code: '', conn: null, peer: null, ok: false, sendT: 0, visto: 0, caidoT: 0,
+  foco: false, fijo: false, eco: false, calla: false, sec: 0, tmp: 0, mundoT: 0, nk: null, sabeP: new Map(), sabeC: new Map(), ultP: new Map(), ultC: new Map(), pp: new Map(), cc: new Map(), pk: new Map(), pkIgn: new Set(), wTxt: '' };
+const otro = { rig: makePerson({ shirt: 0x3fb7e8, skin: 0xd9a27a, pants: 0x2b2838, hair: 0x3a2a1a, shoe: 0xf2efe6, hood: true, style: 4 }), x: 0, z: 0, y: 0, yaw: 0, phase: 0, vis: false, s: null, car: null, sent: null, inv: 0, f: null };
 { const cv = document.createElement('canvas'); cv.width = 128; cv.height = 64; const g = cv.getContext('2d');
   g.fillStyle = '#3fb7e8'; g.strokeStyle = '#1d1b2e'; g.lineWidth = 8; g.beginPath(); g.rect(8, 8, 112, 48); g.fill(); g.stroke();
   g.fillStyle = '#1d1b2e'; g.font = '900 36px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(sala ? 'J1' : 'J2', 64, 34);
@@ -9896,21 +9928,30 @@ function netAbrir() {
 }
 function netCortado() {
   if (!net.ok) return;
-  net.ok = false; otro.s = null; netChipTxt(net.host ? 'SALA ' + net.code + ' · EL OTRO SE FUE' : 'SE CORTÓ LA CONEXIÓN');
+  if (!net.host) netLimpiar(false);
+  else { if (otro.sent) netParar(); if (otro.car) { otro.car.state = 'parked'; otro.car = null; } net.sabeP = new Map(); net.sabeC = new Map(); if (net.foco) { net.fijo = false; netFocoPon(false); } }
+  net.ok = false; otro.s = null; otro.f = null; netChipTxt(net.host ? 'SALA ' + net.code + ' · EL OTRO SE FUE' : 'SE CORTÓ LA CONEXIÓN');
   if (active()) pop('SE DESCONECTÓ EL OTRO JUGADOR', player.x, 3.2, player.z, 'talk');
 }
 function netMsg(m) {
   if (!m || typeof m !== 'object') return;
-  if (m.t === 's') { if (net.ok) { otro.s = m; net.visto = performance.now(); } return; }
+  if (m.t === 's') { if (net.ok) { otro.s = m; net.visto = performance.now(); if (net.host && m.car > 0 && !otro.car) { const c = netAutoDe(m.car); if (c && c.state === 'otro') otro.car = c; } } return; }
+  if (net.ok && (m.t === 'bala' || m.t === 'boom')) {
+    if (m.t === 'bala') netBala(m);
+    else if (typeof m.x === 'number' && typeof m.z === 'number' && isFinite(m.x + m.z) && state === 'play') { net.eco = true; try { explosion(m.x, m.z, clamp(+m.R || 6, 2, 12), false, null); } finally { net.eco = false; } }
+    return;
+  }
+  if (net.ok && net.host && ['golpe', 'ko', 'dcar', 'heat', 'alarma', 'pick', 'tomar', 'dejar'].includes(m.t)) { if (state !== 'menu' && state !== 'over') netDeInvitado(m); return; }
+  if (net.ok && !net.host && ['w', 'dano', 'premio', 'pop', 'idauto', 'noauto'].includes(m.t)) { netDeAnfitrion(m); return; }
   if (m.t === 'hola' && net.host) {
-    net.ok = true; net.visto = performance.now(); netChipTxt('SALA ' + net.code + ' · JUGADOR 2 CONECTADO');
+    net.ok = true; net.visto = performance.now(); net.sabeP = new Map(); net.sabeC = new Map(); netChipTxt('SALA ' + net.code + ' · JUGADOR 2 CONECTADO');
     const jugando = active() || state === 'pause';
     netEnviar({ t: 'bienvenido', on: jugando ? 1 : 0, x: player.x, z: player.z });
     if (jugando) { if (active()) pop('¡ENTRÓ EL JUGADOR 2!', player.x, 3.2, player.z, 'got'); }
     else if (state === 'menu') { netOv.hidden = true; startGame(); }
   } else if (m.t === 'bienvenido' && !net.host) {
     net.ok = true; net.visto = performance.now(); netOv.hidden = true; netChipTxt('SALA ' + net.code + ' · CONECTADO');
-    startGame();
+    startGame(); netLimpiar(true);
     if (m.on && isFinite(m.x) && isFinite(m.z)) { player.x = m.x + 1.6; player.z = m.z; clampWalk(player); }
   } else if (m.t === 'chau') netCortado();
 }
@@ -9924,7 +9965,7 @@ function netUpdate(dt) {
     net.caidoT -= dt;
     if (net.caidoT <= 0) {
       player.down = 0; player.hp = player.maxHp; player.invuln = 3; player.rig.body.rotation.set(0, 0, 0); player.rig.body.position.y = 0; drawHearts();
-      wanted.heat = 0; wanted.pending = 0; wanted.level = 0; wanted.unseen = 0; wanted.seen = false; drawWanted(); removeHeli();
+      if (!netInv()) { wanted.heat = 0; wanted.pending = 0; wanted.level = 0; wanted.unseen = 0; wanted.seen = false; drawWanted(); removeHeli(); }
       pop('¡DE VUELTA!', player.x, 3.2, player.z, 'got');
     }
   }
@@ -9934,24 +9975,25 @@ function netUpdate(dt) {
     net.sendT = 1 / 15;
     const c = player.car, r2 = v => Math.round(v * 100) / 100;
     netEnviar({ t: 's', x: r2(c ? c.x : player.x), z: r2(c ? c.z : player.z), y: r2(c ? c.g.position.y : yDe(player)), yaw: Math.round((c ? c.th : player.yaw) * 1000) / 1000,
-      v: r2(Math.hypot(player.vf, player.vs)) * (player.vf < -0.3 ? -1 : 1), car: c ? c.type : 0, col: c ? c.col : 0,
+      v: r2(Math.hypot(player.vf, player.vs)) * (player.vf < -0.3 ? -1 : 1), car: c ? (net.host ? c.nid || (c.nid = ++net.sec) : c.net || -1) : 0,
+      cp: c ? [r2(c.g.rotation.x), r2(c.g.rotation.z), r2(c.speed), Math.round(100 * c.hp / c.maxHp)] : 0, nv: player.nivel ? 1 : 0,
       fuera: state === 'inside' || state === 'shop' || player.air ? 1 : 0, dn: player.down ? 1 : 0, sh: shootPose > 0 && player.gun ? 1 : 0 });
+    for (const b of bullets) if (!b.env) { b.env = 1; if (Math.hypot(b.x - otro.x, b.z - otro.z) < 130) netEnviar({ t: 'bala', x: r2(b.x), z: r2(b.z), fx: r2(b.fx), fz: r2(b.fz), k: b.enemy ? 1 : b.npc ? 2 : 0, ya: b.ya == null ? null : r2(b.ya) }); }
   }
+  if (otro.inv > 0) otro.inv -= dt;
+  if (net.host) { net.mundoT -= dt; if (net.mundoT <= 0 && state !== 'menu' && state !== 'over') { net.mundoT = 0.1; netMundoEnviar(); } }
   const s = otro.s;
-  if (!s || s.fuera || performance.now() - net.visto > 6000) { if (otro.vis) netOcultar(); return; }
+  if (!s || performance.now() - net.visto > 6000) { otro.f = null; if (otro.vis) netOcultar(); return; }
   const r = otro.rig, lejos = !otro.vis || Math.hypot(s.x - otro.x, s.z - otro.z) > 30, k = lejos ? 1 : Math.min(1, dt * 10);
   otro.x += (s.x - otro.x) * k; otro.z += (s.z - otro.z) * k; otro.y += (s.y - otro.y) * k; otro.yaw = lejos ? s.yaw : angLerp(otro.yaw, s.yaw, k);
-  otro.vis = true; r.g.visible = true;
-  if (s.car && CAR_TYPES[s.car]) {
-    const key = s.car + ':' + s.col;
-    if (otro.carKey !== key) {
-      netSacarAuto(); const g = new THREE.Group(), sp = CAR_TYPES[s.car]; buildCar(g, s.car, mat(s.col), carSkin(s.col)); g.rotation.order = 'YXZ'; scene.add(g);
-      g.add(r.g); r.g.position.set(sp.moto ? 0 : -0.42, sp.seat.y, sp.seat.z); r.g.rotation.set(0, 0, 0); r.g.scale.setScalar(sp.seat.s); r.body.rotation.set(0, 0, 0); r.body.position.y = 0; walkPose(r, 0, 0);
-      r.armL.rotation.x = r.armR.rotation.x = 1.1; otro.cartel.position.y = 2.75 / sp.seat.s + 0.4; otro.carG = g; otro.carKey = key;
-    }
-    otro.carG.position.set(otro.x, otro.y, otro.z); otro.carG.rotation.y = otro.yaw;
-  } else {
-    if (otro.carG) netSacarAuto();
+  const oc = s.car ? (net.host ? otro.car : net.cc.get(s.car)) : null;
+  otro.f = { x: otro.x, z: otro.z, car: oc || null, air: null, down: s.dn ? 1 : 0, nivel: s.nv ? 1 : 0, y: otro.y, h: cardinal(otro.yaw), yaw: otro.yaw, aim: otro.yaw, invuln: Math.max(0, otro.inv), fuera: !!s.fuera };
+  if (s.fuera) { if (otro.vis) netOcultar(); return; }
+  otro.vis = true;
+  if (oc) { if (otro.sent !== oc) netSentar(oc); r.g.visible = true; }
+  else {
+    if (otro.sent) netParar();
+    r.g.visible = !s.car;   // si maneja un auto que todavía no me llegó, no lo dibujo parado en el aire
     r.g.position.set(otro.x, otro.y, otro.z); r.g.rotation.y = otro.yaw;
     if (s.dn) { walkPose(r, 0, 0); r.body.rotation.set(PI / 2, 0, 0); r.body.position.y = 0.14; }
     else {
@@ -9961,11 +10003,292 @@ function netUpdate(dt) {
     }
   }
 }
-function netSacarAuto() {
-  const r = otro.rig; if (otro.carG) { otro.carG.remove(r.g); scene.remove(otro.carG); otro.carG = null; }
-  otro.carKey = ''; scene.add(r.g); r.g.scale.setScalar(1); otro.cartel.position.y = 2.75;
+function netSentar(c) {   // el otro jugador, sentado en su auto (que acá es un auto de verdad: choca y se ve igual)
+  if (otro.sent) netParar();
+  const dr = c.driver; seat(c, otro.rig); c.driver = dr || null; otro.sent = c; otro.cartel.position.y = 2.75 / c.spec.seat.s + 0.4;
 }
-function netOcultar() { netSacarAuto(); otro.vis = false; otro.rig.g.visible = false; }
+function netParar() {
+  const c = otro.sent, r = otro.rig; if (c) c.g.remove(r.g);
+  scene.add(r.g); r.g.scale.setScalar(1); r.g.rotation.set(0, 0, 0); r.shadow.visible = true; r.body.rotation.set(0, 0, 0); r.legL.rotation.set(0, 0, 0); r.legR.rotation.set(0, 0, 0); r.armL.rotation.set(0, 0, 0); r.armR.rotation.set(0, 0, 0);
+  otro.cartel.position.y = 2.75; otro.sent = null;
+}
+function netOcultar() { if (otro.sent) netParar(); otro.vis = false; otro.rig.g.visible = false; }
+
+/* ---------- CBM etapa 2: el mismo mundo en las dos pantallas ----------
+   El anfitrión simula la gente, los autos, la policía y los objetos, y 10 veces por segundo le manda al invitado lo que tiene cerca.
+   El invitado no genera nada: dibuja "títeres" (p.net / c.net) y le avisa al anfitrión lo que hace (golpes, tiros, autos que toma).
+   Para que los NPC del anfitrión también reaccionen al invitado, mientras se actualiza cada uno se pone "el foco" en el jugador más cercano. */
+const netInv = () => net.ok && !net.host, netAnf = () => net.ok && net.host;
+const netPup = p => !!p.net && netInv(), netKin = c => c.state === 'otro' || (!!c.net && !c.mio);
+const netSep = () => net.ok && net.host && otro.vis && Math.hypot(otro.x - player.x, otro.z - player.z) > 45;
+const FOCO_K = ['x', 'z', 'car', 'air', 'down', 'nivel', 'y', 'h', 'yaw', 'aim', 'invuln'], focoYo = {};
+const netBlanco = () => net.ok && net.host && !!otro.f && !otro.f.fuera && otro.vis;
+function netFocoPon(on) {
+  if (on === net.foco) return;
+  if (on) for (const k of FOCO_K) { focoYo[k] = player[k]; player[k] = otro.f[k]; }
+  else for (const k of FOCO_K) player[k] = focoYo[k];
+  net.foco = on;
+}
+function netFoco(x, z) {   // deja en "player" al jugador que está más cerca de (x, z)
+  if (!net.ok || !net.host || net.fijo) return;
+  if (!netBlanco()) { if (net.foco) netFocoPon(false); return; }
+  const mx = net.foco ? focoYo.x : player.x, mz = net.foco ? focoYo.z : player.z, f = otro.f;
+  netFocoPon(Math.hypot(x - f.x, z - f.z) < Math.hypot(x - mx, z - mz));
+}
+function netFocoFin() { if (net.foco && !net.fijo) netFocoPon(false); }
+function netFocoAzar() { if (netBlanco() && netSep() && Math.random() < 0.5) netFocoPon(true); }
+function netDanoOtro(dmg) { if (otro.inv > 0 || !otro.f || otro.f.car) return; otro.inv = 0.9; player.invuln = 0.9; netEnviar({ t: 'dano', n: dmg }); }
+function netMundoSigue(dt) {   // el anfitrión está en un local, la armería o el mapa: la calle sigue andando para el otro
+  if (!netBlanco() || state === 'menu' || state === 'over' || state === 'pause') return;
+  const st = state; net.fijo = true; netFocoPon(true); state = 'play';
+  try { updatePeds(dt); updateCars(dt); updateProps(dt); } finally { state = st; net.fijo = false; netFocoPon(false); }
+}
+/* lo que se le agregó a un personaje o a un auto después de armarlo (armas, celular, mochila, balizas): se manda como cajitas con su color y lugar */
+const n3 = v => Math.round(v * 1000) / 1000, n2 = v => Math.round(v * 100) / 100;
+const netPartes = r => [r.g, r.body, r.head, r.armL, r.armR, r.legL, r.legR];
+function netFirma(root) { let f = 0; const rec = o => { for (const ch of o.children) { if (ch.userData.rigRaiz) continue; if (!ch.userData.nb && !ch.isSprite) f += ch.id + (ch.visible ? 0 : 7); if (ch.children.length) rec(ch); } }; rec(root); return f; }
+function netMalla(m) {
+  const g = m.geometry, Q = g.parameters || {}, t = g.type || ''; let gd;
+  if (t.startsWith('Box')) gd = ['b', Q.width, Q.height, Q.depth];
+  else if (t.startsWith('Cylinder')) gd = ['c', Q.radiusTop, Q.radiusBottom, Q.height, Q.radialSegments];
+  else if (t.startsWith('Sphere')) gd = ['s', Q.radius, Q.widthSegments, Q.heightSegments];
+  else if (t.startsWith('Plane')) gd = ['p', Q.width, Q.height];
+  else if (t.startsWith('Cone')) gd = ['k', Q.radius, Q.height, Q.radialSegments];
+  else if (t.startsWith('Octahedron')) gd = ['o', Q.radius];
+  else return null;
+  const mt = Array.isArray(m.material) ? m.material[0] : m.material; if (!mt) return null;
+  return [gd.map(v => typeof v === 'number' ? n3(v) : v), [mt.color ? mt.color.getHex() : 0xffffff, mt.isMeshBasicMaterial ? 1 : 0, mt.transparent ? n2(mt.opacity) : 1]];
+}
+function netSerial(root, partes) {
+  const out = [];
+  const rec = (o, ancla, m0, vis) => {
+    for (const ch of o.children) {
+      if (ch.userData.rigRaiz || ch.isSprite) continue;
+      const pi = partes.indexOf(ch); if (pi > 0) { rec(ch, pi, null, vis && ch.visible); continue; }
+      ch.updateMatrix(); const m = m0 ? m0.clone().multiply(ch.matrix) : ch.matrix.clone(), v = vis && ch.visible;
+      if (!ch.userData.nb && ch.isMesh && v && out.length < 40) { const d = netMalla(ch); if (d) out.push([ancla, d[0], d[1], m.elements.map(n3)]); }
+      if (ch.children.length) rec(ch, ancla, m, v);
+    }
+  };
+  rec(root, 0, null, true); return out;
+}
+const netGeos = {}, netMats = {};
+function netGeo(d) { const k = d.join(','); if (netGeos[k]) return netGeos[k]; const [t, a, b, c, e] = d; return netGeos[k] = t === 'b' ? (a === 1 && b === 1 && c === 1 ? boxGeo : new THREE.BoxGeometry(a, b, c)) : t === 'c' ? new THREE.CylinderGeometry(a, b, c, e || 8) : t === 's' ? new THREE.SphereGeometry(a, b || 8, c || 6) : t === 'p' ? new THREE.PlaneGeometry(a, b) : t === 'k' ? new THREE.ConeGeometry(a, b, c || 8) : new THREE.OctahedronGeometry(a, 0); }
+function netMat(d) { const k = d.join(','); if (netMats[k]) return netMats[k]; const m = d[1] ? new THREE.MeshBasicMaterial({ color: d[0] }) : new THREE.MeshLambertMaterial({ color: d[0] }); if (d[2] < 1) { m.transparent = true; m.opacity = d[2]; } return netMats[k] = m; }
+function netPoner(partes, lista, viejos) {
+  if (viejos) for (const m of viejos) if (m.parent) m.parent.remove(m);
+  const nuevos = [];
+  for (const [pi, gd, md, el] of lista || []) { const m = new THREE.Mesh(netGeo(gd), netMat(md)); m.matrixAutoUpdate = false; m.matrix.fromArray(el); (partes[pi] || partes[0]).add(m); nuevos.push(m); }
+  return nuevos;
+}
+const RIG_BASE = { shirt: 0x8a8f9a, skin: 0xd9a27a, pants: 0x2b2838, hair: 0x3a2a1a };
+/* --- anfitrión: manda el mundo --- */
+function netPosePed(p) {
+  const r = p.rig, b = r.body;
+  return [p.nid, n2(p.x), n2(p.z), n2(r.g.rotation.y), n2(b.position.y), n2(b.rotation.x), n2(b.rotation.y), n2(r.armL.rotation.x), n2(r.armL.rotation.z), n2(r.armR.rotation.x), n2(r.armR.rotation.z), n2(r.legL.rotation.x), n2(r.legR.rotation.x), (p.state === 'ko' ? 1 : 0) | (r.g.visible ? 2 : 0)];
+}
+function netMundoEnviar() {
+  const gx = otro.s ? otro.s.x : otro.x, gz = otro.s ? otro.s.z : otro.z;
+  const m = { t: 'w', p: [], q: [], c: [], cq: [], k: [], w: [wanted.level, wanted.seen ? 1 : 0, Math.ceil(wanted.unseen), n2(wanted.pending)], nk: n3(nocheK) };
+  let pd = null, cd = null; const sp = new Map(), sc = new Map();
+  for (const p of peds) {
+    if (Math.hypot(p.x - gx, p.z - gz) > 95) continue;
+    const id = p.nid || (p.nid = ++net.sec), r = p.rig, fi = netFirma(r.g) * 16 + ((p.cop ? 1 : 0) | (p.tough ? 2 : 0) | (p.military ? 4 : 0) | (p.jefe ? 8 : 0)) + (p.gang ? p.gang.length * 1000003 : 0);
+    { const t = netPosePed(p), tx = t.join(','); if (net.ultP.get(id) === tx && net.sabeP.has(id)) m.q.push(id); else { m.p.push(t); net.ultP.set(id, tx); } } sp.set(id, fi);
+    if (net.sabeP.get(id) !== fi) (pd = pd || {})[id] = { o: r.o || RIG_BASE, f: (p.cop ? 1 : 0) | (p.tough ? 2 : 0) | (p.military ? 4 : 0) | (p.jefe ? 8 : 0), g: p.gang || 0, ex: netSerial(r.g, netPartes(r)) };
+  }
+  for (const c of cars) {
+    if (c.state === 'otro' || Math.hypot(c.x - gx, c.z - gz) > 140) continue;
+    const id = c.nid || (c.nid = ++net.sec), jug = c.state === 'player', ac = c.acomp || [];
+    const fl = (c.police ? 1 : 0) | (c.military ? 2 : 0) | (c.wreck ? 4 : 0) | (jug ? 8 : 0) | (c.driver && !jug ? 16 : 0), fi = netFirma(c.g) * 64 + fl + ac.length * 1000003;
+    { const t = [id, n2(c.x), n2(c.z), n2(c.g.position.y), n2(c.g.rotation.y), n2(c.g.rotation.x), n2(c.g.rotation.z), n2(c.speed), Math.round(100 * c.hp / c.maxHp), c.nivel ? 1 : 0], tx = t.join(','); if (net.ultC.get(id) === tx && net.sabeC.has(id)) m.cq.push(id); else { m.c.push(t); net.ultC.set(id, tx); } } sc.set(id, fi);
+    if (net.sabeC.get(id) !== fi) (cd = cd || {})[id] = { ty: c.type, col: c.col, f: fl, dr: c.driver && !jug ? c.driver.o || RIG_BASE : 0, ac: ac.map(r => r.o || RIG_BASE), ex: netSerial(c.g, [c.g]) };
+  }
+  for (const k of pickups) if (Math.hypot(k.x - gx, k.z - gz) < 85) m.k.push([k.nid || (k.nid = ++net.sec), k.key, n2(k.x), n2(k.z)]);
+  net.sabeP = sp; net.sabeC = sc; if (pd) m.pd = pd; if (cd) m.cd = cd;
+  if (net.ultP.size > 400) for (const id of [...net.ultP.keys()]) if (!sp.has(id)) net.ultP.delete(id);
+  if (net.ultC.size > 200) for (const id of [...net.ultC.keys()]) if (!sc.has(id)) net.ultC.delete(id);
+  netEnviar(m);
+}
+function netPedDe(id) { for (const p of peds) if (p.nid === id) return p; return null; }
+function netAutoDe(id) { for (const c of cars) if (c.nid === id) return c; return null; }
+function netKO(p, kb, fx, fz, aw) {   // lo desmayó el invitado: acá cae y allá cobra
+  if (!p || p.state === 'ko') return;
+  knockOut(p, kb, fx, fz, false);
+  if (!aw) return;
+  addHeat(p.cop ? 2.5 : 1, p.cop); if (p.gang) aggroGang(p.gang, p);
+  netEnviar({ t: 'premio', cash: p.cash || 0, g: p.gang || 0, x: n2(p.x), z: n2(p.z) });
+}
+function netDeInvitado(m) {   // avisos del invitado
+  const fin = v => typeof v === 'number' && isFinite(v);
+  if (m.t === 'golpe') {
+    const p = netPedDe(m.id); if (!p || p.state === 'ko' || !fin(m.dmg) || !fin(m.fx) || !fin(m.fz)) return;
+    cortarLlamada(p); cancelScript(p); p.hp -= clamp(m.dmg, 0, 12); p.flashT = 0.12; flash(p.rig, true);
+    const kb = clamp(+m.kb || 0, 0, 20);
+    if (p.hp <= 0) netKO(p, kb * 0.8, m.fx, m.fz, true);
+    else {
+      p.state = 'hit'; p.t = 0.32; p.kbx = m.fx * kb; p.kbz = m.fz * kb; addHeat(p.cop ? 2 : 0.15, p.cop);
+      if (p.gang) aggroGang(p.gang, p);
+      if (p.mood === 'flee' && !p.cop && !p.gang && !p.angry) { p.scared = 9; p.post = null; }
+      else if (!p.angry) { p.post = null; p.angry = true; p.speed *= 1.2; p.cd = 0.5; setTimeout(() => pop(pick(['¿¡QUÉ TE PASA!?', '¡AHORA VAS A VER!', '¡EY, LOCO!']), p.x, 2.7 * p.rig.s, p.z, 'talk'), 250); }
+    }
+    alarm(otro.x, otro.z, 12, false, p);
+  } else if (m.t === 'ko') { if (fin(m.fx) && fin(m.fz)) netKO(netPedDe(m.id), clamp(+m.kb || 0, 0, 40), m.fx, m.fz, !!m.aw); }
+  else if (m.t === 'dcar') { const c = netAutoDe(m.id); if (c && c.state !== 'player' && fin(m.n)) { damageCar(c, clamp(m.n, 0, 200), true); if (c.driver && c.state === 'drive') { c.state = 'halt'; c.t = 0.8; c.angryExit = Math.random() < 0.6; } } }
+  else if (m.t === 'heat') { if (fin(m.n)) addHeat(clamp(m.n, 0, 5), !!m.seen); }
+  else if (m.t === 'alarma') { if (fin(m.x) && fin(m.z)) alarm(m.x, m.z, clamp(+m.rad || 10, 0, 45), !!m.shot); }
+  else if (m.t === 'pick') { const i = pickups.findIndex(k => k.nid === m.id); if (i >= 0) { scene.remove(pickups[i].g); pickups.splice(i, 1); } }
+  else if (m.t === 'tomar') {
+    let c = m.id ? netAutoDe(m.id) : null;
+    if (!m.id) { if (!CAR_TYPES[m.ty] || !fin(m.x) || !fin(m.z)) return; c = makeCar(m.x, m.z, +m.th || 0, 'otro', m.ty, m.col); c.nid = ++net.sec; netEnviar({ t: 'idauto', tmp: m.tmp, id: c.nid }); }
+    if (!c || c.wreck || c === player.car) { if (m.id) netEnviar({ t: 'noauto', id: m.id }); return; }
+    if (otro.car && otro.car !== c) { otro.car.state = 'parked'; if (otro.sent === otro.car) netParar(); }
+    if (c.driver) { net.fijo = !!otro.f; if (otro.f) netFocoPon(true); try { driverOut(c, true); } finally { if (otro.f) { net.fijo = false; netFocoPon(false); } } }
+    if (challenge && challenge.car === c) challenge = null;
+    c.state = 'otro'; c.turn = null; c.dodge = 0; c.speed = 0; c.vx = c.vz = c.w = 0; c.py = c.g.position.y; if (c.faro) c.faro.visible = true; otro.car = c;
+  } else if (m.t === 'dejar') {
+    const c = netAutoDe(m.id); if (!c || c.state !== 'otro') return;
+    if (otro.sent === c) netParar(); if (otro.car === c) otro.car = null;
+    if (fin(m.x) && fin(m.z)) { c.x = m.x; c.z = m.z; c.th = +m.th || 0; } c.state = 'parked'; c.speed = 0; c.vx = c.vz = c.w = 0; if (fin(m.hp)) c.hp = clamp(m.hp, 0, 1) * c.maxHp;
+    if (m.wreck) { net.calla = true; try { explodeCar(c); } finally { net.calla = false; } }
+  }
+}
+function netAutoOtro(c, dt) {   // el auto que maneja el invitado: lo mueve él
+  const s = otro.s;
+  if (s && s.car === c.nid) {
+    const k = Math.hypot(s.x - c.x, s.z - c.z) > 25 ? 1 : Math.min(1, dt * 12), cp = s.cp || [0, 0, 0, 100];
+    c.x += (s.x - c.x) * k; c.z += (s.z - c.z) * k; c.th = angLerp(c.th, s.yaw, k); c.py = (c.py || 0) + (s.y - (c.py || 0)) * k;
+    c.g.rotation.set(cp[0], c.th, cp[1]); c.speed = cp[2]; c.hp = Math.max(1, cp[3] / 100 * c.maxHp); c.nivel = s.nv ? 1 : 0; if (c.nivel) c.y = c.py;
+  }
+  c.g.position.set(c.x, c.py || 0, c.z); carSmoke(c, dt);
+}
+/* --- invitado: dibuja lo que manda el anfitrión --- */
+function netVestirPed(p, d) {
+  p.cop = !!(d.f & 1); p.tough = !!(d.f & 2); p.military = !!(d.f & 4); p.jefe = !!(d.f & 8); p.gang = d.g || null;
+  p.ex = netPoner(netPartes(p.rig), d.ex, p.ex);
+}
+function netCrearPed(id, d, t) {
+  const rig = makePerson(d.o || RIG_BASE), p = makePed(rig, t[1], t[2], 0, 1); p.net = id; p.hp = 99; p.tried = true; p.mood = 'calm';
+  rig.g.rotation.y = t[3]; net.pp.set(id, p); netVestirPed(p, d); return p;
+}
+function netPedPup(p, dt) {
+  const r = p.rig, t = p.nt, b = r.body;
+  if (p.flashT > 0) { p.flashT -= dt; if (p.flashT <= 0) flash(r, false); }
+  if (!t) return;
+  const k = Math.hypot(t[1] - p.x, t[2] - p.z) > 12 ? 1 : Math.min(1, dt * 12), L = (o, key, v) => { o[key] += (v - o[key]) * k; };
+  p.x += (t[1] - p.x) * k; p.z += (t[2] - p.z) * k; r.g.rotation.y = angLerp(r.g.rotation.y, t[3], k);
+  L(b.position, 'y', t[4]); L(b.rotation, 'x', t[5]); L(b.rotation, 'y', t[6]); L(r.armL.rotation, 'x', t[7]); L(r.armL.rotation, 'z', t[8]); L(r.armR.rotation, 'x', t[9]); L(r.armR.rotation, 'z', t[10]); L(r.legL.rotation, 'x', t[11]); L(r.legR.rotation, 'x', t[12]);
+  p.state = (t[13] & 1) || (p.koLocal && performance.now() - p.koLocal < 700) ? 'ko' : 'walk'; r.g.visible = !!(t[13] & 2);
+  r.g.position.set(p.x, hgt(p.x, p.z) + hRampa(p.x, p.z), p.z);
+}
+function netRomper(c) {
+  c.wreck = true; c.hp = 0; if (c.g.userData.bar) { for (const b of c.g.userData.bar) b.visible = false; c.g.userData.bar = null; }
+  c.g.traverse(o => { if (o.isMesh && o.material !== shadowMat && !o.userData.fuegoNet) o.material = wreckMat; });
+  if (!c.fire) { c.fire = new THREE.Mesh(flameGeo, wreckFireMat); c.fire.userData.fuegoNet = 1; c.fire.userData.nb = 1; c.fire.position.y = 1.4; c.fire.scale.set(1.4, 1.4, 1.4); c.g.add(c.fire); c.fireT = 14; c.smokeT = 0; }
+  if (c.faro) c.faro.visible = false;
+}
+function netVestirAuto(c, d) {
+  c.police = !!(d.f & 1); c.military = !!(d.f & 2); c.jug = !!(d.f & 8);
+  if (otro.sent === c && !c.jug) netParar();
+  if (c.driver) { c.g.remove(c.driver.g); c.driver = null; }
+  for (const r of c.acomp || []) c.g.remove(r.g); c.acomp = [];
+  if (d.dr) { seat(c, makePerson(d.dr)); for (const o of d.ac || []) sentarAcomp(c, makePerson(o)); }
+  if (c.faro) c.faro.visible = !!(d.f & 24) && !(d.f & 4);
+  c.ex = netPoner([c.g], (d.f & 4) ? [] : d.ex, c.ex);
+  if ((d.f & 4) && !c.wreck) netRomper(c);
+}
+function netCrearAuto(id, d, t) {
+  if (!CAR_TYPES[d.ty]) return null;
+  const c = makeCar(t[1], t[2], t[4], 'net', d.ty, d.col); c.net = id; c.py = t[3]; net.cc.set(id, c); netVestirAuto(c, d); return c;
+}
+function netAutoPup(c, dt) {
+  const t = c.nt; if (!t) return;
+  const k = Math.hypot(t[1] - c.x, t[2] - c.z) > 25 ? 1 : Math.min(1, dt * 12);
+  c.x += (t[1] - c.x) * k; c.z += (t[2] - c.z) * k; c.th = angLerp(c.th, t[4], k); c.py += (t[3] - c.py) * k;
+  c.g.position.set(c.x, c.py, c.z); c.g.rotation.set(t[5], c.th, t[6]);
+  c.speed = t[7]; if (!c.wreck) c.hp = Math.max(1, t[8] / 100 * c.maxHp); c.nivel = t[9]; if (c.nivel) c.y = c.py;
+  carSmoke(c, dt);
+  if (c.police && c.g.userData.bar && !c.wreck) { const on = Math.abs(c.speed) > 1 && Math.floor(elapsed * 6) % 2; c.g.userData.bar[0].visible = !!on || Math.abs(c.speed) <= 1; c.g.userData.bar[1].visible = !on; }
+  if (Math.abs(c.speed) > 3 && !player.car && !player.air && !player.down && (player.nivel || 0) === (c.nivel || 0)) {   // que no te pase por adentro: te corre al costado (el golpe lo decide el anfitrión)
+    const [fx, fz] = carF(c), ox = player.x - c.x, oz = player.z - c.z, ah = ox * fx + oz * fz, sd = ox * -fz + oz * fx;
+    if (Math.abs(ah) < c.hl + 0.4 && Math.abs(sd) < c.hw + 0.4) { const sg = Math.sign(sd) || 1; player.x += -fz * sg * 0.8; player.z += fx * sg * 0.8; clampWalk(player); }
+  }
+}
+function netQuitarAuto(c) { if (otro.sent === c) netParar(); if (c.net) net.cc.delete(c.net); const i = cars.indexOf(c); if (i >= 0) cars.splice(i, 1); scene.remove(c.g); }
+function netMundo(m) {
+  const ahora = performance.now(), vp = new Set(), vc = new Set(), vk = new Set();
+  for (const t of m.p || []) {
+    const id = t[0], d = m.pd && m.pd[id]; let p = net.pp.get(id); vp.add(id);
+    if (!p) { if (!d) continue; p = netCrearPed(id, d, t); } else if (d) netVestirPed(p, d);
+    p.nt = t;
+  }
+  for (const id of m.q || []) vp.add(id);
+  for (const id of m.cq || []) vc.add(id);
+  for (const [id, p] of net.pp) if (!vp.has(id)) { const i = peds.indexOf(p); if (i >= 0) removePed(i); else scene.remove(p.rig.g); net.pp.delete(id); }
+  for (const t of m.c || []) {
+    const id = t[0], d = m.cd && m.cd[id]; let c = net.cc.get(id); vc.add(id);
+    if (c && c.mio) continue;
+    if (!c) { if (!d) continue; c = netCrearAuto(id, d, t); if (!c) continue; } else if (d) netVestirAuto(c, d);
+    c.nt = t;
+  }
+  for (const [id, c] of net.cc) if (!vc.has(id) && !c.mio && !(c.espera > ahora)) netQuitarAuto(c);
+  for (const [id, key, x, z] of m.k || []) {
+    vk.add(id); if (net.pk.has(id) || net.pkIgn.has(id) || (!GUNS[key] && !WEAPONS[key] && key !== 'balas')) continue;
+    dropPickup(key, x, z); const k = pickups[pickups.length - 1]; k.net = id; net.pk.set(id, k);
+  }
+  for (const [id, k] of net.pk) {
+    const esta = pickups.includes(k);
+    if (!vk.has(id)) { if (esta) { scene.remove(k.g); pickups.splice(pickups.indexOf(k), 1); } net.pk.delete(id); }
+    else if (!esta) { net.pk.delete(id); net.pkIgn.add(id); if (Math.hypot(k.x - player.x, k.z - player.z) < 6) netEnviar({ t: 'pick', id }); }
+  }
+  if (m.w) {
+    const txt = m.w.join(','); if (txt !== net.wTxt) {
+      net.wTxt = txt; const antes = wanted.level; wanted.level = m.w[0] | 0; wanted.seen = !!m.w[1]; wanted.unseen = +m.w[2] || 0; wanted.pending = +m.w[3] || 0; wanted.heat = [0, 2, 6, 11, 17, 24][wanted.level] || 0; drawWanted();
+      if (wanted.level > antes && state === 'play') { showZone(wanted.level === 1 ? '¡LOS BUSCA LA POLICÍA!' : wanted.level === 4 ? '¡LLEGA LA POLICÍA MILITAR!' : wanted.level === 5 ? '¡BÚSQUEDA MÁXIMA!' : 'BÚSQUEDA NIVEL ' + wanted.level); sfx('siren'); }
+      else if (wanted.level === 0 && antes > 0 && state === 'play') showZone('¡LOS PERDIERON!');
+    }
+  }
+  if (typeof m.nk === 'number') net.nk = m.nk;
+}
+function netDeAnfitrion(m) {
+  if (m.t === 'w') netMundo(m);
+  else if (m.t === 'dano') { if (m.n > 0 && active()) hurtPlayer(Math.min(5, m.n)); }
+  else if (m.t === 'premio') {
+    kos++; koEl.textContent = kos;
+    if (m.cash > 0) { addMoney(m.cash); sfx('cash'); pop('+$' + m.cash, m.x, 1.6, m.z, 'cash'); }
+    if (m.g && GANGS[m.g]) { repBanda(m.g, -12); for (const o of otrasBandas(m.g)) repBanda(o, 3, true); }
+  }
+  else if (m.t === 'pop') { if (Array.isArray(m.a) && state === 'play') pop(String(m.a[0]).slice(0, 80), +m.a[1], +m.a[2], +m.a[3], m.a[4]); }
+  else if (m.t === 'idauto') { for (const c of cars) if (c.tmp === m.tmp && c.mio) { c.net = m.id; net.cc.set(m.id, c); } }
+  else if (m.t === 'noauto') { const c = net.cc.get(m.id); if (c && c.mio && player.car === c) { exitCar(); pop('ESE AUTO YA NO ESTÁ', player.x, 2.6, player.z, 'got'); } }
+}
+function netBala(m) {
+  if (![m.x, m.z, m.fx, m.fz].every(v => typeof v === 'number' && isFinite(v)) || state !== 'play') return;
+  const ya = typeof m.ya === 'number' ? m.ya : null, hiere = m.k === 1 && !net.host;
+  const me = new THREE.Mesh(bulletGeo, bulletMat); me.position.set(m.x, ya !== null ? ya : 1.5 + hgt(m.x, m.z), m.z); me.rotation.y = faceTo(m.fx, m.fz); scene.add(me);
+  bullets.push({ m: me, x: m.x, z: m.z, fx: m.fx, fz: m.fz, life: 1.2, env: 1, eco: !hiere, enemy: hiere, ya });
+  if (Math.hypot(m.x - player.x, m.z - player.z) < 60) sfx('shot');
+}
+function netTomar(c) {   // el invitado se sube a un auto: el anfitrión baja al chofer y deja de manejarlo
+  if (c.net) netEnviar({ t: 'tomar', id: c.net });
+  else { c.tmp = ++net.tmp; netEnviar({ t: 'tomar', id: 0, tmp: c.tmp, ty: c.type, col: c.col, x: n2(c.x), z: n2(c.z), th: n2(c.th) }); }
+  c.mio = true; c.jug = false;
+  if (c.driver && c.driver !== player.rig) { c.g.remove(c.driver.g); c.driver = null; }
+  for (const r of c.acomp || []) c.g.remove(r.g); c.acomp = [];
+}
+function netDejar(c) {
+  if (!netInv() || !c.mio) return;
+  c.mio = false; c.espera = performance.now() + 1500; c.nt = null; c.py = c.g.position.y;
+  if (c.net) netEnviar({ t: 'dejar', id: c.net, x: n2(c.x), z: n2(c.z), th: n2(c.th), hp: n2(c.hp / c.maxHp), wreck: c.wreck ? 1 : 0 });
+  else { const i = cars.indexOf(c); if (i >= 0 && !c.wreck) { cars.splice(i, 1); scene.remove(c.g); } }
+}
+function netLimpiar(todo) {   // saca los títeres (al entrar a una sala o al cortarse)
+  for (const [, p] of net.pp) { const i = peds.indexOf(p); if (i >= 0) removePed(i); }
+  for (const [, c] of [...net.cc]) { if (c === player.car) { c.net = 0; c.mio = false; continue; } netQuitarAuto(c); }
+  for (const [, k] of net.pk) { const i = pickups.indexOf(k); if (i >= 0) { scene.remove(k.g); pickups.splice(i, 1); } }
+  net.pp.clear(); net.cc.clear(); net.pk.clear(); net.pkIgn.clear(); net.wTxt = ''; net.nk = null;
+  if (todo) { while (peds.length) removePed(0); for (let i = cars.length - 1; i >= 0; i--) if (cars[i] !== player.car) { scene.remove(cars[i].g); cars.splice(i, 1); } while (pickups.length) scene.remove(pickups.pop().g); }
+}
 document.getElementById('netBtn').addEventListener('click', () => { initAudio(); if (sala) unirseSala(); else crearSala(); });
 document.getElementById('netX').addEventListener('click', () => { netOv.hidden = true; });
 netGo.addEventListener('click', () => { netOv.hidden = true; netChipTxt(net.ok ? 'SALA ' + net.code + ' · JUGADOR 2 CONECTADO' : 'SALA ' + net.code + ' · ESPERANDO AL OTRO'); if (state === 'menu' || state === 'over') startGame(); });
@@ -9975,27 +10298,32 @@ if (sala) { document.getElementById('play').textContent = 'UNIRME A LA PARTIDA '
 
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  const inv = netInv(), sep = netSep();   // CBM: el invitado no genera gente ni autos, se los manda el anfitrión
   try { updateMotores(); } catch (e) {}
   if (state === 'play') {
     elapsed += dt;
     spawnT -= dt;
     const alive = peds.filter(p => p.state !== 'ko').length;
     const busy = curZone === 'paseo';
-    if (spawnT <= 0 && alive < (busy ? 36 : 24) * (1 - 0.35 * nocheK)) { if (enSierra(player.x, player.z)) spawnAldeanos(); else if (Math.random() < 0.16) spawnChat(); else spawnPed(); spawnT = Math.max(0.6, 1.6 - elapsed * 0.01) * rand(0.7, 1.3) * (busy ? 0.3 : 1); }   // más gente en la calle
-    updateTerrazas(); updateFerias(dt); updateVidaPlazas(dt); updateRecitales(dt); updateRefuerzosCalle(dt); updateCallejones(); updateAmbienteLocales(dt);
+    if (!inv && spawnT <= 0) netFocoAzar();   // de a dos y separados: la mitad de las veces la gente aparece cerca del otro
+    if (!inv && spawnT <= 0 && (sep ? peds.filter(p => p.state !== 'ko' && Math.hypot(p.x - player.x, p.z - player.z) < 70).length : alive) < (busy ? 36 : 24) * (1 - 0.35 * nocheK)) { if (enSierra(player.x, player.z)) spawnAldeanos(); else if (Math.random() < 0.16) spawnChat(); else spawnPed(); spawnT = Math.max(0.6, 1.6 - elapsed * 0.01) * rand(0.7, 1.3) * (busy ? 0.3 : 1) * (sep ? 0.5 : 1); }
+    netFocoFin();   // más gente en la calle
+    if (!inv) { updateTerrazas(); updateFerias(dt); updateVidaPlazas(dt); updateRecitales(dt); updateRefuerzosCalle(dt); updateCallejones(); updateAmbienteLocales(dt); }
     itemT -= dt * (player.walking ? 1 : 0.3);
-    if (itemT <= 0 && pickups.length < 4) { spawnPickup(); itemT = rand(9, 16); }
+    if (!inv && itemT <= 0 && pickups.length < 4) { spawnPickup(); itemT = rand(9, 16); }
     const zt = zonaDe(player.x, player.z), turfNow = zt ? zt[0] : null;
     if (turfNow !== curTurf) { curTurf = turfNow; if (turfNow && !race && settings.gangs) showZone('TERRITORIO DE ' + GANGS[turfNow].name + ' · ' + ACTITUD_TXT[actitud(turfNow)]); }
-    const zn = placeName(); if (zn !== curZone) { curZone = zn; if (!race) showZone(ZONE_NAMES[zn]); if (zn === 'paseo') for (let k = 0; k < 8; k++) spawnPed(); }
+    const zn = placeName(); if (zn !== curZone) { curZone = zn; if (!race) showZone(ZONE_NAMES[zn]); if (zn === 'paseo' && !inv) for (let k = 0; k < 8; k++) spawnPed(); }
     carT -= dt;
-    if (carT <= 0) {
-      const moving = cars.filter(c => c.state !== 'parked' && c.state !== 'player').length, parked = cars.length - moving;
+    if (carT <= 0 && !inv) {
+      netFocoAzar();
+      const cerca = sep ? cars.filter(c => Math.hypot(c.x - player.x, c.z - player.z) < 110) : cars;
+      const moving = cerca.filter(c => c.state !== 'parked' && c.state !== 'player' && c.state !== 'otro').length, parked = cerca.length - moving;
       const tope = (DESKTOP ? 10 : 7) * (curZone === 'paseo' || curZone === 'casitas' ? 0.45 : 1);   // más tránsito (en el celular, menos, para que no se trabe)
       if (player.nivel && cars.filter(c => c.state === 'au').length < 4) spawnAutoAU();
       else if (moving < tope) spawnCar(false);
       if (parked < (DESKTOP ? 6 : 5) && Math.random() < 0.45) spawnCar(true);
-      carT = rand(0.8, 1.6);
+      netFocoFin(); carT = rand(0.8, 1.6) * (sep ? 0.5 : 1);
     }
   } else if (state === 'inside') {
     elapsed += dt;
@@ -10007,10 +10335,10 @@ function frame(now) {
   carHintT -= dt;
   if (state === 'play' || state === 'menu' || state === 'over') {
     updatePlayer(dt); updatePeds(dt); updateCars(dt); updateProps(dt); updateDebris(dt); updateBullets(dt); updateExplosivos(dt); updateAir(dt);
-    if (state === 'play') { updateGangs(dt); updatePolice(dt); updateHeli(dt); }
-    maybeChallenge(dt); updateChallenge(dt); updateRace(dt);
-    if (state === 'play') { updateJob(dt); drawJob(); updateMedics(dt); updateIncidentes(dt); updateMision(dt); drawMision(); }
-  }
+    if (state === 'play' && !inv) { updateGangs(dt); updatePolice(dt); updateHeli(dt); }
+    if (!inv) { maybeChallenge(dt); updateChallenge(dt); updateRace(dt); }
+    if (state === 'play' && !inv) { updateJob(dt); drawJob(); updateMedics(dt); updateIncidentes(dt); updateMision(dt); drawMision(); }
+  } else netMundoSigue(dt);
   updateWorld(dt);
   netUpdate(dt);
   drawMap();
