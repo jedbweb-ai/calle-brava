@@ -293,6 +293,7 @@ body.menu-open #hud,body.menu-open #controls,body.menu-open #hint,body.menu-open
   <div class="card pause">
     <h2>Pausa</h2>
     <span class="sub">Activá o desactivá partes del juego. Se guarda para la próxima.</span>
+    <span id="netPausa" class="sub" hidden style="color:#ff3d8b;font-weight:800">Jugando de a dos el juego no se pausa: sigue andando mientras mirás este menú.</span>
     <div id="repBox" class="repbox"></div>
     <div id="toggles" class="toggles"></div>
     <button id="resumeBtn" class="big">SEGUIR JUGANDO</button>
@@ -5175,7 +5176,7 @@ if (DESKTOP) {
   const el = renderer.domElement;
   document.addEventListener('pointerlockchange', () => {
     const on = mouseLocked(); el.style.cursor = on ? 'none' : 'grab';
-    if (!on) { mouseLost = performance.now(); shootHeld = false; if (active()) openPause(); }
+    if (!on) { mouseLost = performance.now(); shootHeld = false; if (active() && pauseOv.hidden) openPause(); }
     syncMouseLock();
   });
   document.addEventListener('mousemove', e => {
@@ -9469,6 +9470,12 @@ let resumeState = 'play';
 function openPause() {
   if (!active()) return;
   if (document.pointerLockElement) document.exitPointerLock();   // soltá el mouse para tocar el menú
+  if (net.on) {   // de a dos no hay pausa: se abre el menú y el juego sigue andando atrás
+    input.l = input.r = input.brake = input.up = input.down = false; input.fwd = false; shootHeld = false; player.walking = false; bF.classList.remove('on');
+    document.getElementById('resumeBtn').textContent = 'SEGUIR JUGANDO'; document.getElementById('quitBtn').hidden = false;
+    document.getElementById('netPausa').hidden = false; renderToggles(); dibujarRep(); pauseOv.hidden = false; return;
+  }
+  document.getElementById('netPausa').hidden = true;
   resumeState = state; state = 'pause'; input.l = input.r = input.brake = input.up = input.down = false; shootHeld = false;
   document.getElementById('resumeBtn').textContent = 'SEGUIR JUGANDO'; document.getElementById('quitBtn').hidden = false;
   renderToggles(); dibujarRep(); pauseOv.hidden = false;
@@ -9478,7 +9485,7 @@ function updateBest() { document.getElementById('bestLine').textContent = best ?
 pauseBtn.addEventListener('click', openPause);
 document.getElementById('resumeBtn').addEventListener('click', closePause);
 document.getElementById('quitBtn').addEventListener('click', () => { pauseOv.hidden = true; closeRoom(); state = 'menu'; document.body.classList.add('menu-open'); menuEl.hidden = false; pauseBtn.hidden = true; updateBest(); });
-document.getElementById('optBtn').addEventListener('click', () => { renderToggles(); document.getElementById('resumeBtn').textContent = 'VOLVER'; document.getElementById('quitBtn').hidden = true; pauseOv.hidden = false; });
+document.getElementById('optBtn').addEventListener('click', () => { document.getElementById('netPausa').hidden = true; renderToggles(); document.getElementById('resumeBtn').textContent = 'VOLVER'; document.getElementById('quitBtn').hidden = true; pauseOv.hidden = false; });
 document.getElementById('howBtn').addEventListener('click', () => { helpOv.hidden = false; });
 document.getElementById('helpBtn2').addEventListener('click', () => { helpOv.hidden = false; });
 document.getElementById('helpBack').addEventListener('click', () => { helpOv.hidden = true; });
@@ -9488,7 +9495,8 @@ window.addEventListener('keydown', e => {
   if (k === 'escape' && performance.now() - mouseLost < 400) return;   // that Esc only freed the mouse (and already paused)
   if (!helpOv.hidden) { helpOv.hidden = true; return; }
   if (state === 'map') return;
-  if (active()) openPause(); else if (state === 'pause') closePause();
+  if (net.on && active() && !pauseOv.hidden) closePause();
+  else if (active()) openPause(); else if (state === 'pause') closePause();
 });
 
 /* ---------- game state ---------- */
