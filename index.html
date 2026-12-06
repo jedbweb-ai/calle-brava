@@ -5884,7 +5884,7 @@ function buscarEncuentro() {   // dos de bandas distintas se cruzan: insultos y,
 function updatePeleaB(dt) {
   const E = peleaB; if (!E) return; E.t += dt;
   const vivosA = E.A.filter(vivoNPC), vivosB = E.B.filter(vivoNPC);
-  const fin = () => { for (const p of [...vivosA, ...vivosB]) { p.foe = null; if (p.home) p.post = null; else p.post = null; } for (const k of E.cops) if (vivoNPC(k)) k.foe = null; const pcs = E.pcs || (E.pc ? [E.pc] : []); if (E.cops.length) setTimeout(() => { for (const k of E.cops) if (vivoNPC(k)) sacarDeEscena(k); for (const pc of pcs) patrulleroSeVa(pc, false); }, 3500); else for (const pc of pcs) if (cars.indexOf(pc) >= 0) { pc.objetivo = null; pc.state = pc.driver ? 'drive' : 'parked'; } for (const c of E.autosB || []) if (cars.indexOf(c) >= 0 && c.driver) { c.objetivo = null; c.state = 'drive'; } peleaB = null; };
+  const fin = () => { for (const p of [...vivosA, ...vivosB]) { p.foe = null; if (p.home) p.post = null; else p.post = null; } for (const k of E.cops) if (vivoNPC(k)) { k.foe = null; k.seVa = true; } const pcs = E.pcs || (E.pc ? [E.pc] : []); if (E.cops.length) setTimeout(() => { for (const k of E.cops) if (vivoNPC(k)) sacarDeEscena(k); for (const pc of pcs) patrulleroSeVa(pc, false); }, 3500); else for (const pc of pcs) if (cars.indexOf(pc) >= 0) { pc.objetivo = null; pc.state = pc.driver ? 'drive' : 'parked'; } for (const c of E.autosB || []) if (cars.indexOf(c) >= 0 && c.driver) { c.objetivo = null; c.state = 'drive'; } peleaB = null; };
   if (E.t > (E.pc ? 300 : 120) || ((!vivosA.length || !vivosB.length) && E.stage === 'insultos')) { fin(); return; }
   if (E.stage === 'insultos') {
     if (E.t > E.dijo * 0.7 && E.dijo < 4) { const L = E.dijo % 2 ? vivosB : vivosA, p = pick(L); if (p) pop(pick(INSULTOS), p.x, 2.9, p.z, 'talk'); E.dijo++; }
@@ -6213,6 +6213,8 @@ const incidentes = [];
 const FRASES_TESTIGO = ['¡LO ATROPELLARON!', '¡LLAMEN A UNA AMBULANCIA!', '¡ASESINO!', '¡UY, ESTÁ MUERTO!', '¡NO, NO, NO!', '¡ALGUIEN QUE HAGA ALGO!', '¡LO VI TODO!', '¡QUÉ BESTIA!'];
 function darPistola(rig) { const g = makeGun('pistola'); g.position.y = -0.66; rig.armR.add(g); rig.pistolMesh = g; }
 const vivoNPC = p => p && p.state !== 'ko' && peds.indexOf(p) >= 0;
+/* policías que vinieron por otra cosa (pelea de bandas, un atropello de un NPC): no te miran, no te persiguen y no te reinician el "ESCONDIDO" */
+const copOcupado = p => !!p.seVa || vivoNPC(p.foe) || !!(peleaB && peleaB.cops.includes(p)) || incidentes.some(I => I.cops.includes(p));
 function incidenteNPC(c, vic) {
   if (incidentes.length >= 2 || state !== 'play' || Math.hypot(c.x - player.x, c.z - player.z) > 70 || incidentes.some(I => I.car === c)) return;
   vic.incidente = true; c.state = 'halt'; c.t = 99; c.angryExit = false;
@@ -6273,7 +6275,7 @@ function updateIncidentes(dt) {
   for (let i = incidentes.length - 1; i >= 0; i--) {
     const I = incidentes[i], cul = I.cul; I.t += dt; I.t2 += dt;
     const fin = () => { incidentes.splice(i, 1); if (I.car && I.car.state === 'halt') I.car.state = I.car.driver ? 'drive' : 'parked'; };
-    if (Math.hypot(I.car.x - player.x, I.car.z - player.z) > 110 || I.t > 120) { for (const k of I.cops) if (vivoNPC(k)) k.foe = null; fin(); continue; }
+    if (Math.hypot(I.car.x - player.x, I.car.z - player.z) > 110 || I.t > 120) { for (const k of I.cops) if (vivoNPC(k)) { k.foe = null; k.seVa = true; } fin(); continue; }
     if (I.stage === 'frena') {
       if (I.t < 1.2) continue;
       if (!I.car.driver || cars.indexOf(I.car) < 0) { fin(); continue; }
@@ -6361,8 +6363,8 @@ const wantedEl = document.getElementById('wanted'), wantedTxt = document.getElem
 /* Crimes only raise the alarm when an officer sees them (or you are already being chased).
    Unseen ones pile up as suspicion that fades; a patrol that spots you soon after will recognise you. */
 function copWitness() {
-  for (const p of peds) if (p.cop && p.state !== 'ko' && Math.hypot(p.x - player.x, p.z - player.z) < 30 && losClear(p.x, p.z, player.x, player.z)) return p;
-  for (const c of cars) if (c.police && c.driver && c.state !== 'player' && Math.hypot(c.x - player.x, c.z - player.z) < 42 && losClear(c.x, c.z, player.x, player.z)) return c;
+  for (const p of peds) if (p.cop && p.state !== 'ko' && !copOcupado(p) && Math.hypot(p.x - player.x, p.z - player.z) < 30 && losClear(p.x, p.z, player.x, player.z)) return p;
+  for (const c of cars) if (c.police && c.driver && c.state !== 'player' && c.state !== 'respond' && Math.hypot(c.x - player.x, c.z - player.z) < 42 && losClear(c.x, c.z, player.x, player.z)) return c;
   return heli && heli.sees ? heli : null;
 }
 function addHeat(n, seen) {
@@ -6506,7 +6508,8 @@ function updatePolice(dt) {
   if (lv > 0) {
     for (const c of cars) if (c.state === 'police' && Math.hypot(c.x - player.x, c.z - player.z) < 42 && losClear(c.x, c.z, player.x, player.z)) { seen = true; break; }
     if (!seen && heli && heli.sees) seen = true;
-    if (!seen) for (const p of peds) if (p.cop && p.state !== 'ko' && Math.hypot(p.x - player.x, p.z - player.z) < 30 && losClear(p.x, p.z, player.x, player.z)) { seen = true; break; }
+    for (const p of peds) if (p.cop && p.angry && !p.military && copOcupado(p)) p.angry = false;
+    if (!seen) for (const p of peds) if (p.cop && p.state !== 'ko' && !copOcupado(p) && Math.hypot(p.x - player.x, p.z - player.z) < 30 && losClear(p.x, p.z, player.x, player.z)) { seen = true; break; }
     if (seen) wanted.unseen = 0; else wanted.unseen += dt;
     if (wanted.unseen > 8) { wanted.heat = Math.max(0, wanted.heat - 1.2 * dt); setWantedLevel(); }
     if (seen) { wanted.lx = player.x; wanted.lz = player.z; }
@@ -9190,7 +9193,7 @@ function updateRefuerzosCalle(dt) {
   radioPolT -= dt;
   if (radioPolT <= 0 && settings.police && wanted.level >= 1 && wanted.seen) {
     radioPolT = 4;
-    const k = peds.find(q => q.cop && q.angry && q.state === 'walk' && !q.radio && !q.station && Math.hypot(q.x - player.x, q.z - player.z) < 26);
+    const k = peds.find(q => q.cop && q.angry && !copOcupado(q) && q.state === 'walk' && !q.radio && !q.station && Math.hypot(q.x - player.x, q.z - player.z) < 26);
     if (k && cars.filter(c => c.police && c.driver).length < 3 + wanted.level && pedirRefuerzos(k, 'poli', () => { if (settings.police && wanted.level >= 1) { spawnPoliceCar(wanted.level >= 4 && Math.random() < 0.4); sfx('siren'); } })) radioPolT = rand(20, 32);
   }
   radioBandaT -= dt;
@@ -9721,7 +9724,7 @@ function updatePeds(dt) {
         walkPose(r, 0, 0); r.armL.rotation.set(-2.9, 0, 0.2); r.armR.rotation.set(-2.9, 0, -0.2);
       } else if (p.foe && foeLogic(p, dt)) {
         // peleando con otro NPC
-      } else if ((p.gang || (p.cop && (wanted.level > 0 || p.military)) || (p.pistol && p.angry)) && shooterLogic(p, dt, dist, tx, tz)) {
+      } else if ((p.gang || (p.cop && (wanted.level > 0 || p.military) && !copOcupado(p)) || (p.pistol && p.angry)) && shooterLogic(p, dt, dist, tx, tz)) {
         // handled
       } else if (p.post && !p.angry && !(p.scared > 0)) {
         const hx = p.post.x - p.x, hz = p.post.z - p.z, hd = Math.hypot(hx, hz);
