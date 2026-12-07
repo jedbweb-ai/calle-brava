@@ -10404,10 +10404,11 @@ for (let k = 0; k < 12; k++) updateBlocks();
   let aviso = null;
   window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); aviso = e; btn.hidden = false; });
   window.addEventListener('appinstalled', () => { btn.hidden = true; aviso = null; });
-  if (ios && !instalada) btn.hidden = false;
+  if (!instalada && (ios || !DESKTOP)) btn.hidden = false;   // en el celular el botón está siempre (si el navegador no ofrece instalar, explica cómo)
   btn.addEventListener('click', () => {
     if (aviso) { aviso.prompt(); aviso.userChoice.finally(() => { aviso = null; btn.hidden = true; }); return; }
     if (ios) alert('Para instalar Calle Brava Multijugador: tocá el botón Compartir (el cuadradito con la flecha para arriba) y elegí "Agregar a inicio". Después abrila desde el ícono y girá el celular como quieras.');
+    else alert('Para instalar Calle Brava Multijugador: abrí el menú del navegador (los tres puntitos ⋮ arriba a la derecha) y elegí "Instalar app" o "Agregar a la pantalla principal". Si no aparece, abrí esta página en Chrome. Después abrila desde el ícono y girá el celular como quieras.');
   });
   // en el navegador del celular (no instalada), JUGAR pone pantalla completa para que acostado se vea más grande
   document.getElementById('play').addEventListener('click', () => {
