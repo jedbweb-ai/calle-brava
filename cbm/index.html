@@ -4280,7 +4280,7 @@ function enterCar(c) {
   if (state !== 'play' || player.car || player.down || c.wreck || cars.indexOf(c) < 0) return;
   if (c.faro) c.faro.visible = true;
   const prestado = c.police && !c.driver && wanted.level === 0;
-  if (c.state === 'otro' || c.jug) { pop('ESE ES DEL OTRO JUGADOR', c.x, 2.6, c.z, 'got'); return; }
+  if (c.state === 'otro' || c.jug) { netSubirPas(c); return; }
   if (netInv()) { const habia = !!c.driver; netTomar(c); if (habia) addHeat(c.police ? 3 : 1, c.police); }
   if (c.driver) { driverOut(c, true); addHeat(c.police ? 3 : 1, c.police); } else if (c.police && !prestado && !c.prestado) addHeat(2);
   player.attack = null; player.walking = false; input.l = input.r = input.fwd = false;
@@ -4294,6 +4294,7 @@ function enterCar(c) {
 }
 function exitCar() {
   const c = player.car; if (!c) return;
+  if (player.pas) { netBajarPas(); return; }
   if (race && race.phase !== 'done') endRace(false, 'Te bajaste del auto en plena picada.');
   if (challenge) declineRace();
   const out = unseat(c);
@@ -5624,7 +5625,7 @@ function buildRoute(sx, sz, h) {
 const CORREDORES = { deportivo: 1, descapotable: 1, superauto: 1, motoDep: 1, jeep: 0.5 };
 let retoT = 5;
 function maybeChallenge(dt) {
-  if (!player.car || player.air || race || challenge || job || state !== 'play' || player.car.wreck) return;
+  if (!player.car || player.pas || player.air || race || challenge || job || state !== 'play' || player.car.wreck) return;
   const pc = player.car, [fx, fz] = carF(pc);
   if (cars.some(c => c.state === 'arrima')) return;
   if (Math.abs(pc.speed) > 0.6) { pc.quietoT = 0; return; }
@@ -9699,7 +9700,7 @@ function updatePlayer(dt) {
     else if (player.gun && restoCerca()) { const T = restoCerca(); setCtx('ROBAR LA CAJA DE LA BARRA', () => robarCajaResto(T)); }
     else if (player.gun && terrazaCerca()) { const T = terrazaCerca(); setCtx('¡ARRIBA LAS MANOS! (ROBAR LA MESA)', () => robarMesa(T)); }
     else if (na) setCtx('SUBIR: ' + AIR[na.type].name.toUpperCase(), () => enterAir(na));
-    else if (nc) setCtx(nc.driver ? '¡BAJÁ AL CHOFER Y SUBITE!' : 'SUBIR: ' + nc.spec.name.toUpperCase(), () => enterCar(nc));
+    else if (nc) setCtx(nc.jug || nc.state === 'otro' ? 'SUBIR DE ACOMPAÑANTE' : nc.driver ? '¡BAJÁ AL CHOFER Y SUBITE!' : 'SUBIR: ' + nc.spec.name.toUpperCase(), () => enterCar(nc));
     else setCtx(null);
     let hint = '';
     if (elapsed > 6 && elapsed < 13) hint = DESKTOP ? 'MANTENÉ SHIFT PARA CORRER' : 'ARRASTRÁ LA PANTALLA PARA MIRAR Y APUNTAR';
@@ -9928,6 +9929,7 @@ function netAbrir() {
 }
 function netCortado() {
   if (!net.ok) return;
+  if (player.pas) netBajarPas();
   if (!net.host) netLimpiar(false);
   else { if (otro.sent) netParar(); if (otro.car) { otro.car.state = 'parked'; otro.car = null; } net.sabeP = new Map(); net.sabeC = new Map(); if (net.foco) { net.fijo = false; netFocoPon(false); } }
   net.ok = false; otro.s = null; otro.f = null; netChipTxt(net.host ? 'SALA ' + net.code + ' · EL OTRO SE FUE' : 'SE CORTÓ LA CONEXIÓN');
@@ -9969,6 +9971,7 @@ function netUpdate(dt) {
       pop('¡DE VUELTA!', player.x, 3.2, player.z, 'got');
     }
   }
+  if (player.pas) netPasSigue();
   if (!net.ok) { if (otro.vis) netOcultar(); return; }
   net.sendT -= dt;
   if (net.sendT <= 0 && state !== 'menu' && state !== 'over') {
@@ -9977,7 +9980,7 @@ function netUpdate(dt) {
     netEnviar({ t: 's', x: r2(c ? c.x : player.x), z: r2(c ? c.z : player.z), y: r2(c ? c.g.position.y : yDe(player)), yaw: Math.round((c ? c.th : player.yaw) * 1000) / 1000,
       v: r2(Math.hypot(player.vf, player.vs)) * (player.vf < -0.3 ? -1 : 1), car: c ? (net.host ? c.nid || (c.nid = ++net.sec) : c.net || -1) : 0,
       cp: c ? [r2(c.g.rotation.x), r2(c.g.rotation.z), r2(c.speed), Math.round(100 * c.hp / c.maxHp)] : 0, nv: player.nivel ? 1 : 0,
-      fuera: state === 'inside' || state === 'shop' || player.air ? 1 : 0, dn: player.down ? 1 : 0, sh: shootPose > 0 && player.gun ? 1 : 0 });
+      fuera: state === 'inside' || state === 'shop' || player.air ? 1 : 0, pas: player.pas ? 1 : 0, dn: player.down ? 1 : 0, sh: shootPose > 0 && player.gun ? 1 : 0 });
     for (const b of bullets) if (!b.env) { b.env = 1; if (Math.hypot(b.x - otro.x, b.z - otro.z) < 130) netEnviar({ t: 'bala', x: r2(b.x), z: r2(b.z), fx: r2(b.fx), fz: r2(b.fz), k: b.enemy ? 1 : b.npc ? 2 : 0, ya: b.ya == null ? null : r2(b.ya) }); }
   }
   if (otro.inv > 0) otro.inv -= dt;
@@ -9986,11 +9989,11 @@ function netUpdate(dt) {
   if (!s || performance.now() - net.visto > 6000) { otro.f = null; if (otro.vis) netOcultar(); return; }
   const r = otro.rig, lejos = !otro.vis || Math.hypot(s.x - otro.x, s.z - otro.z) > 30, k = lejos ? 1 : Math.min(1, dt * 10);
   otro.x += (s.x - otro.x) * k; otro.z += (s.z - otro.z) * k; otro.y += (s.y - otro.y) * k; otro.yaw = lejos ? s.yaw : angLerp(otro.yaw, s.yaw, k);
-  const oc = s.car ? (net.host ? otro.car : net.cc.get(s.car)) : null;
+  const oc = s.car ? (net.host ? (s.pas ? netAutoDe(s.car) : otro.car) : net.cc.get(s.car)) : null;
   otro.f = { x: otro.x, z: otro.z, car: oc || null, air: null, down: s.dn ? 1 : 0, nivel: s.nv ? 1 : 0, y: otro.y, h: cardinal(otro.yaw), yaw: otro.yaw, aim: otro.yaw, invuln: Math.max(0, otro.inv), fuera: !!s.fuera };
   if (s.fuera) { if (otro.vis) netOcultar(); return; }
   otro.vis = true;
-  if (oc) { if (otro.sent !== oc) netSentar(oc); r.g.visible = true; }
+  if (oc) { if (otro.sent !== oc || otro.sentPas !== !!s.pas) netSentar(oc, !!s.pas); r.g.visible = true; }
   else {
     if (otro.sent) netParar();
     r.g.visible = !s.car;   // si maneja un auto que todavía no me llegó, no lo dibujo parado en el aire
@@ -10003,9 +10006,42 @@ function netUpdate(dt) {
     }
   }
 }
-function netSentar(c) {   // el otro jugador, sentado en su auto (que acá es un auto de verdad: choca y se ve igual)
+function netSentar(c, pas) {   // el otro jugador, sentado en su auto (que acá es un auto de verdad: choca y se ve igual) o de acompañante en el mío
   if (otro.sent) netParar();
-  const dr = c.driver; seat(c, otro.rig); c.driver = dr || null; otro.sent = c; otro.cartel.position.y = 2.75 / c.spec.seat.s + 0.4;
+  netAsiento(c, otro.rig, pas); otro.sent = c; otro.sentPas = !!pas; otro.cartel.position.y = 2.75 / c.spec.seat.s + 0.4;
+}
+/* --- los dos en el mismo auto: el que se sube primero maneja y el otro va de acompañante (player.pas) --- */
+function netAsiento(c, rig, pas) {   // sienta un rig sin tocar quién figura como chofer
+  const dr = c.driver; seat(c, rig); c.driver = dr || null;
+  if (!pas) return;
+  const st = c.spec.seat;
+  if (c.spec.moto) { rig.g.position.set(0, st.y + 0.12, st.z + 0.55); rig.body.rotation.x = -0.15; rig.armL.rotation.set(0.7, 0, 0.35); rig.armR.rotation.set(0.7, 0, -0.35); }
+  else { rig.g.position.x = 0.42; rig.legL.rotation.set(1.5, 0, 0); rig.legR.rotation.set(1.5, 0, 0); rig.armL.rotation.set(0.35, 0, 0); rig.armR.rotation.set(0.35, 0, 0); }
+}
+function netSubirPas(c) {
+  if (!net.ok || c.wreck) return;
+  if (c.faro) c.faro.visible = true;
+  player.attack = null; player.walking = false; input.l = input.r = input.fwd = false; player.vf = player.vs = 0;
+  player.car = c; player.pas = true; netAsiento(c, player.rig, true);
+  player.gas = false; bF.classList.remove('on');
+  pLab.textContent = 'FRENO'; bP.classList.remove('armed'); pBar.hidden = true; kLab.textContent = 'BAJAR';
+  pop('VAS DE ACOMPAÑANTE', c.x, 2.6, c.z, 'got');
+  setCtx(null); updateShootBtn(); sfx('door');
+}
+function netBajarPas() {
+  const c = player.car, r = player.rig; if (!c || !player.pas) return;
+  c.g.remove(r.g); scene.add(r.g); r.g.scale.setScalar(1); r.g.rotation.set(0, 0, 0); r.shadow.visible = true;
+  r.body.rotation.set(0, 0, 0); r.body.position.y = 0; r.legL.rotation.set(0, 0, 0); r.legR.rotation.set(0, 0, 0); r.armL.rotation.set(0, 0, 0); r.armR.rotation.set(0, 0, 0);
+  const [fx, fz] = carF(c), k = c.hw + 0.4;   // sale por la puerta del otro lado
+  player.car = null; player.pas = false; player.gas = false; input.brake = false; bF.classList.remove('on'); player.ySalto = 0;
+  player.nivel = c.nivel || 0; player.y = c.y; player.rampa = c.rampa || null; player.x = c.x - fz * k + fx * 0.3; player.z = c.z + fx * k + fz * 0.3; clampWalk(player); nivelEntidad(player, 0.4);
+  player.h = cardinal(c.th); player.yaw = player.aim = c.th; r.g.rotation.y = c.th;
+  updateAttackBtn(); updateShootBtn(); kLab.textContent = 'PATADA'; carHintT = 0; sfx('door');
+}
+function netPasSigue() {   // cada cuadro: el acompañante va donde va el auto; si el que maneja se baja o el auto no da más, se baja también
+  const c = player.car;
+  if (!c || !net.ok || cars.indexOf(c) < 0 || c.wreck || (net.host ? c.state !== 'otro' : !c.jug)) { netBajarPas(); if (active()) pop('SE BAJÓ EL QUE MANEJABA', player.x, 2.6, player.z, 'got'); return; }
+  player.x = c.x; player.z = c.z; player.yaw = c.th; player.h = cardinal(c.th); player.nivel = c.nivel || 0; player.y = c.y; player.gas = false;
 }
 function netParar() {
   const c = otro.sent, r = otro.rig; if (c) c.g.remove(r.g);
@@ -10094,14 +10130,14 @@ function netMundoEnviar() {
   for (const p of peds) {
     if (Math.hypot(p.x - gx, p.z - gz) > 95) continue;
     const id = p.nid || (p.nid = ++net.sec), r = p.rig, fi = netFirma(r.g) * 16 + ((p.cop ? 1 : 0) | (p.tough ? 2 : 0) | (p.military ? 4 : 0) | (p.jefe ? 8 : 0)) + (p.gang ? p.gang.length * 1000003 : 0);
-    { const t = netPosePed(p), tx = t.join(','); if (net.ultP.get(id) === tx && net.sabeP.has(id)) m.q.push(id); else { m.p.push(t); net.ultP.set(id, tx); } } sp.set(id, fi);
+    { const t = netPosePed(p), tx = t.join(','); if (net.ultP.get(id) === tx && net.sabeP.get(id) === fi) m.q.push(id); else { m.p.push(t); net.ultP.set(id, tx); } } sp.set(id, fi);
     if (net.sabeP.get(id) !== fi) (pd = pd || {})[id] = { o: r.o || RIG_BASE, f: (p.cop ? 1 : 0) | (p.tough ? 2 : 0) | (p.military ? 4 : 0) | (p.jefe ? 8 : 0), g: p.gang || 0, ex: netSerial(r.g, netPartes(r)) };
   }
   for (const c of cars) {
     if (c.state === 'otro' || Math.hypot(c.x - gx, c.z - gz) > 140) continue;
     const id = c.nid || (c.nid = ++net.sec), jug = c.state === 'player', ac = c.acomp || [];
     const fl = (c.police ? 1 : 0) | (c.military ? 2 : 0) | (c.wreck ? 4 : 0) | (jug ? 8 : 0) | (c.driver && !jug ? 16 : 0), fi = netFirma(c.g) * 64 + fl + ac.length * 1000003;
-    { const t = [id, n2(c.x), n2(c.z), n2(c.g.position.y), n2(c.g.rotation.y), n2(c.g.rotation.x), n2(c.g.rotation.z), n2(c.speed), Math.round(100 * c.hp / c.maxHp), c.nivel ? 1 : 0], tx = t.join(','); if (net.ultC.get(id) === tx && net.sabeC.has(id)) m.cq.push(id); else { m.c.push(t); net.ultC.set(id, tx); } } sc.set(id, fi);
+    { const t = [id, n2(c.x), n2(c.z), n2(c.g.position.y), n2(c.g.rotation.y), n2(c.g.rotation.x), n2(c.g.rotation.z), n2(c.speed), Math.round(100 * c.hp / c.maxHp), c.nivel ? 1 : 0], tx = t.join(','); if (net.ultC.get(id) === tx && net.sabeC.get(id) === fi) m.cq.push(id); else { m.c.push(t); net.ultC.set(id, tx); } } sc.set(id, fi);
     if (net.sabeC.get(id) !== fi) (cd = cd || {})[id] = { ty: c.type, col: c.col, f: fl, dr: c.driver && !jug ? c.driver.o || RIG_BASE : 0, ac: ac.map(r => r.o || RIG_BASE), ex: netSerial(c.g, [c.g]) };
   }
   for (const k of pickups) if (Math.hypot(k.x - gx, k.z - gz) < 85) m.k.push([k.nid || (k.nid = ++net.sec), k.key, n2(k.x), n2(k.z)]);
@@ -10155,7 +10191,7 @@ function netDeInvitado(m) {   // avisos del invitado
 }
 function netAutoOtro(c, dt) {   // el auto que maneja el invitado: lo mueve él
   const s = otro.s;
-  if (s && s.car === c.nid) {
+  if (s && s.car === c.nid && !s.pas) {
     const k = Math.hypot(s.x - c.x, s.z - c.z) > 25 ? 1 : Math.min(1, dt * 12), cp = s.cp || [0, 0, 0, 100];
     c.x += (s.x - c.x) * k; c.z += (s.z - c.z) * k; c.th = angLerp(c.th, s.yaw, k); c.py = (c.py || 0) + (s.y - (c.py || 0)) * k;
     c.g.rotation.set(cp[0], c.th, cp[1]); c.speed = cp[2]; c.hp = Math.max(1, cp[3] / 100 * c.maxHp); c.nivel = s.nv ? 1 : 0; if (c.nivel) c.y = c.py;
@@ -10214,7 +10250,7 @@ function netAutoPup(c, dt) {
     if (Math.abs(ah) < c.hl + 0.4 && Math.abs(sd) < c.hw + 0.4) { const sg = Math.sign(sd) || 1; player.x += -fz * sg * 0.8; player.z += fx * sg * 0.8; clampWalk(player); }
   }
 }
-function netQuitarAuto(c) { if (otro.sent === c) netParar(); if (c.net) net.cc.delete(c.net); const i = cars.indexOf(c); if (i >= 0) cars.splice(i, 1); scene.remove(c.g); }
+function netQuitarAuto(c) { if (player.pas && player.car === c) netBajarPas(); if (otro.sent === c) netParar(); if (c.net) net.cc.delete(c.net); const i = cars.indexOf(c); if (i >= 0) cars.splice(i, 1); scene.remove(c.g); }
 function netMundo(m) {
   const ahora = performance.now(), vp = new Set(), vc = new Set(), vk = new Set();
   for (const t of m.p || []) {
