@@ -8590,8 +8590,27 @@ function updateBandaSala(R, dt) {
     r.g.position.y = y;
   }
   R.bandaViva = tocan > 0; if (R.tocaT > 0) R.tocaT -= dt;
+  if (bailando) {
+    if (room !== R || !puedeBailar(R) || player.attack || player.down) bailando = false;
+    else {   // salta al ritmo como el público, con los brazos arriba; se puede mover para todos lados
+      bailarT += dt; const t = bailarT * 7.2, pr = player.rig;
+      pr.g.position.y = ySala(R, R.px, R.pz) + Math.abs(Math.sin(t)) * 0.3 * pr.s;
+      pr.armL.rotation.x = pr.armR.rotation.x = -2.5 + Math.sin(t * 2) * 0.3; pr.armL.rotation.z = 0.15; pr.armR.rotation.z = -0.15;
+    }
+  }
   if (show && tocan) bandaSuena(dt, 0.25 + 0.75 * Math.min(1, tocan / 3), bateriaOn ? 'bateria' : R.tocaT > 0 ? R.tocaQue : null);
   if (bateriaOn) { if (room !== bateriaR || state !== 'inside') cerrarBateria(); else { const pr = player.rig, g2 = bateriaGolpe > 0; bateriaGolpe -= dt; pr.armL.rotation.x = -1.15 + (g2 && bateriaMano ? 0.7 : 0); pr.armR.rotation.x = -1.15 + (g2 && !bateriaMano ? 0.7 : 0); pr.armL.rotation.z = 0.2; pr.armR.rotation.z = -0.2; } }
+}
+/* bailar en el bar de música: BAILAR Y SALTAR (botón de acción o F) y el jugador salta como el público, moviéndose igual que siempre */
+let bailando = false, bailarT = 0;
+function puedeBailar(R) { if (!R || R.kind !== 'musica' || R.heist || R.copsIn || R.nocturno || bateriaOn) return false; const cu = R.cuartos ? cuartoDe(R, R.px, R.pz) : null; return !cu || cu === R.cuartos[0]; }
+function toggleBaile() {
+  const R = room; if (!bailando && !puedeBailar(R)) return;
+  bailando = !bailando; bailarT = 0; initAudio();
+  if (bailando) {
+    pop(pick(['♪ ¡A SALTAR! ♪', '♪ ¡VAMOS! ♪', '♪ ¡POGO! ♪']), R.px, 2.9, R.pz, 'got');
+    const pub = R.actors.filter(a => a.role === 'customer' && a.st === 'browse'); if (pub.length && Math.random() < 0.7) setTimeout(() => { if (room === R && bailando) roomSay(pick(pub), ['¡ESO, DALE!', '¡SALTÁ, SALTÁ!', '¡QUÉ PASOS! xD', '¡A LOS SALTOS!', '¡EL QUE NO SALTA ES UN ABURRIDO!']); }, 700);
+  }
 }
 /* tocar los instrumentos (con o sin robo): el bajo hace "plum plum plum", la guitarra un punteo "bim bim bim" y la batería abre un minijuego */
 const RIFF_BAJO = [[82, 0.26], [82, 0.26], [123, 0.26], [82, 0.26], [98, 0.26], [110, 0.26], [123, 0.26], [98, 0.5]];   // [nota, cuánto dura] — "plum plum plum"
@@ -8813,6 +8832,7 @@ function closeRoom() {
   room = null; heistEl.hidden = true; shootHeld = false; updateShootBtn();
 }
 function leaveBiz(porAtras) {
+  bailando = false;
   const R = room; if (!R || state !== 'inside') return;
   const s = porAtras === true && R.spotT ? R.spotT : R.spot, H = R.heist, B = R.B;
   closeRoom();
@@ -9054,7 +9074,8 @@ function updateRoomPlayer(dt) {
   player.h = cardinal(player.aim); player.yaw = angLerp(player.yaw, player.aim, Math.min(1, dt * 18));
   r.g.rotation.y = player.yaw; r.g.position.set(R.px, 0, R.pz);
   if (Math.hypot(R.px, R.pz - (R.D / 2 - 0.6)) < 1.2) setCtx('SALIR A LA CALLE', leaveBiz);
-  else { let ac = null, ad = 99; for (const k of R.acciones) { const d = Math.hypot(R.px - k.x, R.pz - k.z); if (d < k.r && d < ad && !R.abriendo && (!k.cond || k.cond())) { ad = d; ac = k; } } setCtx(ac ? ac.label : null, ac ? ac.fn : null); }
+  else if (bailando) setCtx('DEJAR DE BAILAR', toggleBaile);
+  else { let ac = null, ad = 99; for (const k of R.acciones) { const d = Math.hypot(R.px - k.x, R.pz - k.z); if (d < k.r && d < ad && !R.abriendo && (!k.cond || k.cond())) { ad = d; ac = k; } } if (!ac && puedeBailar(R)) setCtx('BAILAR Y SALTAR', toggleBaile); else setCtx(ac ? ac.label : null, ac ? ac.fn : null); }
   const hint = R.heist || R.B.noRobo ? '' : player.gun ? 'APUNTÁ O PEGÁ PARA ROBAR' : 'PEGALE A ALGUIEN PARA ROBAR';
   hintEl.hidden = !hint; if (hint && hintEl.textContent !== hint) hintEl.textContent = hint;
 }
