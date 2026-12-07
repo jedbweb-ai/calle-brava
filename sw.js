@@ -1,6 +1,6 @@
 // Calle Brava como app instalable: siempre intenta traer lo último de internet
 // y solo si no hay conexión usa la copia guardada. Solo toca el juego de la raíz
-// (Calle Brava 2 y el multijugador siguen como siempre).
+// (el multijugador tiene su propio service worker en cbm/).
 const CACHE = 'calle-brava-v1';
 const RAIZ = new URL('./', self.location).href;
 self.addEventListener('install', () => self.skipWaiting());

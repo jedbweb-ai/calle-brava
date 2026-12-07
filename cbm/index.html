@@ -1,5 +1,13 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>Calle Brava Multijugador</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1d1b2e">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="CB Multi">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icono-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@400;600;800&display=swap">
 <style>
@@ -190,6 +198,21 @@ body.menu-open #hud,body.menu-open #controls,body.menu-open #hint,body.menu-open
   70%{opacity:1;transform:translate(-50%,-110%) scale(1)}100%{opacity:0;transform:translate(-50%,-140%) scale(.95)}}
 @media (prefers-reduced-motion: reduce){.pop{animation-duration:.01s}.card{transform:none}#enter,#bF.on svg{animation:none}}
 @media (max-width:420px){.btn{width:62px;height:62px}.dpad .btn{width:56px;height:56px}.punch{width:70px;height:70px}.dpad{gap:6px 10px}.atk{gap:10px}#map{width:92px;height:92px}.stat{min-width:66px;padding:4px 9px 5px}.stat b{font-size:20px}#hearts svg{width:18px;height:18px}.card h1{font-size:38px}}
+/* celular acostado: pantalla ancha y baja */
+@media (orientation:landscape) and (max-height:500px){
+  .titlebox{max-width:720px;display:grid;grid-template-columns:1.15fr 1fr;gap:8px 28px;align-items:center}
+  .eyebrow{grid-column:1;grid-row:1}.titlebox h1{grid-column:1;grid-row:2;font-size:clamp(44px,13vh,64px);line-height:1;margin:0;text-shadow:3px 3px 0 var(--ink),6px 6px 0 var(--sun)}
+  .tag{grid-column:1;grid-row:3;font-size:13px}#play{grid-column:2;grid-row:1;align-self:end}#netBtn{grid-column:2;grid-row:2;margin-top:0!important}.row2{grid-column:2;grid-row:3;align-self:start}
+  #installBtn{grid-column:2}.best{grid-column:1/3}
+  .btn{width:58px;height:58px}.dpad .btn{width:54px;height:54px}.punch{width:66px;height:66px}.btn.shoot{width:62px;height:62px}.kick{width:64px;height:64px;margin-bottom:18px}
+  .dpad{gap:4px 8px}.atk{gap:10px}.col2{gap:6px}
+  #controls{padding-bottom:calc(10px + env(safe-area-inset-bottom,0px))}
+  #hud{padding-top:calc(6px + env(safe-area-inset-top,0px))}
+  #map{width:96px;height:96px}.col{gap:6px}.stat{min-width:66px;padding:3px 9px 4px}.stat b{font-size:19px}#hearts svg{width:18px;height:18px}#hearts{padding-top:4px}
+  #hint{top:calc(52px + env(safe-area-inset-top,0px))}#zone,#raceNav,#heist{top:calc(84px + env(safe-area-inset-top,0px))}#zone{font-size:20px}
+  #enter{bottom:calc(120px + env(safe-area-inset-bottom,0px))}
+  .card{padding:16px 18px}.card h1{font-size:34px}
+}
 </style>
 
 <div id="stage"></div>
@@ -245,6 +268,7 @@ body.menu-open #hud,body.menu-open #controls,body.menu-open #hint,body.menu-open
       <button id="howBtn" class="big ghost small">CÓMO SE JUEGA</button>
       <button id="optBtn" class="big ghost small">OPCIONES</button>
     </div>
+    <button id="installBtn" class="big ghost small" hidden>INSTALAR EN EL CELULAR</button>
     <span class="best" id="bestLine"></span>
   </div>
 </div>
@@ -10371,6 +10395,27 @@ initPort();
 updateBest();
 document.body.classList.add('menu-open');
 for (let k = 0; k < 12; k++) updateBlocks();
+// app instalable: service worker, botón de instalar y pantalla completa en celular
+(() => {
+  const btn = document.getElementById('installBtn');
+  const instalada = matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches || navigator.standalone;
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
+  let aviso = null;
+  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); aviso = e; btn.hidden = false; });
+  window.addEventListener('appinstalled', () => { btn.hidden = true; aviso = null; });
+  if (ios && !instalada) btn.hidden = false;
+  btn.addEventListener('click', () => {
+    if (aviso) { aviso.prompt(); aviso.userChoice.finally(() => { aviso = null; btn.hidden = true; }); return; }
+    if (ios) alert('Para instalar Calle Brava Multijugador: tocá el botón Compartir (el cuadradito con la flecha para arriba) y elegí "Agregar a inicio". Después abrila desde el ícono y girá el celular como quieras.');
+  });
+  // en el navegador del celular (no instalada), JUGAR pone pantalla completa para que acostado se vea más grande
+  document.getElementById('play').addEventListener('click', () => {
+    if (DESKTOP || instalada || document.fullscreenElement) return;
+    const el = document.documentElement;
+    if (el.requestFullscreen) el.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
+  });
+})();
 requestAnimationFrame(frame);
 })();
 </script>
