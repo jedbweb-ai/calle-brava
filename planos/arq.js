@@ -20,18 +20,20 @@
    en (0,0) y mide `salon.w` × `salon.d`. Paredes: N = fondo, S = calle, W = izquierda, E = derecha. */
 const fs = require('fs'), path = require('path');
 const PLANOS = {};
-let P = null;
+let P = null, ESC = 1;   // ESC: cuánto se agranda lo que se dibuja (las viviendas se dibujaron primero y después se pidió más lugar: × 1,2)
 const r1 = v => Math.round(v * 100) / 100;
 function plano(tipo, nombre, idea, salon, fn) {
+  salon = Object.assign({}, salon, { w: r1(salon.w * ESC), d: r1(salon.d * ESC) }); if (salon.mostrador) salon.mostrador = r1(salon.mostrador * ESC);
   P = { nombre, idea, salon, cuartos: [], puertas: [], gente: [], botin: [], _occ: {}, _fr: {}, _m: {}, _avisos: [] };
   P._s = [-salon.w / 2, salon.w / 2, -salon.d / 2, salon.d / 2];
   fn(); cerrar(); delete P._s; delete P._occ; delete P._fr; delete P._m; delete P._avisos; (PLANOS[tipo] = PLANOS[tipo] || []).push(P); P = null;
 }
-const PISO = { bano: 'azulejo', cocina: 'azulejo', lavadero: 'azulejo', dormitorio: 'parquet', pieza: 'parquet', living: 'parquet', estar: 'parquet', estudio: 'parquet', pasillo: 'parquet' };
-function cuarto(uso, nombre, rect, extra) { const c = Object.assign({ uso, nombre, rect: rect.map(r1) }, extra || {}); if (!extra || !extra.pisoFijo) { if (PISO[uso] && (!c.piso || c.piso === 'terra' || c.piso === 'checker' || c.piso === 'vinyl')) c.piso = PISO[uso]; } delete c.pisoFijo; P.cuartos.push(c); return c; }
+const PISO = { deposito: 'terra', oficina: 'parquet', camara: 'azulejo', laboratorio: 'azulejo', bano: 'azulejo', cocina: 'azulejo', lavadero: 'azulejo', dormitorio: 'parquet', pieza: 'parquet', living: 'parquet', estar: 'parquet', estudio: 'parquet', pasillo: 'parquet' };
+function cuarto(uso, nombre, rect, extra) { const c = Object.assign({ uso, nombre, rect: rect.map(v => r1(v * ESC)) }, extra || {}); if (!extra || !extra.pisoFijo) { if (PISO[uso] && (!c.piso || c.piso === 'terra' || c.piso === 'checker' || c.piso === 'vinyl')) c.piso = PISO[uso]; } delete c.pisoFijo; P.cuartos.push(c); return c; }
 const rectDe = n => { if (n === 'SALON') return P._s; const c = P.cuartos.find(q => q.nombre === n); if (!c) throw new Error(P.nombre + ': no existe el cuarto ' + n); return c.rect; };
 /* puerta entre dos cuartos vecinos; `pos` = coordenada del centro sobre el borde compartido (si falta, al medio) */
 function puerta(a, b, pos, ancho = 1.5, vano) {
+  if (pos !== undefined) pos *= ESC; if (vano) ancho = r1((ancho + 0.3) * ESC - 0.3);
   const fin = p => { if (vano) p.push(1); P.puertas.push(p); };
   const A = rectDe(a), B = rectDe(b), eq = (u, v) => Math.abs(u - v) < 0.011;
   for (const [xa, xb] of [[A[1], B[0]], [A[0], B[1]]]) if (eq(xa, xb)) { const lo = Math.max(A[2], B[2]), hi = Math.min(A[3], B[3]); if (hi - lo >= ancho + (vano ? 0.19 : 0.49)) { fin([r1(xa), r1(pos === undefined ? (lo + hi) / 2 : pos), 'v', ancho]); return; } }
@@ -48,8 +50,10 @@ const MB = { cama2: [3.1, 2.25], cama1: [1.85, 2.1], placard: [2.4, 0.65], comod
   ratona: [1.2, 0.7], tele: [2.2, 0.5], biblio: [1.8, 0.42], mesa6: [2.9, 2.3], mesa4: [2.1, 2.1], mesada: [2.4, 0.65], cocina: [0.75, 0.65], heladera: [0.8, 0.72], isla: [2.0, 0.9],
   inodoro: [0.6, 0.75], bidet: [0.55, 0.65], vanitory: [1.1, 0.55], banera: [1.9, 0.85], ducha: [1.1, 1.1], lavarropas: [0.7, 0.65], pileta: [0.8, 0.6], tender: [1.6, 0.6], termo: [0.6, 0.6],
   planta: [0.6, 0.6], perchero: [0.5, 0.5], zapatero: [1.3, 0.45], consola: [1.4, 0.42], parrilla: [1.5, 0.8], mesaJardin: [1.9, 1.9], reposera: [0.75, 1.9], maceta: [0.7, 0.7],
+  estante: [2.0, 0.5], cajas: [1.0, 0.9], archivero: [0.95, 0.55], locker: [1.2, 0.5], mesaTrabajo: [2.0, 0.8], cocinaInd: [1.6, 0.8], horno: [1.4, 1.0], heladeraCom: [1.5, 0.75],
+  bolsas: [1.2, 0.8], carro: [0.7, 0.8], matafuego: [0.35, 0.3], cajones: [1.0, 0.7], barril: [0.75, 0.75], freezer: [1.6, 0.75],
   ahorros: [0.75, 0.6], buzones: [2.0, 0.3], banco: [1.6, 0.5], bici: [1.7, 0.5], alfombra: [2.6, 1.7], cuadro: [1.0, 0.06] };
-const SIN_OBS = new Set(['alfombra', 'cuadro']), ALTOS = new Set(['placard', 'heladera', 'biblio', 'ducha', 'perchero', 'termo', 'planta', 'buzones', 'tele']);
+const SIN_OBS = new Set(['alfombra', 'cuadro']), ALTOS = new Set(['estante', 'locker', 'horno', 'heladeraCom', 'carro', 'archivero', 'placard', 'heladera', 'biblio', 'ducha', 'perchero', 'termo', 'planta', 'buzones', 'tele']);
 const G = 0.13, DIR = [[0, 1], [1, 0], [0, -1], [-1, 0]];   // giro 0 = el frente del mueble mira a +z (pared N), 1 = a +x (pared W), 2 = a −z (pared S), 3 = a −x (pared E)
 const cruza = (a, b, m = 0) => a[0] < b[1] + m && a[1] > b[0] - m && a[2] < b[3] + m && a[3] > b[2] - m;
 function sitio(n) {
@@ -59,6 +63,7 @@ function sitio(n) {
     if (o === 'h' && x > r[0] && x < r[1]) { if (Math.abs(z - r[2]) < 0.02) zonas.push([x - h, x + h, r[2], r[2] + f, 'N']); else if (Math.abs(z - r[3]) < 0.02) zonas.push([x - h, x + h, r[3] - f, r[3], 'S']); }
     if (o === 'v' && z > r[2] && z < r[3]) { if (Math.abs(x - r[0]) < 0.02) zonas.push([r[0], r[0] + f, z - h, z + h, 'W']); else if (Math.abs(x - r[1]) < 0.02) zonas.push([r[1] - f, r[1], z - h, z + h, 'E']); } }
   if (n === 'SALON') zonas.push([-1.3, 1.3, r[3] - 1.9, r[3], 'S']);
+  else if (P.trasX !== undefined && Math.abs(r[2] - Math.min(...P.cuartos.map(c => c.rect[2]))) < 0.02 && P.trasX > r[0] + 0.9 && P.trasX < r[1] - 0.9) zonas.push([P.trasX - 1, P.trasX + 1, r[2], r[2] + 1.6, 'N']);   // la puerta de atrás, en la pared del fondo
   return P._m[n] = { n, r, zonas, occ: [], fr: [], m: [], pers: [] };
 }
 /* ¿con un mueble más en `q`, se sigue pudiendo caminar entre todas las puertas del cuarto (y hasta lo que hay para abrir)? */
@@ -227,8 +232,45 @@ function rEstar(n, c) {
   if (me) { const dv = DIR[me.r]; centro(S, 'mesa4', me.x + dv[0] * 2.6, me.z + dv[1] * 2.6, 0, { opc: 1, sep: 0.6 }); }
   pared(S, 'planta', ['N', 'S', 'W', 'E'], 1, { opc: 1 }); cuadros(S, 2);
 }
-const RECETA = { dormitorio: rDormitorio, pieza: rPieza, bano: rBano, cocina: rCocina, lavadero: rLavadero, estudio: rEstudio, patio: rPatio, terraza: rPatio, estar: rEstar,
-  living: (n, c) => rLiving(n, c.tv || 'W'), pasillo: (n, c) => { if (c.caja) sitio(n); else rPasillo(n); } };
+/* ---- trastienda de locales y bares ---- */
+function rVarios(n, c, L) {   // una lista de [mueble, pared preferida (0 = la mejor), dónde a lo largo, opciones]
+  const S = sitio(n), O = orden(S);
+  if (P.botin.some(b => b.cuarto === n)) pared(S, 'ahorros', [O[1], O[0], O[2], O[3]], 0.9);
+  for (const [t, k, al, o] of L) pared(S, t, [O[k % 4], O[(k + 1) % 4], O[(k + 2) % 4], O[(k + 3) % 4]], al, Object.assign({ opc: 1 }, o || {}));
+  return S;
+}
+function rDeposito(n, c) {
+  const S = sitio(n), O = orden(S), cx = (S.r[0] + S.r[1]) / 2, cz = (S.r[2] + S.r[3]) / 2, w = S.r[1] - S.r[0], d = S.r[3] - S.r[2], t = c.tipo;
+  rVarios(n, c, [['estante', 0, 0.5, { L: Math.min(4.2, Math.max(1.6, largoP(S, O[0]) - 1.2)) }], ['estante', 1, 0.5, { L: Math.min(3.2, Math.max(1.6, largoP(S, O[1]) - 1.6)) }],
+    [t === 'bar' ? 'barril' : t === 'pan' ? 'bolsas' : 'cajas', 2, 0.1], [t === 'bar' ? 'barril' : 'cajas', 2, 0.3], [t === 'bar' || t === 'cafe' ? 'cajones' : t === 'pan' ? 'bolsas' : 'cajas', 2, 0.9],
+    [t === 'frio' || t === 'bar' ? 'freezer' : 'cajas', 3, 0.5], ['cajones', 3, 0.1], ['matafuego', 3, 0.95]]);
+  if (!c.paso && Math.min(w, d) >= 4.8) centro(S, 'cajas', cx, cz, 0, { L: 1.5, D: 1.2, opc: 1, mg: 1.3 });
+}
+function rOficina(n, c) {
+  const S = sitio(n), O = orden(S);
+  pared(S, 'escritorio', O, 0.5); if (P.botin.some(b => b.cuarto === n)) pared(S, 'ahorros', [O[1], O[2], O[0], O[3]], 0.9);
+  pared(S, 'archivero', [O[1], O[2], O[0]], 0.1, { opc: 1 }); pared(S, 'archivero', [O[1], O[2], O[0]], 0.3, { opc: 1 }); pared(S, 'biblio', [O[2], O[1], O[3]], 0.5, { opc: 1 });
+  pared(S, 'sillon', [...O].reverse(), 0.15, { opc: 1 }); pared(S, 'planta', ['N', 'S', 'W', 'E'], 1, { opc: 1 }); cuadros(S, 2);
+}
+function rCocinaLocal(n, c) {
+  const S = sitio(n), O = orden(S), cx = (S.r[0] + S.r[1]) / 2, cz = (S.r[2] + S.r[3]) / 2, pan = c.tipo === 'pan', k = O[0];
+  if (P.botin.some(b => b.cuarto === n)) pared(S, 'ahorros', [O[2], O[1], O[3], O[0]], 0.92);
+  if (pan) { pared(S, 'horno', [k, O[1]], 0.15); pared(S, 'horno', [k, O[1]], 0.5, { opc: 1 }); pared(S, 'carro', [k, O[1]], 0.9, { opc: 1 }); pared(S, 'bolsas', [O[1], O[2]], 0.1, { opc: 1 }); }
+  else { pared(S, 'cocinaInd', [k, O[1]], 0.2); pared(S, 'cocinaInd', [k, O[1]], 0.5, { opc: 1 }); pared(S, 'freezer', [k, O[1]], 0.9, { opc: 1 }); }
+  pared(S, 'heladeraCom', [O[1], O[2], k], 0); pared(S, 'mesada', [O[1], O[2], k], 0.6, { L: 2.6, opc: 1 }); pared(S, 'pileta', [O[2], O[1], O[3]], 0.2, { opc: 1 }); pared(S, 'carro', [O[2], O[3]], 0.8, { opc: 1 });
+  centro(S, 'mesaTrabajo', cx, cz, (S.r[1] - S.r[0]) > (S.r[3] - S.r[2]) ? 0 : 1, { opc: 1, mg: 1.5, L: 2.4, D: 1.0 });
+  pared(S, 'matafuego', O.slice().reverse(), 0.5, { opc: 1 });
+}
+function rServicio(n) { const S = sitio(n), w = S.r[1] - S.r[0], d = S.r[3] - S.r[2], larga = w > d ? ['N', 'S'] : ['W', 'E'];
+  pared(S, 'locker', larga, 0.12, { opc: 1 }); pared(S, 'cajas', [larga[1], larga[0]], 0.5, { opc: 1 }); pared(S, 'matafuego', larga, 0.75, { opc: 1 }); pared(S, 'cuadro', larga, 0.45, { opc: 1 }); }
+const EXTRA_R = {
+  camara: [['estante', 0, 0.5, { L: 2.6 }], ['freezer', 1, 0.3], ['estante', 2, 0.5, { L: 1.8 }], ['cajas', 3, 0.1]],
+  laboratorio: [['mesada', 0, 0.5, { L: 2.6 }], ['heladeraCom', 1, 0.2], ['estante', 2, 0.5, { L: 1.8 }], ['mesaTrabajo', 3, 0.5, { L: 1.6 }]],
+  taller: [['mesaTrabajo', 0, 0.5, { L: 2.4 }], ['estante', 1, 0.3, { L: 1.8 }], ['archivero', 2, 0.2], ['mesaTrabajo', 3, 0.5, { L: 1.6 }]],
+  tesoro: [['estante', 0, 0.5, { L: 2.4 }], ['archivero', 1, 0.2], ['archivero', 1, 0.5], ['mesaTrabajo', 2, 0.5, { L: 1.6 }]] };
+const RECETA = { deposito: rDeposito, oficina: rOficina, camara: (n, c) => rVarios(n, c, EXTRA_R.camara), laboratorio: (n, c) => rVarios(n, c, EXTRA_R.laboratorio), taller: (n, c) => rVarios(n, c, EXTRA_R.taller), tesoro: (n, c) => rVarios(n, c, EXTRA_R.tesoro),
+  dormitorio: rDormitorio, pieza: rPieza, bano: rBano, cocina: (n, c) => c.tipo ? rCocinaLocal(n, c) : rCocina(n, c), lavadero: rLavadero, estudio: rEstudio, patio: rPatio, terraza: rPatio, estar: rEstar,
+  living: (n, c) => rLiving(n, c.tv || 'W'), pasillo: (n, c) => { if (c.caja) sitio(n); else if (c.serv) rServicio(n); else rPasillo(n); } };
 
 /* al terminar de dibujar un plano: se amuebla, se para a la gente en lugares libres y se revisa que todo se alcance caminando */
 function cerrar() {
@@ -263,7 +305,7 @@ function cerrar() {
     if (tot && ok / tot < 0.7) P._avisos.push(S.n + ': queda un rincón sin acceso (' + Math.round(100 * ok / tot) + ' % del piso libre)');
   }
   const sal = S => S.m.map(p => { const a = [p.t, p.x, p.z, p.r, p.w, p.d]; if (p.e) a.push(p.e); return a; });
-  for (const c of P.cuartos) { const S = P._m[c.nombre]; if (S) { c.m = sal(S); if (S.pers.length) c.pers = S.pers; } for (const k of ['tv', 'cab', 'caja', 'cocinaW', 'sofaW', 'toilette', 'sinMuebles']) delete c[k]; }
+  for (const c of P.cuartos) { const S = P._m[c.nombre]; if (S) { c.m = sal(S); if (S.pers.length) c.pers = S.pers; } for (const k of ['tv', 'cab', 'caja', 'cocinaW', 'sofaW', 'toilette', 'sinMuebles', 'tipo', 'serv', 'paso']) delete c[k]; }
   if (P._m.SALON) s.m = sal(P._m.SALON);
   if (P._avisos.length) { console.log('⚠ ' + P.nombre + '\n   ' + P._avisos.join('\n   ')); AVISOS += P._avisos.length; }
 }
@@ -305,6 +347,7 @@ function deptoLado(letra, xp, sg, z0, z1, pasillo, zPuerta, o = {}) {
 const DORM = { piso: 'terra', privado: '¡EY! ¡ESE ES MI DORMITORIO!' };
 
 /* ================= CASAS ================= */
+ESC = 1.2;
 plano('casa', 'CASA DE PASILLO CENTRAL', 'Adelante lo social en fila: cocina-comedor, estar (se entra acá) y escritorio. Un pasillo cruza la casa de lado a lado y atrás quedan los dormitorios con el baño en el medio; el principal, en suite',
   { w: 7.6, d: 6.4, uso: 'living', tv: 'E', piso: 'parquet' }, () => {
   cuarto('cocina', 'COCINA COMEDOR', [-9.6, -3.8, -3.2, 3.2], { piso: 'checker' });
@@ -424,6 +467,55 @@ function edificio(nombre, idea, o) {
 edificio('EDIFICIO CON COCHERA', 'Palier con portería y cochera; un pasillo ancho con un departamento a cada lado, la administración y la sala de máquinas, y al fondo la escalera en U al primer piso, con dos departamentos más y la terraza común', {});
 edificio('EDIFICIO CON LOCAL', 'Como el anterior, con un local en alquiler al frente; en el primer piso, uno de los departamentos está tomado', { local: 1, tomado: 1 });
 
+
+/* ================= LOCALES CHICOS Y BARES =================
+   El salón de ventas (mostrador, góndolas, mesas) lo arma el juego como siempre; acá va todo lo de atrás, pensado como una trastienda de verdad.
+   Dos plantas por rubro:
+   A) "pasillo de servicio": detrás del salón, un pasillo a lo ancho con el baño en la punta; sobre el pasillo, en fila, el depósito, el cuarto propio del rubro y la oficina (o la cocina).
+   B) "trastienda": se pasa del mostrador directo al depósito (o a la cocina), que ocupa todo el ancho, y al fondo quedan la oficina, el cuarto del rubro y el baño. */
+ESC = 1;
+const PRIV_OF = '¡EY! ¡LA OFICINA ES SOLO PARA EL PERSONAL!';
+const RUBRO = {
+  kiosco: { w: 9.45, d: 8.8 },
+  almacen: { w: 12.15, d: 10.8, x: ['camara', 'CÁMARA DE FRÍO', '¡EY! ¡LA CÁMARA DE FRÍO ES SOLO PARA EMPLEADOS!'] },
+  farmacia: { w: 12.15, d: 10.8, x: ['laboratorio', 'LABORATORIO', '¡EY! ¡AL LABORATORIO NO SE PUEDE PASAR!'] },
+  joyeria: { w: 12.15, d: 10.8, x: ['taller', 'TALLER DE JOYERÍA', '¡EY! ¡EL TALLER ES PRIVADO!', 'ABRIR LA CAJA DE LAS JOYAS', [1200, 2000]] },
+  cambio: { w: 12.15, d: 10.8, x: ['tesoro', 'TESORO', '¡EY! ¡AL TESORO NO ENTRA NADIE!', 'ABRIR LA CAJA FUERTE', [1500, 2500]] },
+  nafta: { w: 14.85, d: 9.45, tras: 1 },
+  bar: { w: 13.5, d: 10.8, g: 'bar' }, cafe: { w: 13.5, d: 10.8, g: 'cafe' }, panaderia: { w: 12.15, d: 9.45, g: 'pan' } };
+const FR_COC = [['¡SE ME QUEMA TODO!', '¡A LA COCINA NO SE PUEDE PASAR!'], ['¡LAS MILANESAS NO, POR FAVOR!', '¡YO SOLO COCINO ACÁ!'], ['¡NO TOQUES LAS OLLAS!', '¡LLAMEN AL DUEÑO!']];
+let nCoc = 0;
+function local(tipo, variante) {
+  const o = RUBRO[tipo], w2 = o.w / 2, zs = -o.d / 2, g = o.g, xs = w2 - 1.15, nomC = g === 'pan' ? 'CUADRA' : 'COCINA', B = 2.8;
+  const cocina = r => { cuarto('cocina', nomC, r, { tipo: g, paso: variante === 'B' }); gente(nomC, 'empleado', 1, g === 'pan' ? ['¡EL PAN SE ME QUEMA!', '¡ESTOY AMASANDO DESDE LAS CUATRO!'] : FR_COC[nCoc++ % 3]); botin(nomC, 'ABRIR LA CAJA DE LA COCINA', [400, 800]); };
+  const oficina = r => { cuarto('oficina', 'OFICINA', r, { privado: PRIV_OF }); botin('OFICINA', 'ABRIR LA CAJA CHICA', [500, 900]); };
+  const extra = r => { const x = o.x; cuarto(x[0], x[1], r, { privado: x[2] }); if (x[3]) botin(x[1], x[3], x[4]); };
+  if (variante === 'A') plano(tipo, (g ? 'CON COCINA' : 'CON OFICINA') + ' SOBRE EL PASILLO DE SERVICIO', 'Detrás del mostrador, un pasillo de servicio a lo ancho del local con el baño en la punta; sobre el pasillo dan, en fila, el depósito' + (o.x ? ', ' + o.x[1].toLowerCase() : '') + (g ? ' y la cocina' : ' y la oficina'), { w: o.w, d: o.d, nombre: g ? 'SALÓN' : 'SALÓN DE VENTAS' }, () => {
+    const zp = zs - 2.8, zf = zp - 5.2;
+    cuarto('bano', 'BAÑO', [-w2, -w2 + B, zp, zs], { toilette: 1 });
+    cuarto('pasillo', 'PASILLO DE SERVICIO', [-w2 + B, w2, zp, zs], { piso: 'vinyl', pisoFijo: 1, serv: 1 });
+    const xo = w2 - (g ? 6.4 : o.w < 10 ? 3.8 : 4.2), xe = o.x ? xo - 3.0 : xo;
+    cuarto('deposito', 'DEPÓSITO', [-w2, xe, zf, zp], { tipo: g || (tipo === 'almacen' ? 'frio' : '') });
+    if (o.x) extra([xe, xo, zf, zp]);
+    if (g) cocina([xo, w2, zf, zp]); else oficina([xo, w2, zf, zp]);
+    puerta('SALON', 'PASILLO DE SERVICIO', xs, 1.6); puerta('PASILLO DE SERVICIO', 'BAÑO', zs - 1.4, 1.3);
+    puerta('PASILLO DE SERVICIO', 'DEPÓSITO', (-w2 + B + xe) / 2, 1.6); if (o.x) puerta('PASILLO DE SERVICIO', o.x[1], (xe + xo) / 2, 1.4);
+    puerta('PASILLO DE SERVICIO', g ? nomC : 'OFICINA', (xo + w2) / 2 - 0.6, g ? 1.8 : 1.5);
+    if (o.tras) P.trasX = r1((-w2 + xe) / 2);
+  });
+  else plano(tipo, g ? 'CON COCINA A LA VISTA Y DEPÓSITO AL FONDO' : 'CON TRASTIENDA', g ? 'Del mostrador se pasa directo a la cocina, que ocupa todo el ancho del local; al fondo, el depósito y el baño del personal' : 'Del mostrador se pasa directo al depósito, que ocupa todo el ancho; al fondo quedan la oficina' + (o.x ? ', ' + o.x[1].toLowerCase() : '') + ' y el baño', { w: o.w, d: o.d, nombre: g ? 'SALÓN' : 'SALÓN DE VENTAS' }, () => {
+    const zt = zs - (g ? 5.6 : 5.2), zf = zt - 4.6, n1 = g ? nomC : 'DEPÓSITO';
+    if (g) cocina([-w2, w2, zt, zs]); else cuarto('deposito', 'DEPÓSITO', [-w2, w2, zt, zs], { tipo: tipo === 'almacen' ? 'frio' : '', paso: 1 });
+    const xb = w2 - B, xt = o.tras ? xb - 2.6 : xb, xe = o.x ? -w2 + 4.2 : -w2;
+    cuarto('bano', 'BAÑO', [xb, w2, zf, zt], { toilette: 1 });
+    if (o.tras) { cuarto('pasillo', 'SALIDA DE SERVICIO', [xt, xb, zf, zt], { piso: 'vinyl', pisoFijo: 1, caja: 1 }); puerta(n1, 'SALIDA DE SERVICIO', (xt + xb) / 2, 1.6); P.trasX = r1((xt + xb) / 2); }
+    if (o.x) { extra([-w2, xe, zf, zt]); puerta(n1, o.x[1], -w2 + 2.1, 1.4); }
+    if (g) cuarto('deposito', 'DEPÓSITO', [xe, xt, zf, zt], { tipo: g }); else oficina([xe, xt, zf, zt]);
+    puerta('SALON', n1, xs, 1.6); puerta(n1, g ? 'DEPÓSITO' : 'OFICINA', (xe + xt) / 2, 1.5); puerta(n1, 'BAÑO', xb + B / 2, 1.3);
+  });
+}
+for (const t in RUBRO) { local(t, 'A'); local(t, 'B'); }
+
 /* ================= validación ================= */
 const SALON_DEF = {};
 function validar(tipo, J) {
@@ -451,10 +543,10 @@ function validar(tipo, J) {
 }
 
 /* ================= dibujo ================= */
-const COLOR = { salon: '#f6e7c8', pasillo: '#e9e4da', escalera: '#d9c7a8', bano: '#cfe6ee', cocina: '#f3d9b0', lavadero: '#d8e8dc', dormitorio: '#e5d4ea', pieza: '#e5d4ea', vestidor: '#eadfee', garage: '#d6d6d6', patio: '#cfe5c2', terraza: '#dcecc8', depto: '#f2dcc4', estar: '#f2dcc4', expensas: '#e3dccb', porteria: '#e3dccb', local: '#eadfd0', sala_de_maquinas: '#d0d4da' };
+const COLOR = { salon: '#f6e7c8', pasillo: '#e9e4da', escalera: '#d9c7a8', bano: '#cfe6ee', cocina: '#f3d9b0', lavadero: '#d8e8dc', dormitorio: '#e5d4ea', pieza: '#e5d4ea', vestidor: '#eadfee', garage: '#d6d6d6', patio: '#cfe5c2', terraza: '#dcecc8', depto: '#f2dcc4', estar: '#f2dcc4', expensas: '#e3dccb', porteria: '#e3dccb', local: '#eadfd0', sala_de_maquinas: '#d0d4da', deposito: '#e6d8bf', oficina: '#dfe3ee', camara: '#cfe6ee', laboratorio: '#dcefe2', taller: '#eadfd0', tesoro: '#efe3b8' };
 function dibujar(tipo, J) {
   const w = J.salon.w, d = J.salon.d, S = 26, M = 34;
-  const R = [{ n: ({ living: 'ESTAR COMEDOR', hall: 'HALL DE ENTRADA' }[J.salon.uso] || 'PALIER'), r: [-w / 2, w / 2, -d / 2, d / 2], uso: 'salon', niv: 0 }, ...J.cuartos.map(c => ({ n: c.nombre, r: c.rect, uso: c.uso, niv: c.nivel || 0, ab: c.abierto, sube: c.sube }))];
+  const R = [{ n: (J.salon.nombre || { living: 'ESTAR COMEDOR', hall: 'HALL DE ENTRADA' }[J.salon.uso] || 'PALIER'), r: [-w / 2, w / 2, -d / 2, d / 2], uso: 'salon', niv: 0 }, ...J.cuartos.map(c => ({ n: c.nombre, r: c.rect, uso: c.uso, niv: c.nivel || 0, ab: c.abierto, sube: c.sube }))];
   const x0 = Math.min(...R.map(q => q.r[0])), x1 = Math.max(...R.map(q => q.r[1])), z0 = Math.min(...R.map(q => q.r[2])), z1 = Math.max(...R.map(q => q.r[3]));
   const X = x => M + (x - x0) * S, Y = z => 78 + (z - z0) * S, W = (x1 - x0) * S + M * 2, H = (z1 - z0) * S + 78 + 64;
   let s = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="Helvetica, Arial, sans-serif"><rect width="${W}" height="${H}" fill="#fbfaf6"/>`;
@@ -466,10 +558,11 @@ function dibujar(tipo, J) {
     if (q.uso === 'escalera') { for (let k = 1; k < 12; k++) s += `<line x1="${X(a)}" y1="${Y(c + (e - c) * k / 12)}" x2="${X(b)}" y2="${Y(c + (e - c) * k / 12)}" stroke="#8a7350" stroke-width="1"/>`; s += `<text x="${X((a + b) / 2)}" y="${Y(q.sube === '-z' ? c + 0.5 : e - 0.3)}" font-size="13" text-anchor="middle" fill="#5a4a30">${q.sube === '-z' ? '▲' : '▼'}</text>`; }
     s += `<rect x="${X(a)}" y="${Y(c)}" width="${pw}" height="${ph}" fill="none" stroke="#22202b" stroke-width="${q.uso === 'salon' ? 4 : 3}"/>`;
   }
-  const CM = { cama2: '#b9a4d6', cama1: '#b9a4d6', placard: '#8a6a4a', comoda: '#a9845c', escritorio: '#a9845c', sofa: '#5b7fb8', sofa2: '#5b7fb8', sillon: '#5b7fb8', ratona: '#c9a070', tele: '#33303c', biblio: '#8a6a4a', mesa6: '#c98f55', mesa4: '#c98f55', mesada: '#d9d2c2', cocina: '#555', heladera: '#fff', isla: '#d9d2c2', inodoro: '#fff', bidet: '#fff', vanitory: '#e8f4f8', banera: '#fff', ducha: '#bfe3ee', lavarropas: '#fff', pileta: '#ddd', tender: '#bbb', termo: '#ddd', planta: '#4f9a4a', maceta: '#4f9a4a', perchero: '#6b4a32', zapatero: '#a9845c', consola: '#a9845c', parrilla: '#6a5a55', mesaJardin: '#e8e2d2', reposera: '#f0c040', ahorros: '#e0b030', buzones: '#888', banco: '#a9845c', bici: '#c9483a', alfombra: '#d9a9a0', cuadro: '#c9483a' };
+  const CM = { estante: '#8a6a4a', cajas: '#c9a070', archivero: '#8a8f9a', locker: '#5b6aa8', mesaTrabajo: '#c9ccd2', cocinaInd: '#555', horno: '#6a6670', heladeraCom: '#fff', bolsas: '#e8dcb5', carro: '#bbb', matafuego: '#d62828', cajones: '#a9845c', barril: '#7a5a3a', freezer: '#eef', cama2: '#b9a4d6', cama1: '#b9a4d6', placard: '#8a6a4a', comoda: '#a9845c', escritorio: '#a9845c', sofa: '#5b7fb8', sofa2: '#5b7fb8', sillon: '#5b7fb8', ratona: '#c9a070', tele: '#33303c', biblio: '#8a6a4a', mesa6: '#c98f55', mesa4: '#c98f55', mesada: '#d9d2c2', cocina: '#555', heladera: '#fff', isla: '#d9d2c2', inodoro: '#fff', bidet: '#fff', vanitory: '#e8f4f8', banera: '#fff', ducha: '#bfe3ee', lavarropas: '#fff', pileta: '#ddd', tender: '#bbb', termo: '#ddd', planta: '#4f9a4a', maceta: '#4f9a4a', perchero: '#6b4a32', zapatero: '#a9845c', consola: '#a9845c', parrilla: '#6a5a55', mesaJardin: '#e8e2d2', reposera: '#f0c040', ahorros: '#e0b030', buzones: '#888', banco: '#a9845c', bici: '#c9483a', alfombra: '#d9a9a0', cuadro: '#c9483a' };
   const mue = L => { for (const [t, x, z, r, w, d, e] of L || []) { const a = r % 2 ? d : w, b = r % 2 ? w : d; s += `<rect x="${X(x - a / 2)}" y="${Y(z - b / 2)}" width="${a * S}" height="${b * S}" rx="3" fill="${CM[t] || '#999'}" stroke="#44404c" stroke-width="${t === 'alfombra' ? 0 : 0.8}" opacity="${t === 'alfombra' ? 0.5 : 1}"/>`; if (t !== 'alfombra' && t !== 'cuadro' && a * S > 26) s += `<text x="${X(x)}" y="${Y(z) + 3}" font-size="6.5" text-anchor="middle" fill="#22202b">${t}</text>`; if (e) s += `<circle cx="${X(e.ax)}" cy="${Y(e.az)}" r="4" fill="#ffe000" stroke="#444"/>`; } };
   const per = L => { for (const q of L || []) s += `<circle cx="${X(q.x)}" cy="${Y(q.z)}" r="7" fill="#ff3d8b" stroke="#fff"/>`; };
   const alf = L => (L || []).slice().sort((a, b) => (b[0] === 'alfombra') - (a[0] === 'alfombra'));
+  if (J.salon.nombre) { const cw = w - 1.3, cz = -d / 2 + 2.1; s += `<rect x="${X(-w / 2)}" y="${Y(cz - 0.38)}" width="${cw * S}" height="${0.76 * S}" fill="#c98f55" stroke="#44404c"/><text x="${X(-w / 2 + cw / 2)}" y="${Y(cz) + 3}" font-size="8" text-anchor="middle" fill="#22202b">mostrador</text><circle cx="${X(-w / 2 + cw / 2)}" cy="${Y(cz - 0.95)}" r="7" fill="#ff3d8b" stroke="#fff"/>`; }
   mue(alf(J.salon.m)); if (J.salon.clerk) per([{ x: J.salon.clerk[0], z: J.salon.clerk[1] }]);
   for (const c of J.cuartos) { mue(alf(c.m)); per(c.pers); }
   for (const q of R) {
