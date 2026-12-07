@@ -6974,11 +6974,11 @@ const BIZ = {
   super:    { name: 'SUPERMERCADO', enter: 'ENTRAR AL SUPER', sign: ['#d62828', '#ffffff'], front: 0xd62828, awn: 0xd62828, uni: 0xd62828, wall: '#f6f2ea', trim: '#d62828', floor: 'vinyl', counter: 'white', W: 15, D: 11,
     cash: [3000, 4300], pay: 16, clerks: 2, guards: 1, gArm: 'bate', cust: [2, 4], alarm: 0.5, call: 0.4, arrive: 24, heat: 4, brave: 0.1, hello: '¡BIENVENIDO! HOY HAY OFERTAS' },
   bar:      { name: 'BAR', enter: 'ENTRAR AL BAR', sign: ['#7a2a3a', '#ffc93c'], front: 0x5a2a3a, awn: 0x7a2a3a, uni: 0x2b2838, wall: '#e8d6bf', trim: '#7a2a3a', floor: 'checker', counter: 'wood', W: 10, D: 8,
-    cash: [1700, 2500], pay: 13, clerks: 1, guards: 0, cust: [2, 4], alarm: 0.2, call: 0.35, arrive: 28, heat: 2.5, brave: 0.35, hello: '¡BUENAS! ¿QUÉ VA A SER?' },
+    cash: [1700, 2500], pay: 13, clerks: 1, guards: 0, cust: [4, 7], alarm: 0.2, call: 0.35, arrive: 28, heat: 2.5, brave: 0.35, hello: '¡BUENAS! ¿QUÉ VA A SER?' },
   cafe:     { name: 'CAFÉ', enter: 'ENTRAR AL CAFÉ', sign: ['#4a2e1f', '#f4e2c4'], front: 0x6b4a2e, awn: 0x2f6a5a, uni: 0xf4f1ea, wall: '#f2e6d2', trim: '#6b4a2e', floor: 'terra', counter: 'wood', W: 10, D: 8,
-    cash: [1600, 2300], pay: 12, clerks: 1, guards: 0, cust: [2, 4], alarm: 0.15, call: 0.35, arrive: 28, heat: 2, brave: 0.15, hello: '¡HOLA! ¿UN CAFECITO?' },
+    cash: [1600, 2300], pay: 12, clerks: 1, guards: 0, cust: [3, 6], alarm: 0.15, call: 0.35, arrive: 28, heat: 2, brave: 0.15, hello: '¡HOLA! ¿UN CAFECITO?' },
   panaderia: { name: 'PANADERÍA', enter: 'ENTRAR A LA PANADERÍA', sign: ['#e0a63f', '#4a2e1f'], front: 0xc98a4a, awn: 0xe0a63f, uni: 0xf4f1ea, wall: '#f6ead2', trim: '#c98a4a', floor: 'checker', counter: 'white', W: 9, D: 7,
-    cash: [1500, 2200], pay: 12, clerks: 1, guards: 0, cust: [1, 3], alarm: 0.15, call: 0.3, arrive: 30, heat: 2, brave: 0.2, hello: '¡BUEN DÍA! ¿QUÉ TE DOY?' },
+    cash: [1500, 2200], pay: 12, clerks: 1, guards: 0, cust: [2, 4], alarm: 0.15, call: 0.3, arrive: 30, heat: 2, brave: 0.2, hello: '¡BUEN DÍA! ¿QUÉ TE DOY?' },
   mansion:  { name: 'MANSIÓN', enter: 'ENTRAR A LA MANSIÓN', sign: ['#1d1b2e', '#e8c766'], front: 0xf4f1ea, awn: 0x2f4a3a, uni: 0x1d1b2e, wall: '#f4ecdc', trim: '#2f4a3a', floor: 'marble', counter: 'dark', W: 15, D: 11,
     cash: [4000, 6500], pay: 16, clerks: 1, guards: 2, cust: [1, 3], alarm: 0.9, call: 0.6, arrive: 20, heat: 6, brave: 0, silent: true, hello: '¿Y USTED QUIÉN ES? ¿LO INVITARON?' },
   casa:     { name: 'CASA DE FAMILIA', enter: 'ENTRAR A LA CASA', sign: ['#f4f1ea', '#2a2633'], front: 0xe8dcb5, awn: 0x8a3b2a, uni: 0xc9483a, wall: '#f2e2c8', trim: '#8a5a3a', floor: 'terra', counter: 'wood', W: 9, D: 7.5, hogar: true,
@@ -6992,9 +6992,9 @@ const BIZ = {
   cine:     { name: 'CINE', enter: 'ENTRAR AL CINE', sign: ['#8a2a3a', '#ffe9a0'], front: 0xe8d8b8, awn: 0x8a2a3a, uni: 0x8a2a3a, wall: '#5a2a34', trim: '#e8c766', floor: 'marble', counter: 'dark', W: 12, D: 8,
     cash: [2200, 3200], pay: 14, clerks: 2, guards: 1, cust: [2, 4], alarm: 0.4, call: 0.45, arrive: 24, heat: 4, brave: 0.1, hello: ['¡BIENVENIDO! LA FUNCIÓN YA EMPIEZA', '¿UNA ENTRADA? ¿CON POCHOCLOS?', 'SALA 1, AL FONDO A LA IZQUIERDA'] },
   musica:   { name: 'MÚSICA', enter: 'ENTRAR AL BAR DE MÚSICA', sign: ['#1d1b2e', '#f28ab2'], front: 0x2a2040, awn: 0x7a2a6a, uni: 0x1d1b2e, wall: '#2a2238', trim: '#f28ab2', floor: 'concreto', counter: 'dark', W: 15, D: 14,
-    cash: [2400, 3600], pay: 14, clerks: 1, guards: 1, cust: [7, 11], alarm: 0.3, call: 0.4, arrive: 24, heat: 3.5, brave: 0.3, hello: ['¡BIENVENIDO! HOY TOCA LA BANDA', '¿UNA BIRRA? LA BANDA ARRANCA YA', 'SI SABÉS TOCAR, SUBITE AL ESCENARIO ;)'] },
+    cash: [2400, 3600], pay: 14, clerks: 1, guards: 1, cust: [13, 19], alarm: 0.3, call: 0.4, arrive: 24, heat: 3.5, brave: 0.3, hello: ['¡BIENVENIDO! HOY TOCA LA BANDA', '¿UNA BIRRA? LA BANDA ARRANCA YA', 'SI SABÉS TOCAR, SUBITE AL ESCENARIO ;)'] },
   restaurante: { name: 'RESTAURANTE', enter: 'ENTRAR AL RESTAURANTE', sign: ['#1d1b2e', '#e8c766'], front: 0x2a2633, awn: 0x8a2a3a, uni: 0x1d1b2e, wall: '#efe2cf', trim: '#8a2a3a', floor: 'marble', counter: 'dark', W: 16, D: 12,
-    cash: [3500, 5200], pay: 16, clerks: 2, guards: 1, cust: [3, 6], alarm: 0.45, call: 0.45, arrive: 22, heat: 4, brave: 0.1, hello: 'BUENAS NOCHES. ¿TIENEN RESERVA?' },
+    cash: [3500, 5200], pay: 16, clerks: 2, guards: 1, cust: [4, 7], alarm: 0.45, call: 0.45, arrive: 22, heat: 4, brave: 0.1, hello: 'BUENAS NOCHES. ¿TIENEN RESERVA?' },
   comisaria: { name: 'COMISARÍA', enter: 'ENTRAR A LA COMISARÍA', sign: ['#24345c', '#ffffff'], front: 0x24345c, awn: 0x24345c, uni: 0x24345c, wall: '#e6e8ee', trim: '#24345c', floor: 'vinyl', counter: 'wood', W: 14, D: 9,
     cash: [0, 0], pay: 1, clerks: 0, guards: 0, cust: [1, 2], alarm: 0, call: 0, arrive: 12, heat: 11, brave: 0, noRobo: true, hello: '¿VIENE A HACER UNA DENUNCIA? SAQUE NÚMERO -_-' },
   muni:     { name: 'MUNICIPALIDAD', enter: 'ENTRAR A LA MUNICIPALIDAD', sign: ['#2f4a7a', '#ffc93c'], front: 0x2f4a7a, awn: 0x2f4a7a, uni: 0x2f4a7a, wall: '#ece6d6', trim: '#2f4a7a', floor: 'marble', counter: 'wood', W: 16, D: 11,
@@ -7611,7 +7611,7 @@ function abrirCeldas(R) {
 }
 /* ---------- charlas de cada lugar y lugares donde no tenés que meterte ---------- */
 const CHARLA = {
-  musica: { cli: ['¡OTRA, OTRA!', '¡TOQUEN UNA DE ROCK NACIONAL!', '¡AGUANTE LA BANDA!', '¡SUBILE AL BAJO!', '¿CUÁNDO SALE EL DISCO?'], emp: ['LA BARRA CIERRA CUANDO TERMINA EL SHOW', '¡SALE UNA BIRRA!', 'EL QUE SE SUBE AL ESCENARIO, TOCA', 'NO SE FÍA NI A LOS MÚSICOS xD'] },
+  musica: { cli: ['¡OTRA, OTRA!', '¡TOQUEN UNA DE ROCK NACIONAL!', '¡AGUANTE LA BANDA!', 'DAME UNA BIRRA QUE VUELVO AL POGO', '¿TOCAN ALGO DEL INDIO?', 'UN FERNET Y ME VOY ADELANTE', '¡SUBILE AL BAJO!', '¿CUÁNDO SALE EL DISCO?'], emp: ['LA BARRA CIERRA CUANDO TERMINA EL SHOW', '¡SALE UNA BIRRA!', 'EL QUE SE SUBE AL ESCENARIO, TOCA', 'NO SE FÍA NI A LOS MÚSICOS xD'] },
   cine: { cli: ['DOS ENTRADAS PARA LA DE LAS 8', '¿LOS POCHOCLOS SON DULCES O SALADOS?', '¿ES APTA PARA TODO PÚBLICO?', 'UN BALDE GRANDE Y UNA GASEOSA'], emp: ['FILA 7, BUTACAS 3 Y 4', 'LA DE TERROR ESTÁ AGOTADA', 'DULCES, RECIÉN HECHOS', '¡APAGUEN LOS CELULARES! -_-'] },
   casa: { cli: ['¿QUÉ HAY DE COMER?', '¿QUIÉN TIENE EL CONTROL REMOTO?', '¡ME TOCA EL BAÑO A MÍ!', 'SE CORTÓ LA LUZ OTRA VEZ', 'HOY JUEGA EL CUADRO'], emp: ['MILANESAS CON PURÉ', 'PONÉ LA MESA, DALE', '¡BAJÁ EL VOLUMEN DE LA TELE!', '¿PAGASTE LA LUZ?', 'MAÑANA HAY QUE MADRUGAR'] },
   casita: { cli: ['¿HAY MATE?', 'VINO LA BOLETA DE LA LUZ -_-', 'HOY JUEGA EL CUADRO', '¿ME PRESTÁS PARA EL BONDI?'], emp: ['PONÉ LA PAVA', 'OTRA VEZ AUMENTÓ TODO', 'FIDEOS CON TUCO, COMO SIEMPRE', '¡CERRÁ LA PUERTA QUE ENTRA FRÍO!'] },
@@ -8442,9 +8442,9 @@ function buildRoom(kind, sp) {
     /* la barra al costado, con su caja, y el botellero en la pared */
     const bx = -w2 + 1.7; put(box(0.7, 1.05, 5.2, neg), bx, 0.53, 0); put(box(0.8, 0.06, 5.3, mat(0xf28ab2)), bx, 1.08, 0); ob(bx - 0.4, bx + 0.4, -2.6, 2.6);
     put(box(0.46, 0.22, 0.36, mat(0x2b2838)), bx, 1.2, 0.8); put(box(0.3, 0.12, 0.03, basic(0x5fd068)), bx + 0.2, 1.36, 0.8, PI / 2);
-    roomShelf(R, -w2 + 0.28, 0, 4.4, 0.4, 2.2, PI / 2, GOODS.bar); for (let k = 0; k < 4; k++) { put(new THREE.Mesh(onceGeo(new THREE.CylinderGeometry(0.2, 0.2, 0.06, 10)), mat(0x7a2a6a)), bx + 0.9, 0.72, -1.8 + k * 1.2); put(box(0.07, 0.7, 0.07, mat(0x2b2838)), bx + 0.9, 0.35, -1.8 + k * 1.2); }
+    roomShelf(R, -w2 + 0.28, 0, 4.4, 0.4, 2.2, PI / 2, GOODS.bar); for (let k = 0; k < 4; k++) { asiento(R, bx + 0.9, -1.8 + k * 1.2, faceTo(-1, 0), bx + 1.5, -1.8 + k * 1.2, true); put(new THREE.Mesh(onceGeo(new THREE.CylinderGeometry(0.2, 0.2, 0.06, 10)), mat(0x7a2a6a)), bx + 0.9, 0.72, -1.8 + k * 1.2); put(box(0.07, 0.7, 0.07, mat(0x2b2838)), bx + 0.9, 0.35, -1.8 + k * 1.2); }
     /* mesas y sillas adelante */
-    for (const mz of [d2 - 2.4, d2 - 4.9]) for (const mx of [-6.4, -3.3, 3.3, 6.4]) { put(new THREE.Mesh(onceGeo(new THREE.CylinderGeometry(0.6, 0.6, 0.06, 14)), neg), mx, 0.76, mz); put(box(0.1, 0.74, 0.1, mat(0x2b2838)), mx, 0.37, mz); for (const s2 of [-1, 1]) put(box(0.4, 0.46, 0.4, mat(0x5a3a24)), mx + s2 * 0.95, 0.23, mz); put(box(0.14, 0.2, 0.14, mat(0x3f8c6a)), mx + 0.2, 0.89, mz); ob(mx - 1.2, mx + 1.2, mz - 0.6, mz + 0.6); }
+    for (const mz of [d2 - 2.4, d2 - 4.9]) for (const mx of [-6.4, -3.3, 3.3, 6.4]) { for (const s2 of [-1, 1]) asiento(R, mx + s2 * 0.95, mz, faceTo(-s2, 0), mx + s2 * 1.5, mz); put(new THREE.Mesh(onceGeo(new THREE.CylinderGeometry(0.6, 0.6, 0.06, 14)), neg), mx, 0.76, mz); put(box(0.1, 0.74, 0.1, mat(0x2b2838)), mx, 0.37, mz); for (const s2 of [-1, 1]) put(box(0.4, 0.46, 0.4, mat(0x5a3a24)), mx + s2 * 0.95, 0.23, mz); put(box(0.14, 0.2, 0.14, mat(0x3f8c6a)), mx + 0.2, 0.89, mz); ob(mx - 1.2, mx + 1.2, mz - 0.6, mz + 0.6); }
     for (const [x, z, ry] of [[w2 - 0.03, 1, -PI / 2], [w2 - 0.03, -2.4, -PI / 2], [-4, d2 - 0.03, PI], [5, d2 - 0.03, PI]]) put(box(1.1, 1.5, 0.04, mat(pick([0xc9483a, 0x2f4a7a, 0xe0a63f, 0x7a5a8a, 0x2bb3a3]))), x, 1.9, z, ry);   // afiches de bandas
   } else if (kind === 'cine') {   // el hall: boletería y candy bar, pochoclera, afiches, alfombra roja y cordones
     wallSign('BOLETERÍA · CANDY BAR', '#8a2a3a', '#ffe9a0', 4.2);
@@ -8469,20 +8469,20 @@ function buildRoom(kind, sp) {
       const mx = sx * (W / 4 + 0.6), mz = cz + 2.2 + k * 2.6; if (mz > D / 2 - 1.4) continue;
       put(new THREE.Mesh(onceGeo(new THREE.CylinderGeometry(0.62, 0.66, 0.78, 16)), mantel), mx, 0.39, mz);
       put(new THREE.Mesh(onceGeo(new THREE.CylinderGeometry(0.04, 0.04, 0.18, 6)), vela), mx, 0.88, mz);
-      for (const s2 of [-1, 1]) { put(box(0.44, 0.48, 0.44, silla), mx + s2 * 0.95, 0.24, mz); put(box(0.44, 0.6, 0.08, silla), mx + s2 * 1.17, 0.78, mz).rotation.y = PI / 2; }
+      for (const s2 of [-1, 1]) { asiento(R, mx + s2 * 0.95, mz, faceTo(-s2, 0), mx + s2 * 1.55, mz); put(box(0.44, 0.48, 0.44, silla), mx + s2 * 0.95, 0.24, mz); put(box(0.44, 0.6, 0.08, silla), mx + s2 * 1.17, 0.78, mz).rotation.y = PI / 2; }
       R.obs.push([mx - 1.25, mx + 1.25, mz - 0.7, mz + 0.7]);
     }
     for (const sx of [-1, 1]) roomPlant(R, sx * (W / 2 - 0.6), D / 2 - 0.7);
   } else if (GASTRO.has(kind)) {   // bar, café y panadería: barra o vitrina, y mesitas en el salón
     backShelf(); wallSign(kind === 'bar' ? 'BAR' : kind === 'cafe' ? 'CAFÉ' : 'PANADERÍA', B.sign[0], B.sign[1], 2.6);
     if (kind === 'cafe') { put(box(0.7, 0.55, 0.45, mat(0xc9ccd2)), ccx - cw / 2 + 0.8, 1.33, cz); put(box(0.5, 0.1, 0.35, mat(0x2b2838)), ccx - cw / 2 + 0.8, 1.66, cz); }   // la máquina de café
-    if (kind === 'bar') for (let k = 0; k < 4; k++) { const x = ccx - cw / 2 + 0.9 + k * 0.9; put(new THREE.Mesh(onceGeo(new THREE.CylinderGeometry(0.2, 0.2, 0.08, 10)), mat(0x7a2a3a)), x, 0.75, cz + 0.75); put(box(0.06, 0.72, 0.06, mat(0x2b2838)), x, 0.36, cz + 0.75); }   // banquetas
+    if (kind === 'bar') for (let k = 0; k < 4; k++) { const x = ccx - cw / 2 + 0.9 + k * 0.9; asiento(R, x, cz + 0.75, faceTo(0, -1), x, cz + 1.35, true); put(new THREE.Mesh(onceGeo(new THREE.CylinderGeometry(0.2, 0.2, 0.08, 10)), mat(0x7a2a3a)), x, 0.75, cz + 0.75); put(box(0.06, 0.72, 0.06, mat(0x2b2838)), x, 0.36, cz + 0.75); }   // banquetas
     if (kind === 'panaderia') roomCase(R, ccx, cz + 0.05, Math.min(3, cw - 1), 0.62, 0);
     const mesas = kind === 'panaderia' ? [[-W / 2 + 1.4, D / 2 - 1.6]] : [[-W / 2 + 1.5, cz + 2.4], [-W / 2 + 1.5, cz + 4.6], [W / 2 - 1.6, cz + 3.4]];
     for (const [mx, mz] of mesas) {
       if (mz > D / 2 - 1.2) continue;
       put(new THREE.Mesh(onceGeo(new THREE.CylinderGeometry(0.5, 0.5, 0.05, 14)), woodMat), mx, 0.75, mz); put(box(0.08, 0.72, 0.08, mat(0x2b2838)), mx, 0.36, mz);
-      for (const sx of [-1, 1]) put(box(0.42, 0.45, 0.42, woodMat), mx + sx * 0.8, 0.23, mz);
+      for (const sx of [-1, 1]) { put(box(0.42, 0.45, 0.42, woodMat), mx + sx * 0.8, 0.23, mz); asiento(R, mx + sx * 0.8, mz, faceTo(-sx, 0), mx + sx * 1.4, mz); }
       R.obs.push([mx - 1.05, mx + 1.05, mz - 0.5, mz + 0.5]);
     }
   } else if (kind === 'almacen') {
@@ -8586,10 +8586,14 @@ function updateBandaSala(R, dt) {
   for (const a of R.actors) {
     let y = ySala(R, a.x, a.z); const r = a.rig, t = R.musT * 13 + a.phase;
     if (a.banda && a.st === 'idle' && show) { tocan++; if (a.banda === 'bateria') { r.armL.rotation.x = -1.1 + Math.sin(t) * 0.6; r.armR.rotation.x = -1.1 - Math.sin(t) * 0.6; } else if (a.banda === 'voz') { r.armR.rotation.x = -2.2; r.armL.rotation.x = -0.4 + Math.sin(t * 0.3) * 0.5; } else { r.armL.rotation.x = -1.2; r.armR.rotation.x = -0.6 + Math.sin(t) * 0.35; } }
-    else if (a.role === 'customer' && a.st === 'browse' && show && (R.tocaT > 0 || R.bandaViva)) { y += Math.abs(Math.sin(R.musT * 7.2 + a.phase)) * 0.26; r.armL.rotation.x = r.armR.rotation.x = -2.4; r.g.rotation.y = 0; }
+    else if (a.role === 'customer' && a.st === 'browse' && !a.sienta && show && (R.tocaT > 0 || R.bandaViva)) { y += Math.abs(Math.sin(R.musT * 7.2 + a.phase)) * 0.26; r.armL.rotation.x = r.armR.rotation.x = -2.4; r.g.rotation.y = 0; }
     r.g.position.y = y;
   }
   R.bandaViva = tocan > 0; if (R.tocaT > 0) R.tocaT -= dt;
+  if (show && (R.bandaViva || R.tocaT > 0) && (R.cantoT = (R.cantoT === undefined ? 1 : R.cantoT) - dt) <= 0) {   // el público del pogo canta y grita cosas de rockero
+    R.cantoT = rand(1.3, 3.0) * (bailando ? 0.7 : 1); const pub = R.actors.filter(a => a.role === 'customer' && a.st === 'browse' && !a.sienta);
+    if (pub.length) roomSay(pick(pub), Math.random() < 0.18 && bailando ? CANTOS_BAILE : CANTOS_POGO);
+  }
   if (bailando) {
     if (room !== R || !puedeBailar(R) || player.attack || player.down) bailando = false;
     else {   // salta al ritmo como el público, con los brazos arriba; se puede mover para todos lados
@@ -8601,6 +8605,10 @@ function updateBandaSala(R, dt) {
   if (show && tocan) bandaSuena(dt, 0.25 + 0.75 * Math.min(1, tocan / 3), bateriaOn ? 'bateria' : R.tocaT > 0 ? R.tocaQue : null);
   if (bateriaOn) { if (room !== bateriaR || state !== 'inside') cerrarBateria(); else { const pr = player.rig, g2 = bateriaGolpe > 0; bateriaGolpe -= dt; pr.armL.rotation.x = -1.15 + (g2 && bateriaMano ? 0.7 : 0); pr.armR.rotation.x = -1.15 + (g2 && !bateriaMano ? 0.7 : 0); pr.armL.rotation.z = 0.2; pr.armR.rotation.z = -0.2; } }
 }
+const CANTOS_POGO = ['¡AGUANTE LA GUITARRA!', '¡AGUANTE EL INDIO!', '¡AGUANTE EL ROCK!', '¡HAGAMOS POGO!', '¡POGO, POGO, POGO!', '¡AGUANTE EL ROCK NACIONAL!', '¡OLÉ, OLÉ, OLÉ, OLÉ!', '¡VAMOS LOS RICOTEROS!',
+  '¡ESTO ES UNA MISA, LOCO!', '¡EL QUE NO SALTA ES UN CHETO!', '¡TODOS A SALTAR!', '¡ABRAN LA RONDA!', '¡SUBAN EL VOLUMEN!', '¡QUÉ VIOLERO, POR DIOS!', '¡AGUANTE EL BAJO!', '¡DALE BATERO, DALE!', '¡BANDERAS ARRIBA!', '¡QUE NO PARE NUNCA!',
+  '¡ESTO ES ROCK, AMIGO!', '¡LAS MANOS ARRIBA!', '¡UNA MÁS Y NOS VAMOS!', '¡NO SE SIENTEN, EH!', '¡ESTOY TODO TRANSPIRADO Y FELIZ!', '¡ME PISARON Y NO ME IMPORTA!', '¡A LOS SALTOS, A LOS SALTOS!', '¡ROCK AND ROLL, NENE!', '¡AGUANTE EL REDONDO!', '¡LA BANDA ES UNA LOCURA!'];
+const CANTOS_BAILE = ['¡MIRÁ CÓMO SALTA ESE!', '¡ESE SÍ QUE LE PONE ONDA!', '¡VENÍ AL POGO, HERMANO!', '¡ESO, ROCKERO!'];
 /* bailar en el bar de música: BAILAR Y SALTAR (botón de acción o F) y el jugador salta como el público, moviéndose igual que siempre */
 let bailando = false, bailarT = 0;
 function puedeBailar(R) { if (!R || R.kind !== 'musica' || R.heist || R.copsIn || R.nocturno || bateriaOn) return false; const cu = R.cuartos ? cuartoDe(R, R.px, R.pz) : null; return !cu || cu === R.cuartos[0]; }
@@ -8685,6 +8693,8 @@ function guardRig(baton) {
   if (baton) hold(r, 'bate'); else { const gun = makeGun('pistola'); gun.position.y = -0.66; r.armR.add(gun); }
   return r;
 }
+/* asientos de bares, cafés, restaurantes y lugares de música: ahí se sienta gente (a.sienta); si hay lío se levanta por el lado de afuera (sx, sz) */
+function asiento(R, x, z, face, sx, sz, alto) { (R.asientos || (R.asientos = [])).push({ x, z, face, sx, sz, alto: !!alto }); }
 function roomActor(R, rig, role, x, z, face) {
   scene.remove(rig.g); R.scene.add(rig.g);
   const a = { rig, role, x, z, face, home: { x, z }, st: role === 'customer' ? 'browse' : 'idle', t: 0, cd: rand(0.5, 1.5), wait: rand(0.5, 3), tx: x, tz: z,
@@ -8809,6 +8819,7 @@ function enterBiz(s) {
   R.guardSpots.forEach((c, k) => { if (!noct || (B.bank && k === 0)) roomActor(R, guardRig(!!B.gArm), 'guard', c.x, c.z, c.face); });   // de noche solo queda el sereno del banco
   const n = noct ? 0 : Math.round(rand(B.cust[0], B.cust[1])), spots = R.browse.slice().sort(() => Math.random() - 0.5);
   for (let k = 0; k < n && k < spots.length; k++) { const p = spots[k], a = roomActor(R, randomRig(Math.random() < 0.15), 'customer', p.x, p.z, rand(0, 6.28)); a.tx = p.x; a.tz = p.z; }
+  if (!noct && R.asientos) { const ls = R.asientos.slice().sort(() => Math.random() - 0.5), n2 = Math.round(ls.length * rand(0.55, 0.8)); for (let k = 0; k < n2; k++) { const q = ls[k], a = roomActor(R, randomRig(Math.random() < 0.12), 'customer', q.x, q.z, q.face); a.sienta = q; } }
   for (const e of noct ? R.extras.filter(e => e.rol === 'guard' && Math.random() < 0.5) : R.extras) { const a = roomActor(R, e.rig(), e.rol, e.x, e.z, e.face); if (e.hp) a.hp = e.hp; if (e.intendente) a.intendente = true; if (e.frase) a.frase = e.frase; if (e.banda) a.banda = e.banda; }
   if (B.noRobo && wanted.level > 0) setTimeout(() => { if (room === R) comisariaHostil(R, ['¡ES EL QUE BUSCAMOS!', '¡SE METIÓ SOLO! JAJA']); }, 900);
   state = 'inside'; setCtx(null); showZone(noct ? 'ENTRASTE DE NOCHE: NO HAY NADIE... ¿O SÍ?' : B.name); sfx('door'); updateShootBtn();
@@ -9083,6 +9094,7 @@ function updateRoomActors(dt) {
   const R = room;
   for (let i = R.actors.length - 1; i >= 0; i--) {
     const a = R.actors[i], r = a.rig;
+    if (a.sienta && a.st !== 'browse') { a.x = a.sienta.sx; a.z = a.sienta.sz; r.body.position.y = 0; r.legL.rotation.x = r.legR.rotation.x = 0; a.sienta = null; }   // se levanta (asalto, piña, policía)
     if (a.flashT > 0) { a.flashT -= dt; if (a.flashT <= 0) flash(r, false); }
     let tx = R.px - a.x, tz = R.pz - a.z, dist = Math.hypot(tx, tz);
     if (a.st === 'ko') {
@@ -9128,7 +9140,10 @@ function updateRoomActors(dt) {
       else { walkPose(r, 0, 0); r.body.rotation.y = Math.sin(a.t * 0.7 + a.phase) * 0.25; if (dist < 5) faceP(); else r.g.rotation.y = a.face; }
       if (r.held) r.armR.rotation.x = 0.3;
     } else if (a.st === 'browse') {
-      if (a.wait > 0) { a.wait -= dt; walkPose(r, 0, 0); r.body.rotation.y = Math.sin(a.t * 0.6 + a.phase) * 0.4; r.armR.rotation.x = 0.4 + Math.sin(a.t * 2 + a.phase) * 0.2; }
+      if (a.sienta) {   // sentado a la mesa o en la banqueta: charla, toma algo y mira a los costados
+        const q = a.sienta; a.x = q.x; a.z = q.z; walkPose(r, 0, 0); r.body.position.y = (q.alto ? -0.1 : -0.45) * r.s; r.legL.rotation.x = r.legR.rotation.x = q.alto ? 1.15 : 1.5;
+        r.g.rotation.y = q.face; r.armL.rotation.x = 1.1; r.armR.rotation.x = 1.0 + Math.sin(a.t * 2.5 + a.phase) * 0.35; r.body.rotation.y = Math.sin(a.t * 0.6 + a.phase) * 0.2;
+      } else if (a.wait > 0) { a.wait -= dt; walkPose(r, 0, 0); r.body.rotation.y = Math.sin(a.t * 0.6 + a.phase) * 0.4; r.armR.rotation.x = 0.4 + Math.sin(a.t * 2 + a.phase) * 0.2; }
       else if (roomStep(R, a, a.tx, a.tz, a.speed, dt) < 0.15) { const b = pick(R.browse) || a; a.tx = b.x; a.tz = b.z; a.wait = rand(1.5, 4.5); }
     } else if (a.st === 'handsup' || a.st === 'pay' || a.st === 'done') {
       walkPose(r, 0, 0); faceP(); const k = Math.min(1, a.t / 0.3);
