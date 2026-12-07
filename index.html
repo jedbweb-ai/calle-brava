@@ -5287,6 +5287,7 @@ function renderShop() {
     if (it.id === 'cohetes' && (!player.guns.bazuca || player.guns.bazuca.ammo + player.guns.bazuca.reserve >= 6)) { blocked = true; label = player.guns.bazuca ? 'LLENO' : 'SIN BAZUCA'; }
     if (G && G.throw && player.guns[it.id] && player.guns[it.id].ammo >= G.ammo * 3) { blocked = true; label = 'LLENO'; }
     if (it.id === 'botines' && player.kickBonus) { blocked = true; label = 'YA LOS TENÉS'; }
+    if (G && !G.throw && player.guns[it.id]) { blocked = true; label = /a$/i.test(G.name) ? 'YA LA TENÉS' : 'YA LO TENÉS'; }   // un arma de fuego de cada tipo; las balas se compran aparte
     if ((it.id === 'curita' || it.id === 'botiquin') && player.hp >= player.maxHp) { blocked = true; label = 'VIDA LLENA'; }
     const row = document.createElement('div'); row.className = 'item';
     row.innerHTML = `<span class="ic"><svg viewBox="0 0 36 36">${WEAPON_ICON[it.id]}</svg></span><span><b>${name}</b><small>${desc}</small></span>`;
@@ -5303,6 +5304,7 @@ function buy(it, price) {
     drawHearts(); renderShop(); return;
   }
   if (player.money < price) return;
+  if (it.gun && !GUNS[it.id].throw && player.guns[it.id]) return;   // ya la tenés
   addMoney(-price); sfx('cash');
   if (it.w) equip(it.id);
   else if (it.gun && GUNS[it.id].throw && player.guns[it.id]) { player.guns[it.id].ammo += GUNS[it.id].ammo; equipGun(it.id, false); }
