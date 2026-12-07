@@ -83,7 +83,7 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--ink);color:var(-
 #controls{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:space-between;align-items:flex-end;gap:8px;
   padding:0 max(16px,env(safe-area-inset-right,0px)) calc(16px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));pointer-events:none}
 .dpad{display:grid;grid-template-columns:repeat(3,auto);gap:8px 10px;pointer-events:auto}
-.dpad #bF{grid-column:2;grid-row:1}.dpad #bL{grid-column:1;grid-row:2}.dpad #bB{grid-column:2;grid-row:2}.dpad #bR{grid-column:3;grid-row:2}
+.dpad #bRun{grid-column:1;grid-row:1}.dpad #bF{grid-column:2;grid-row:1}.dpad #bL{grid-column:1;grid-row:2}.dpad #bB{grid-column:2;grid-row:2}.dpad #bR{grid-column:3;grid-row:2}
 #aim{position:fixed;left:50%;top:45%;width:34px;height:34px;transform:translate(-50%,-50%);pointer-events:none;color:var(--paper);filter:drop-shadow(0 0 1.5px var(--ink)) drop-shadow(1px 1px 0 var(--ink))}
 #aim svg{width:100%;height:100%;display:block}
 #aim.gun{color:var(--sun);width:42px;height:42px}
@@ -95,6 +95,7 @@ body.menu-open #aim{visibility:hidden}
 .btn.down{transform:translateY(5px);box-shadow:0 1px 0 var(--ink)}
 .btn:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
 #bF.on{background:var(--sun)}
+.btn.run{font-size:10px;background:#ffe6a3}.btn.run .lab{padding:0}.btn.run.on{background:var(--tomato);color:var(--paper)}.btn.run.on svg{animation:nudge .35s ease-in-out infinite alternate}.btn.run svg{width:24px;height:24px;margin-bottom:-6px}
 #bF.on svg{animation:nudge .5s ease-in-out infinite alternate}
 @keyframes nudge{to{transform:translateY(-3px)}}
 .btn.turn{background:#ffe6a3}
@@ -242,6 +243,7 @@ body.menu-open #hud,body.menu-open #controls,body.menu-open #hint,body.menu-open
 <button id="enter" hidden>ENTRAR A LA ARMERÍA</button>
 <div id="controls">
   <div class="dpad">
+    <button id="bRun" class="btn run" aria-label="Correr" aria-pressed="false"><span class="lab"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="14.5" cy="4" r="2.3"/><path d="M9 9.5 12.5 7l3 1.5 2 3.5h3v2h-4.2l-1.6-2.4-1.4 3.6 3 2.6V23h-2.2v-5l-3.1-2.5L9.8 23H7.5l2.6-9.4 1-2.7-1.5 1-1.2 2.8-1.9-.8z"/></svg><br>CORRER</span></button>
     <button id="bF" class="btn" aria-label="Caminar / frenar"><svg viewBox="0 0 24 24"><path d="M12 4 4 16h16z" fill="currentColor"/></svg></button>
     <button id="bL" class="btn" aria-label="Izquierda"></button>
     <button id="bR" class="btn" aria-label="Derecha"></button>
@@ -5139,7 +5141,7 @@ function sidePress(key) {
 /* Movimiento a pie con inercia: la velocidad (player.vf adelante, player.vs de costado) va hacia la que pedís en vez de saltar,
    en diagonal no se suma y con Shift se corre. Lo usan la calle (updatePlayer) y los locales (updateRoomPlayer). */
 function moverPie(dt, on, vAdel, vLado, vAtras) {
-  const run = on && input.run, k = run ? 1.55 : 1;
+  const run = on && (input.run || correr), k = run ? 1.55 : 1;
   let wf = !on ? 0 : (player.walking || input.fwd) ? vAdel * k : input.back ? -vAtras * (run ? 1.3 : 1) : 0;
   let ws = on ? (input.r - input.l) * vLado * (run ? 1.35 : 1) : 0;
   if (wf && ws) { wf *= 0.8; ws *= 0.8; }
@@ -5187,6 +5189,10 @@ const punchBtn = () => { if (player.air) input.up = true; else if (player.car) i
 const backBtn = on => { if (player.air) input.down = on; else if (player.car) input.brake = on; else { input.back = on && active(); if (on && player.walking) setWalking(false); } };
 const kickBtn = () => { if (player.air) input.down = true; else if (player.car) exitCar(); else startAttack('kick'); };
 sideBtn(bL, 'l'); sideBtn(bR, 'r');
+// botón CORRER del celular: un toque lo prende y otro lo apaga (lo mismo que mantener Shift)
+let correr = false; const bRun = document.getElementById('bRun');
+function setCorrer(on) { correr = on; bRun.classList.toggle('on', on); bRun.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+tapBtn(bRun, () => { if (active()) setCorrer(!correr); });
 tapBtn(bF, fwdPress, fwdRelease);
 tapBtn(document.getElementById('bB'), () => backBtn(true), () => backBtn(false));
 tapBtn(bP, punchBtn, () => { input.brake = false; input.up = false; });
@@ -9557,6 +9563,7 @@ let best = 0;
 try { best = +localStorage.getItem('calle-brava-m-best') || 0; } catch (e) {}
 const menuEl = document.getElementById('menu'), overEl = document.getElementById('over');
 function startGame() {
+  setCorrer(false);
   reloj = 0;   // cada partida arranca de día (salvo con "De noche" prendido)
   player.nivel = 0;
   initAudio(); closeRoom();
@@ -10322,6 +10329,7 @@ if (sala) { document.getElementById('play').textContent = 'UNIRME A LA PARTIDA '
 
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  { const h = !!(player.car || player.air); if (bRun.hidden !== h) bRun.hidden = h; }   // en auto o avión no hay CORRER
   const inv = netInv(), sep = netSep();   // CBM: el invitado no genera gente ni autos, se los manda el anfitrión
   try { updateMotores(); } catch (e) {}
   if (state === 'play') {

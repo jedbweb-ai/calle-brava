@@ -7,7 +7,7 @@ Juego 3D de calle en el navegador. Todo el juego vive en **un solo archivo: `ind
 - `.nojekyll` existe para que Pages sirva el HTML tal cual.
 - **Calle Brava 2 — ELIMINADO el 7/12/2026** (pedido de la persona: "nos enfocamos en Calle Brava 1 y el multijugador"). Se borró la carpeta `calle-brava-2/`; el código queda en el historial de git (último estado: commit 5992352) por si algún día se quiere rescatar algo (control de Xbox con la Gamepad API, cámara compartida). No volver a mencionarlo como pendiente.
 - **CBM — Calle Brava Multijugador (empezado el 6/12/2026)**: dos jugadores por internet, cada uno en su pantalla. Copia aparte en `cbm/index.html` (sale de Calle Brava 1 del 6/12/2026, commit 4c8fcf1),
-  online en https://jedbweb-ai.github.io/calle-brava/cbm/. Todo lo del multijugador va **solo ahí**; lo nuevo de CB1 no se copia solo. Claves propias de `localStorage` (`calle-brava-m-settings`, `calle-brava-m-best`).
+  online en https://jedbweb-ai.github.io/calle-brava/cbm/. Todo lo del multijugador va **solo ahí**; lo nuevo de CB1 no se copia solo: hay que pasarlo a mano (regla fija: todo lo de CB1 va también a CBM). Claves propias de `localStorage` (`calle-brava-m-settings`, `calle-brava-m-best`).
   Conexión: WebRTC con **PeerJS 1.5.5** guardado en el repo (`cbm/peerjs.min.js`, se carga recién al crear o unirse a una sala; usa el servidor público gratuito de PeerJS solo para que los dos navegadores se encuentren). Con `?local` usa `BroadcastChannel` en vez de PeerJS, para probar con dos pestañas en Playwright (mismo contexto).
   Sección "multijugador (CBM)" justo antes de `frame()`: `net` (estado), `otro` (el otro jugador: rig celeste con cartel J1/J2), `crearSala` (código de 5 letras, link `?sala=XXXXX`), `unirseSala`, `netAbrir`, `netMsg` (`hola` → `bienvenido` → estados `s` 15 veces por segundo), `netUpdate(dt)` (manda mi estado y mueve al otro con interpolación; llamado en `frame` después de `updateWorld`), `flechaOtro` (flecha celeste en los mapas), `caerNet` (de a dos no hay fin del juego: te desmayás, a los 6 s volvés en el mismo lugar con la vida llena; solo el anfitrión borra la búsqueda al revivir).
   El anfitrión puede empezar a jugar solo y el otro entra cuando abre el link (aparece al lado). `makeCar` guarda `c.col`.
@@ -27,6 +27,7 @@ Juego 3D de calle en el navegador. Todo el juego vive en **un solo archivo: `ind
 
 ## Reglas fijas
 
+- **Todo cambio de Calle Brava 1 se aplica también a CBM** (`cbm/index.html`), en la misma tanda y probado en los dos (pedido del 7/12/2026). Lo que es solo del multijugador va solo en CBM.
 - **Todos los personajes son adultos** (pedido del 2/12/2026): nada de chicos ni rigs achicados; en las plazas hay gente trotando (`p.corre`), y los cuartos se llaman "SEGUNDO DORMITORIO" / "CUARTO DE HUÉSPEDES".
 - Three.js **r128** desde cdnjs (`https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js`). No cambiar de versión.
 - **No hay imágenes**: todas las texturas se pintan en `<canvas>` al cargar.
@@ -68,7 +69,7 @@ Cosas nuevas y dónde están: rampas del parque y `hRampa`/`hRestoLoma` cerca de
   ▲ a pie: mantener = caminar (toque corto = unos pasos, `input.fwd`), dos toques rápidos = caminar solo (`player.walking`), otro toque frena (`fwdPress`); en auto/avión ▲ sigue siendo toggle de acelerador. W igual en teclado.
   ▼ caminar atrás mientras se mantiene (en auto: freno/marcha atrás), ◀ ▶ de costado.
   **Movimiento con inercia y correr (6/12/2026):** `moverPie(dt, on, vAdel, vLado, vAtras)` lleva `player.vf`/`player.vs` hacia la velocidad pedida (acelera y frena suave, en diagonal × 0,8) y `posePie` anima las piernas también de costado; lo usan `updatePlayer` y `updateRoomPlayer`.
-  **Shift = correr** (`input.run`, × 1,55 adelante, × 1,35 de costado; solo teclado, en celular no hay botón todavía). De costado 6,2 m/s en la calle y 4,6 adentro.
+  **Shift = correr** (`input.run`, × 1,55 adelante, × 1,35 de costado). **En celular, botón CORRER** (`#bRun`, 7/12/2026) arriba a la izquierda de las flechas (fila 1, columna 1 del `.dpad`): un toque lo prende y otro lo apaga (`correr`, `setCorrer`; `moverPie` usa `input.run || correr`); se esconde en auto o avión (en `frame`) y se apaga al empezar partida. De costado 6,2 m/s en la calle y 4,6 adentro.
   **Se sacó el giro de las esquinas** (pedido de la persona): ya no existe el doble toque en ◀ ▶ que giraba 90° ni el tirón hacia la calle (`player.pull`) ni sus carteles; se gira solo con la cámara.
   `player.h` es solo la dirección cardinal derivada (la usan spawns y lógica de calles). Mira `#aim` = punto a 14 m al frente; tiros y golpes van ahí.
   En auto/avión arrastrar es mirada libre (`camLook`) que vuelve sola (con arma de fuego tarda 2,5 s en volver).
