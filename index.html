@@ -2781,6 +2781,12 @@ const BAJO_N = [82, 0, 82, 82, 0, 98, 0, 82, 110, 0, 110, 98, 0, 82, 73, 0], VIO
 function bandaSuena(dt, vol, solo) {   // una vuelta de 16 pasos a ~136 pulsos por minuto; `solo` = el instrumento que estás tocando vos (la banda lo calla)
   if (!ac || !settings.sound || vol <= 0.01) return;
   if (ac.state !== 'running') return;
+  if (muestras.listo) {   // la base grabada: tres pistas que dan vueltas solas; acá solo se les mueve el volumen
+    bandaVivo = ac.currentTime;
+    if (!bandaLoop) { const t0 = ac.currentTime + 0.05; bandaLoop = ['bandaB', 'bandaJ', 'bandaG'].map(n => { const sr = ac.createBufferSource(), g = ac.createGain(); sr.buffer = muestras[n]; sr.loop = true; g.gain.value = 0; sr.connect(g); g.connect(salida); sr.start(t0); return { s: sr, g }; }); }
+    const quien = ['bateria', 'bajo', 'guitarra']; bandaLoop.forEach((v, i) => v.g.gain.setTargetAtTime(solo === quien[i] ? 0 : vol, ac.currentTime, 0.06));
+    return;
+  }
   const ahora = ac.currentTime, hueco = clamp(ahora - bandaUlt, 0, 0.5); bandaUlt = ahora;   // hueco = cuánto tardó la pantalla desde la última vez
   if (bandaT < ahora + 0.02 || bandaT > ahora + 1.6) bandaT = ahora + 0.06;   // bandaT = hora (del reloj del audio) del próximo paso
   let n = 0;
@@ -3922,6 +3928,31 @@ function poseTabla(r, sk, dt, v) {
   }
   sk.y = y; return y;
 }
+/* En las rampas la tabla salta como los autos (ver saltoAuto): la velocidad para arriba sale de la pendiente que tiene justo debajo, despega cuando el piso
+   baja más rápido que su caída y en el aire se pueden encadenar trucos. Devuelve cuánto está por encima del piso (sk.alto). */
+function saltoTabla(sk, o, v, fx, fz, dt) {
+  const hA = hRampa(o.x, o.z), piso = hgt(o.x, o.z) + hA, G = 11, sobre = hA > 0.02 || sk.enRampa; sk.enRampa = hA > 0.02;
+  if (o.nivel) { sk.aire = false; sk.yv = undefined; return (sk.alto = 0); }
+  if (sk.yv === undefined) { sk.yv = piso; sk.vy = 0; }
+  if (!sk.aire) {
+    let vy = clamp((piso - sk.yv) / Math.max(dt, 1e-3), -12, 14);
+    if (sobre && v > 2) {
+      const a = 0.5, pend = (hRampa(o.x + fx * a, o.z + fz * a) - hRampa(o.x - fx * a, o.z - fz * a)) / (2 * a);
+      vy = Math.max(vy, pend * v * 1.25);
+      if (vy < sk.vy) vy = Math.max(vy, sk.vy - 40 * dt);
+      vy = Math.min(vy, v * 0.6 + 0.5);
+      if (sk.vy > 0.5 && sk.yv + sk.vy * dt - 0.5 * G * dt * dt > piso + 0.01) { sk.aire = true; sk.aireT = 0; sk.combo = 0; }
+    }
+    if (!sk.aire) { sk.vy = vy; sk.yv = piso; return (sk.alto = 0); }
+  }
+  sk.vy -= G * dt; sk.yv += sk.vy * dt; sk.aireT += dt;
+  if (sk.yv <= piso) {   // aterrizó
+    sk.aire = false; sk.yv = piso; sk.vy = 0; sk.cae = 0.22; sk.tr = null;
+    if (sk.mio) { sfx('skate'); if (sk.combo > 1) pop('¡COMBO x' + sk.combo + '!', o.x, 3.2, o.z, 'got'); else if (sk.aireT > 0.9) pop('¡ALTO SALTO!', o.x, 3.2, o.z, 'got'); }
+    return (sk.alto = 0);
+  }
+  return (sk.alto = sk.yv - piso);
+}
 function hacerTruco(sk, h) {
   if (!sk || sk.tr) return null;
   const t = pick(TRUCOS[sk.tipo]); sk.tr = { k: t[0], t: 0, dur: 0.5 + h * 0.3, h }; return t[1];
@@ -3937,8 +3968,9 @@ function subirTabla(k) {
 function bajarTabla(atras) { if (player.sk) { soltarTabla(player, atras === true); player.vf = Math.min(player.vf, 4); sfx('skate'); } }
 function truco() {
   if (state !== 'play' || !player.sk || player.car || player.air || player.down) return;
-  const n = hacerTruco(player.sk, 0.85); if (!n) return;
-  sfx('salto'); pop(n, player.x, 3.1, player.z, 'got');
+  const SK = player.sk, n = hacerTruco(SK, SK.aire ? 0 : 0.85); if (!n) return;   // en el aire (saltando una rampa) el truco no suma su propio salto y se pueden encadenar varios
+  if (SK.aire) SK.combo = (SK.combo || 0) + 1;
+  sfx('salto'); pop(n, player.x, 3.1 + (SK.alto || 0), player.z, 'got');
 }
 function spawnPed() {
   const [fx, fz] = DIRS[player.h];
@@ -4086,7 +4118,9 @@ function spawnPickup() {
   const key = r < 0.14 ? 'pistola' : r < 0.2 ? 'metralleta' : m < 0.32 ? 'palo' : m < 0.52 ? 'sarten' : m < 0.76 ? 'bate' : m < 0.9 ? 'cano' : m < 0.97 ? 'espada' : 'katana';
   const pos = streetSpot(rand(16, 30), rand(-9, 9));
   if (fuera(pos.x, pos.z, HALF + 8)) return;
-  if (Math.random() < 0.07 && !player.sk && !pickups.some(k => TABLA[k.key])) { dropPickup(Math.random() < 0.55 ? 'skate' : 'mono', pos.x, pos.z); return; }
+  const enParque = player.x > PARQUE.x0 - 25 && player.x < PARQUE.x1 + 25 && player.z > PARQUE.z0 - 25 && player.z < PARQUE.z1 + 25;   // en el parque de saltos siempre hay una tabla a mano
+  if ((enParque || Math.random() < 0.07) && !player.sk && !pickups.some(k => TABLA[k.key])) {
+    if (enParque) { const [ax, az] = fwd(); dropPickup(Math.random() < 0.55 ? 'skate' : 'mono', player.x + ax * 6, player.z + az * 6); return; } dropPickup(Math.random() < 0.55 ? 'skate' : 'mono', pos.x, pos.z); return; }
   dropPickup(key, pos.x, pos.z);
 }
 
@@ -4721,7 +4755,7 @@ const hurtEl = document.getElementById('hurt');
 /* Sonido. Todo sale por `salida` (volumen general + compresor que hace de limitador: sin eso, banda + efectos juntos saturaban y se oía roto).
    `violaBus` = ecualización de la guitarra, una sola para todas las notas; `motorBus` = los motores, que se desconectan cuando no suenan.
    `voces` cuenta los sonidos cortos que están sonando: pasado el tope, los efectos nuevos no suenan (en celular demasiadas voces entrecortan todo). */
-let ac = null, noiseBuf = null, salida = null, violaBus = null, motorBus = null, voces = 0;
+let ac = null, noiseBuf = null, salida = null, violaBus = null, motorBus = null, voces = 0, grabando = false;
 const MAX_VOCES = 26;
 function initAudio() {
   if (ac) { audioDespierta(); return; }
@@ -4733,15 +4767,61 @@ function initAudio() {
     salida = ac.createGain(); salida.gain.value = 0.85;
     const lim = ac.createDynamicsCompressor(); lim.threshold.value = -16; lim.knee.value = 12; lim.ratio.value = 8; lim.attack.value = 0.003; lim.release.value = 0.18;
     salida.connect(lim); lim.connect(ac.destination);
+    setTimeout(prepararMuestras, 400);
   } catch (e) { ac = null; }
+}
+/* Muestras: los parches de la batería, la base de la banda (batería, bajo y guitarra por separado, una vuelta que se repite) y los riffs se "graban"
+   una sola vez con un OfflineAudioContext y después solo se reproduce la grabación. En celular, armar osciladores, filtros y distorsión en el momento
+   (decenas de nodos por segundo) entrecortaba el audio; reproducir una grabación casi no cuesta. Mientras no están listas (o si el navegador no puede),
+   suena la versión armada en el momento, como antes. */
+const muestras = {}, VUELTA = 16 * 0.11;
+let bandaLoop = null, bandaVivo = 0;
+function grabar(nombre, dur, fn, desde = 0) {
+  return new Promise((ok, mal) => {
+    const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext; if (!OAC || !ac) { mal(); return; }
+    const sr = ac.sampleRate, off = new OAC(1, Math.ceil((desde + dur) * sr), sr), ac0 = ac, s0 = salida, v0 = violaBus;
+    ac = off; salida = off.destination; violaBus = null; grabando = true;
+    try { fn(); } catch (e) { ac = ac0; salida = s0; violaBus = v0; grabando = false; mal(); return; }
+    ac = ac0; salida = s0; violaBus = v0; grabando = false;
+    off.oncomplete = e => {
+      try {
+        let b = e.renderedBuffer;
+        if (desde) { const i0 = Math.round(desde * sr), n = Math.round(dur * sr), c = ac.createBuffer(1, n, sr); c.getChannelData(0).set(b.getChannelData(0).subarray(i0, i0 + n)); b = c; }
+        muestras[nombre] = b; ok();
+      } catch (er) { mal(); }
+    };
+    try { const p = off.startRendering(); if (p && p.catch) p.catch(() => {}); } catch (e) { mal(); }
+  });
+}
+function prepararMuestras() {
+  if (!ac || muestras.listo || muestras.enCurso) return; muestras.enCurso = true;
+  const dosVueltas = fn => () => { for (let k = 0; k < 32; k++) fn(k % 16, k * 0.11); };   // se graban dos vueltas y se guarda la segunda: así la cola de la última nota ya está al principio y la vuelta no hace "clic"
+  const pasos = [
+    ['bombo', 0.5, () => parche('bombo', 1)], ['redo', 0.35, () => parche('redo', 1)], ['plato', 1.0, () => parche('plato', 1)], ['tom', 0.5, () => parche('tom', 1)],
+    ['bandaB', VUELTA, dosVueltas((k, w) => { if (k % 4 === 0) parche('bombo', 0.55, w); if (k % 8 === 4) parche('redo', 0.4, w); if (k % 2 === 0) noise(7500, 0.03, 0.08 * VOL_MUSICA, 'highpass', w); }), VUELTA],
+    ['bandaJ', VUELTA, dosVueltas((k, w) => { if (BAJO_N[k]) notaBajo(BAJO_N[k], w, 0.2, 0.42); }), VUELTA],
+    ['bandaG', VUELTA, dosVueltas((k, w) => { if (VIOLA_N[k]) notaViola(VIOLA_N[k] / 2, w, 0.2, 0.13, true); }), VUELTA],
+    ['riffBajo', 2.9, () => { let t = 0; for (const [f, d] of RIFF_BAJO) { notaBajo(f, t, d * 1.5, 1.0); t += d; } }],
+    ['riffViola', 3.0, () => { let t = 0; for (const [f, d, ac2] of RIFF_VIOLA) { notaViola(f, t, d * (d > 0.5 ? 1 : 1.6), 0.5, !!ac2); t += d; } }]
+  ];
+  let p = Promise.resolve();
+  for (const [n, dur, fn, desde] of pasos) p = p.then(() => grabar(n, dur, fn, desde || 0));
+  p.then(() => { muestras.listo = true; muestras.enCurso = false; }, () => { muestras.enCurso = false; muestras.fallo = true; });
+}
+function tocarMuestra(n, vol, when = 0) {
+  const sr = ac.createBufferSource(), g = ac.createGain(); sr.buffer = muestras[n]; g.gain.value = vol; sr.connect(g); g.connect(salida); sr.start(ac.currentTime + when);
+}
+function pararBanda() {
+  const L = bandaLoop; if (!L) return; bandaLoop = null;
+  const t = ac.currentTime; for (const v of L) { try { v.g.gain.setTargetAtTime(0, t, 0.03); v.s.stop(t + 0.25); } catch (e) {} }
 }
 function audioDespierta() { if (ac && ac.state !== 'running' && ac.state !== 'closed') { try { const p = ac.resume(); if (p && p.catch) p.catch(() => {}); } catch (e) {} } }
 ['pointerdown', 'touchend', 'keydown'].forEach(ev => window.addEventListener(ev, audioDespierta, { passive: true, capture: true }));   // el celular a veces duerme el audio: cualquier toque lo despierta
-document.addEventListener('visibilitychange', () => { if (!document.hidden) audioDespierta(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) audioDespierta(); else if (ac) { try { pararBanda(); if (ac.state === 'running') ac.suspend(); } catch (e) {} } });   // con el juego tapado no queda nada sonando
 window.addEventListener('pageshow', audioDespierta); window.addEventListener('focus', audioDespierta);
-function vozFin(src) { voces++; src.onended = () => { voces--; }; }
+function vozFin(src) { if (grabando) return; voces++; src.onended = () => { voces--; }; }
 function tone(type, f0, f1, dur, vol, when = 0) {
-  if (voces >= MAX_VOCES) return;
+  if (!grabando && voces >= MAX_VOCES) return;
   const t = ac.currentTime + when, o = ac.createOscillator(), g = ac.createGain(); vozFin(o);
   o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
   g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
@@ -4780,6 +4860,7 @@ function notaViola(f, when = 0, dur = 0.45, vol = 0.4, acorde = false) {
   pre.connect(ws); ws.connect(g); g.connect(violaBus);
 }
 function parche(q, vol = 1, when = 0) {   // bombo, redoblante, platillo o tom, con cuerpo
+  if (!grabando && muestras[q]) { tocarMuestra(q, vol, when); return; }   // ya está grabado: se reproduce
   vol *= VOL_MUSICA;
   const t = ac.currentTime + when, ruido = (freq, dur, v, tipo, Q = 0.8) => { const sr = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); sr.buffer = noiseBuf; sr.loop = true; f.type = tipo; f.frequency.value = freq; f.Q.value = Q; g.gain.setValueAtTime(v * vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur); sr.connect(f); f.connect(g); g.connect(salida); sr.start(t, Math.random() * 0.2); sr.stop(t + dur + 0.03); };
   const golpe = (tipo, f0, f1, dur, v) => { const o = ac.createOscillator(), g = ac.createGain(); o.type = tipo; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur * 0.7); g.gain.setValueAtTime(v * vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur); o.connect(g); g.connect(salida); o.start(t); o.stop(t + dur + 0.03); };
@@ -4789,7 +4870,7 @@ function parche(q, vol = 1, when = 0) {   // bombo, redoblante, platillo o tom, 
   else { golpe('sine', 260, 115, 0.34, 0.9); golpe('triangle', 390, 180, 0.1, 0.3); ruido(900, 0.04, 0.2, 'lowpass'); }
 }
 function noise(freq, dur, vol, kind = 'lowpass', when = 0) {
-  if (voces >= MAX_VOCES) return;
+  if (!grabando && voces >= MAX_VOCES) return;
   const t = ac.currentTime + when, s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); vozFin(s);
   s.buffer = noiseBuf; s.loop = true; f.type = kind; f.frequency.value = freq;
   g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
@@ -4812,6 +4893,7 @@ function vozMotor() {
 }
 function updateMotores() {
   if (!ac) return;
+  if (bandaLoop && (ac.currentTime - bandaVivo > 0.7 || !settings.sound)) pararBanda();   // nadie pidió música en este rato (saliste, pausa, asalto): se apaga
   if (!motores.listo) { motores.listo = true; try { motorBus = ac.createGain(); for (let k = 0; k < 5; k++) motores.voces.push(vozMotor()); } catch (e) { motores.voces.length = 0; } }
   const t = ac.currentTime, suena = settings.sound && (state === 'play' || state === 'dialog' || state === 'result');
   if (motorBus) {   // adentro de un local, en pausa o con el sonido apagado los motores no se procesan (alivia al celular)
@@ -5245,6 +5327,7 @@ function moverPie(dt, on, vAdel, vLado, vAtras) {
   if (wf && ws) { wf *= 0.8; ws *= 0.8; }
   const tabla = player.sk && !room;   // arriba de la tabla: arranca de a poco, sigue de largo con el envión y ▼ frena
   if (tabla && wf < 0) wf = 0;
+  if (tabla && player.sk.aire) { wf = player.vf; ws = 0; }   // en el aire sigue con la velocidad que traía
   const af = Math.min(1, dt * (tabla ? (input.back ? 5 : wf > player.vf ? 2.6 : 0.7) : Math.abs(wf) > Math.abs(player.vf) ? 12 : 16)), as = Math.min(1, dt * (Math.abs(ws) > Math.abs(player.vs) ? 12 : 16));
   player.vf += (wf - player.vf) * af; player.vs += (ws - player.vs) * as;
   if (!wf && Math.abs(player.vf) < 0.05) player.vf = 0;
@@ -8723,7 +8806,8 @@ function tocarInstrumento(R, que) {
   initAudio(); R.tocaT = que === 'bajo' ? 2.6 : 2.8; R.tocaQue = que;
   if (ac && settings.sound) try {
     let t = 0;
-    if (que === 'bajo') for (const [f, d] of RIFF_BAJO) { notaBajo(f, t, d * 1.5, 1.0); t += d; }
+    if (muestras.listo) tocarMuestra(que === 'bajo' ? 'riffBajo' : 'riffViola', 1);
+    else if (que === 'bajo') for (const [f, d] of RIFF_BAJO) { notaBajo(f, t, d * 1.5, 1.0); t += d; }
     else for (const [f, d, ac2] of RIFF_VIOLA) { notaViola(f, t, d * (d > 0.5 ? 1 : 1.6), 0.5, !!ac2); t += d; }
   } catch (e) {}
   pop(que === 'bajo' ? '♪ PLUM PLUM PLUM PLUM ♪' : '♪ BIM BIM BIM BIM ♪', R.px, 2.9, R.pz, 'got');
@@ -8738,7 +8822,7 @@ function golpeBateria(q) {
   if (ac && settings.sound) try {
     parche(q, 1);
   } catch (e) {}
-  const b = bateriaUI && bateriaUI.querySelector('[data-b="' + q + '"]'); if (b) { b.style.transform = 'scale(0.88)'; b.style.filter = 'brightness(1.5)'; setTimeout(() => { b.style.transform = ''; b.style.filter = ''; }, 90); }
+  const b = bateriaUI && bateriaUI.querySelector('[data-b="' + q + '"]'); if (b) { b.style.transform = 'scale(0.86)'; setTimeout(() => { b.style.transform = ''; }, 90); }
   const R = bateriaR; if (R && room === R && !R.heist && bateriaN % 12 === 0) { const pub = R.actors.filter(a => a.role === 'customer' && a.st === 'browse'); if (pub.length) roomSay(pick(pub), ['¡DALE, BATERO!', '¡QUÉ REDOBLE!', '¡BRAVO!', '¡OTRA, OTRA!']); }
 }
 function abrirBateria(R) {
@@ -10032,7 +10116,7 @@ function updatePlayer(dt) {
   player.h = cardinal(player.aim);
   player.yaw = angLerp(player.yaw, player.aim, Math.min(1, dt * 18));
   r.g.rotation.y = player.yaw;
-  r.g.position.set(player.x, yDe(player) + (SK ? SK.y : 0), player.z);
+  r.g.position.set(player.x, yDe(player) + (SK ? SK.y + saltoTabla(SK, player, Math.max(0, player.vf), fx, fz, dt) : 0), player.z);
   if (tablaHintT > 0) tablaHintT -= dt;
 
   if (playing) {
