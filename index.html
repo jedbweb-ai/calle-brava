@@ -83,7 +83,7 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--ink);color:var(-
 #controls{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:space-between;align-items:flex-end;gap:8px;
   padding:0 max(16px,env(safe-area-inset-right,0px)) calc(16px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));pointer-events:none}
 .dpad{display:grid;grid-template-columns:repeat(3,auto);gap:8px 10px;pointer-events:auto}
-.dpad #bRun{grid-column:1;grid-row:1}.dpad #bF{grid-column:2;grid-row:1}.dpad #bL{grid-column:1;grid-row:2}.dpad #bB{grid-column:2;grid-row:2}.dpad #bR{grid-column:3;grid-row:2}
+.dpad #bRun{grid-column:1;grid-row:1}.dpad #bT{grid-column:3;grid-row:1}.dpad #bF{grid-column:2;grid-row:1}.dpad #bL{grid-column:1;grid-row:2}.dpad #bB{grid-column:2;grid-row:2}.dpad #bR{grid-column:3;grid-row:2}
 #aim{position:fixed;left:50%;top:45%;width:34px;height:34px;transform:translate(-50%,-50%);pointer-events:none;color:var(--paper);filter:drop-shadow(0 0 1.5px var(--ink)) drop-shadow(1px 1px 0 var(--ink))}
 #aim svg{width:100%;height:100%;display:block}
 #aim.gun{color:var(--sun);width:42px;height:42px}
@@ -95,6 +95,7 @@ body.menu-open #aim{visibility:hidden}
 .btn.down{transform:translateY(5px);box-shadow:0 1px 0 var(--ink)}
 .btn:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
 #bF.on{background:var(--sun)}
+.btn.truco{font-size:10px;background:#9be8c8}.btn.truco .lab{padding:0}.btn.truco svg{width:26px;height:26px;margin-bottom:-5px}
 .btn.run{font-size:10px;background:#ffe6a3}.btn.run .lab{padding:0}.btn.run.on{background:var(--tomato);color:var(--paper)}.btn.run.on svg{animation:nudge .35s ease-in-out infinite alternate}.btn.run svg{width:24px;height:24px;margin-bottom:-6px}
 #bF.on svg{animation:nudge .5s ease-in-out infinite alternate}
 @keyframes nudge{to{transform:translateY(-3px)}}
@@ -250,6 +251,7 @@ body.menu-open #hud,body.menu-open #controls,body.menu-open #hint,body.menu-open
 <div id="controls">
   <div class="dpad">
     <button id="bRun" class="btn run" aria-label="Correr" aria-pressed="false"><span class="lab"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="14.5" cy="4" r="2.3"/><path d="M9 9.5 12.5 7l3 1.5 2 3.5h3v2h-4.2l-1.6-2.4-1.4 3.6 3 2.6V23h-2.2v-5l-3.1-2.5L9.8 23H7.5l2.6-9.4 1-2.7-1.5 1-1.2 2.8-1.9-.8z"/></svg><br>CORRER</span></button>
+    <button id="bT" class="btn truco" aria-label="Truco" hidden><span class="lab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M3 15c2 2.5 4 3 6 3h6c2 0 4-.5 6-3"/><circle cx="8" cy="20.5" r="1.3" fill="currentColor"/><circle cx="16" cy="20.5" r="1.3" fill="currentColor"/><path d="M12 11V3M8.5 6.5 12 3l3.5 3.5"/></svg><br>TRUCO</span></button>
     <button id="bF" class="btn" aria-label="Caminar / frenar"><svg viewBox="0 0 24 24"><path d="M12 4 4 16h16z" fill="currentColor"/></svg></button>
     <button id="bL" class="btn" aria-label="Izquierda"></button>
     <button id="bR" class="btn" aria-label="Derecha"></button>
@@ -303,7 +305,7 @@ body.menu-open #hud,body.menu-open #controls,body.menu-open #hint,body.menu-open
       <span class="chip c">TRABAJOS</span><span>Subite a un taxi o a una ambulancia (hay una en cada hospital) y te ofrecen un turno. Seguí la flecha y la luz amarilla, frená al lado de la persona para que suba y llevala a destino antes de que se acabe el tiempo. En el taxi, si llegás rápido y sin chocar, hay propina. Con el pasajero arriba, pasar raspando gente, autos, árboles o postes sin tocarlos te da plata extra (y combo). Si te persigue la policía, el viaje paga mucho más</span>
     </div>
     <p>La ciudad: microcentro al este, paseo turístico y el puerto al sudeste, zona industrial más allá, barrios y aeropuerto al oeste, mansiones en la loma al norte, la playa al sur. Pasando la loma está la sierra: el Pueblo del Valle (con un almacén para robar), el lago, un bosque cerrado con senderos y un camping, y el Cerro Alto con el mirador. Su ruta es un circuito que sale y vuelve a la ciudad: ideal para picadas y para escaparte de la policía. Dos autopistas la cruzan. Tocá el minimapa (o la tecla M) para ver el mapa completo.</p>
-    <span class="keys">Teclado: W caminar (mantener; dos toques: solo) / acelerar · Shift correr · S atrás/freno · Q cambiar de arma · A D o ← → costado y volante · mouse: mirar y apuntar sin hacer clic (Esc lo suelta y pausa) · clic izquierdo disparar (sin arma de fuego: piña) · clic derecho patada · clic de la rueda piña · J piña (auto: freno, avión: subir) · K patada (avión: bajar) · E entrar o salir · F subir/bajar · L disparar · R recargar · P pausa</span>
+    <span class="keys">Teclado: W caminar (mantener; dos toques: solo) / acelerar · Shift correr · S atrás/freno · Q cambiar de arma · A D o ← → costado y volante · mouse: mirar y apuntar sin hacer clic (Esc lo suelta y pausa) · clic izquierdo disparar (sin arma de fuego: piña) · clic derecho patada · clic de la rueda piña · J piña (auto: freno, avión: subir) · K patada (avión: bajar) · E entrar o salir · F subir/bajar (arriba de un skate o un monopatín: F truco, E bajarte) · L disparar · R recargar · P pausa</span>
     <button id="helpBack" class="big">ENTENDIDO</button>
   </div>
 </div>
@@ -3851,6 +3853,87 @@ function makePed(rig, x, z, dx, dz, o = {}) {
   peds.push(p);
   return p;
 }
+/* ---------- skates y monopatines ----------
+   Cada tanto pasa gente andando en skate o en monopatín por la vereda (p.sk). Si los bajás, se enojan o se asustan mucho, la tabla queda en el piso
+   (pickup 'skate' / 'mono') y te podés subir con el botón de acción. Arriba (player.sk): más rápido y con envión, ▼ frena,
+   y el botón TRUCO (F en la compu) salta y hace un truco al azar. Al subir a un auto o entrar a un lugar, la tabla queda en la puerta. */
+const TABLA = { skate: { n: 'SKATE', v: 7.8 }, mono: { n: 'MONOPATÍN', v: 7.2 } };
+const TABLA_COL = [0xe0483a, 0x2f9a6a, 0xf2c230, 0x3a6ad0, 0x8a3ad0, 0xff7a1a, 0x2a2a34, 0xe85aa0];
+const TRUCOS = { skate: [['flip', '¡KICKFLIP!'], ['shove', '¡SHOVE-IT!'], ['giro', '¡360!'], ['ollie', '¡OLLIE!']], mono: [['cola', '¡TAILWHIP!'], ['giro', '¡360!'], ['ollie', '¡SALTO!']] };
+function makeTabla(tipo, col) {   // a lo largo de z (adelante = −z), apoyada en y = 0
+  const g = new THREE.Group(), goma = mat(0xe8e4d8), metal = mat(0x8a8f98);
+  const rueda = (p, x, z, r, w) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, w, 10), goma); m.rotation.z = PI / 2; m.position.set(x, r, z); p.add(m); };
+  const pieza = (p, w, h, d, m, x, y, z, rx) => { const b = box(w, h, d, m); b.position.set(x, y, z); if (rx) b.rotation.x = rx; p.add(b); return b; };
+  if (tipo === 'skate') {
+    pieza(g, 0.24, 0.03, 0.66, mat(col), 0, 0.115, 0); pieza(g, 0.22, 0.012, 0.64, mat(0x1d1b2e), 0, 0.136, 0);
+    pieza(g, 0.24, 0.03, 0.15, mat(col), 0, 0.133, -0.395, -0.3); pieza(g, 0.24, 0.03, 0.15, mat(col), 0, 0.133, 0.395, 0.3);
+    for (const z of [-0.25, 0.25]) { pieza(g, 0.2, 0.03, 0.05, metal, 0, 0.075, z); rueda(g, -0.11, z, 0.045, 0.05); rueda(g, 0.11, z, 0.045, 0.05); }
+  } else {
+    const cola = new THREE.Group(); cola.position.set(0, 0, -0.5); g.add(cola); g.userData.cola = cola;   // la tabla gira alrededor del caño (tailwhip)
+    pieza(cola, 0.16, 0.035, 0.72, mat(col), 0, 0.1, 0.44); pieza(cola, 0.13, 0.01, 0.6, mat(0x1d1b2e), 0, 0.122, 0.46); rueda(cola, 0, 0.86, 0.075, 0.05);
+    rueda(g, 0, -0.52, 0.075, 0.05); pieza(g, 0.05, 1.22, 0.05, metal, 0, 0.7, -0.54, 0.05);
+    pieza(g, 0.46, 0.045, 0.045, metal, 0, 1.31, -0.57); pieza(g, 0.1, 0.06, 0.06, mat(0x1d1b2e), -0.21, 1.31, -0.57); pieza(g, 0.1, 0.06, 0.06, mat(0x1d1b2e), 0.21, 1.31, -0.57);
+  }
+  g.traverse(o => { o.userData.nb = 1; });   // (multijugador: la tabla viaja por su tipo y color, no pieza por pieza)
+  return g;
+}
+const trucoN = sk => sk && sk.tr ? 1 + TRUCOS[sk.tipo].findIndex(t => t[0] === sk.tr.k) : 0;
+function trucoDeN(sk, n, h) { const t = TRUCOS[sk.tipo][n - 1]; if (n !== sk.ult && t && !sk.tr) sk.tr = { k: t[0], t: 0, dur: 0.5 + h * 0.3, h }; sk.ult = n; }
+function ponerTabla(o, tipo, col) {   // o = el jugador o un peatón
+  const r = o.rig; if (r.tabla) r.g.remove(r.tabla);
+  r.tabla = makeTabla(tipo, col); r.g.add(r.tabla);
+  o.sk = { tipo, col, ph: rand(0, 6), tr: null, y: 0, cae: 0 };
+}
+function quitarTabla(o) {
+  const r = o.rig; if (r.tabla) { r.g.remove(r.tabla); r.tabla = null; }
+  o.sk = null; r.body.rotation.set(0, 0, 0); r.body.position.y = 0; r.head.rotation.y = 0; r.legL.rotation.set(0, 0, 0); r.legR.rotation.set(0, 0, 0); r.armL.rotation.z = r.armR.rotation.z = 0;
+}
+function soltarTabla(o, atras) {   // se baja y la tabla queda en el piso (atras: un par de metros detrás, para que no tape la puerta a la que entra)
+  if (!o.sk) return; const k = o.sk; quitarTabla(o);
+  if (atras) { const [fx, fz] = fwd(), q = { x: o.x - fx * 2.1, z: o.z - fz * 2.1 }; clampWalk(q); dropPickup(k.tipo, q.x, q.z, k.col); }
+  else dropPickup(k.tipo, o.x + rand(-0.5, 0.5), o.z + rand(-0.5, 0.5), k.col);
+}
+/* pose arriba de la tabla (y el truco, si hay uno en marcha); deja en sk.y cuánto está en el aire */
+function poseTabla(r, sk, dt, v) {
+  const T = r.tabla, mono = sk.tipo === 'mono'; sk.ph += dt * (1.6 + v * 0.45);
+  let y = 0, e = 0, k = null;
+  if (sk.tr) { sk.tr.t += dt; e = sk.tr.t / sk.tr.dur; if (e >= 1) { sk.tr = null; e = 0; sk.cae = 0.22; if (sk.mio) sfx('skate'); } else { k = sk.tr.k; y = 4 * sk.tr.h * e * (1 - e); } }
+  if (sk.cae > 0) sk.cae -= dt;
+  const vuelta = e * PI * 2, giro = k === 'giro' ? vuelta : 0, aire = k ? Math.sin(e * PI) : 0, golpe = sk.cae > 0 ? sk.cae / 0.22 : 0;
+  T.rotation.set(k === 'ollie' ? aire * 0.42 : 0, giro + (k === 'shove' ? vuelta : 0), k === 'flip' ? vuelta : 0);
+  if (T.userData.cola) T.userData.cola.rotation.y = k === 'cola' ? vuelta : 0;
+  r.body.position.y = (mono ? 0.12 : 0.14) + Math.sin(sk.ph) * 0.012 - golpe * 0.05;
+  if (mono) {
+    r.body.rotation.set(0.07 + golpe * 0.12, giro, 0); r.head.rotation.y = 0;
+    r.armL.rotation.set(1.0, 0, 0); r.armR.rotation.set(1.0, 0, 0);
+    const pat = Math.sin(sk.ph * 1.4);
+    r.legL.rotation.set(0, 0, 0); r.legR.rotation.set(k ? 0.5 * aire : v > 0.6 && pat > 0 ? -0.8 * pat : 0, 0, 0);
+  } else {
+    const by = -1.15, bal = Math.sin(sk.ph * 0.9) * 0.12;
+    r.body.rotation.set(golpe * 0.1, by + giro, 0); r.head.rotation.y = -by * 0.85;
+    r.legL.rotation.set(0, 0, -0.22 - aire * 0.12); r.legR.rotation.set(0, 0, 0.22 + aire * 0.12);
+    r.armL.rotation.set(0, 0, -0.55 - bal - aire * 0.9); r.armR.rotation.set(r.held ? 0.3 : 0, 0, 0.55 - bal + aire * 0.9);
+  }
+  sk.y = y; return y;
+}
+function hacerTruco(sk, h) {
+  if (!sk || sk.tr) return null;
+  const t = pick(TRUCOS[sk.tipo]); sk.tr = { k: t[0], t: 0, dur: 0.5 + h * 0.3, h }; return t[1];
+}
+let tablaHintT = 0;
+function subirTabla(k) {
+  const i = pickups.indexOf(k); if (i < 0 || state !== 'play' || player.car || player.air || player.down) return;
+  if (player.sk) soltarTabla(player);
+  scene.remove(k.g); pickups.splice(i, 1);
+  ponerTabla(player, k.key, k.col || pick(TABLA_COL)); player.sk.mio = true; tablaHintT = 6;
+  sfx('pick'); pop('¡' + TABLA[k.key].n + '!', player.x, 2.7, player.z, 'got');
+}
+function bajarTabla(atras) { if (player.sk) { soltarTabla(player, atras === true); player.vf = Math.min(player.vf, 4); sfx('skate'); } }
+function truco() {
+  if (state !== 'play' || !player.sk || player.car || player.air || player.down) return;
+  const n = hacerTruco(player.sk, 0.85); if (!n) return;
+  sfx('salto'); pop(n, player.x, 3.1, player.z, 'got');
+}
 function spawnPed() {
   const [fx, fz] = DIRS[player.h];
   const busy = curZone === 'paseo';
@@ -3868,6 +3951,11 @@ function spawnPed() {
   if (pistolero) darPistola(rig);
   const first = makePed(rig, pos.x, pos.z, same ? fx : -fx, same ? fz : -fz, { weapon, speed: same ? rand(0.7, 1.0) : 0, lane: lat });
   if (pistolero) first.pistol = true;
+  if (!tough && !rig.old && Math.random() < 0.14) {   // cada tanto, alguien en skate o en monopatín (a veces de a dos)
+    const L = [first]; if (Math.random() < 0.35) { const l2 = clamp(lat - Math.sign(lat) * 1.1, -9.1, 9.1), d = l2 - lat; L.push(makePed(randomRig(false, tourist), pos.x + (fx === 0 ? d : 0) - first.dx * 1.6, pos.z + (fx === 0 ? 0 : d) - first.dz * 1.6, first.dx, first.dz, { lane: l2 })); }
+    const v = rand(3.4, 5); for (const q of L) { ponerTabla(q, Math.random() < 0.55 ? 'skate' : 'mono', pick(TABLA_COL)); q.speed = v; q.tried = true; q.mood = Math.random() < 0.6 ? 'flee' : 'fight'; }
+    return;
+  }
   if (!tough && Math.random() < 0.32) {   // friends, couples and families walk side by side
     const n = Math.random() < 0.6 ? 1 : 2, dir = (Math.abs(lat) > 7.4 ? -1 : 1) * Math.sign(lat);
     for (let k = 1; k <= n; k++) { const l2 = lat + dir * 0.85 * k, d = l2 - lat; makePed(randomRig(false, tourist), pos.x + (fx === 0 ? d : 0), pos.z + (fx === 0 ? 0 : d), first.dx, first.dz, { speed: first.speed, lane: l2 }).mood = first.mood; }
@@ -3953,7 +4041,7 @@ function updateAmbienteLocales(dt) {
   if (Math.random() < 0.5) {   // sale alguien y se va por la vereda
     const sg = Math.random() < 0.5 ? 1 : -1; makePed(randomRig(Math.random() < 0.1), s.x, s.z, -s.nz * sg, s.nx * sg); sfx('door');
   } else {   // un peatón que pasa cerca entra
-    const q = peds.filter(p => p.state === 'walk' && !p.post && !p.angry && !(p.scared > 0) && !p.cop && !p.gang && !p.phone && !p.medic && !p.entrar && !p.terraza && !p.sigue && Math.hypot(p.x - s.x, p.z - s.z) < 20);
+    const q = peds.filter(p => p.state === 'walk' && !p.post && !p.angry && !(p.scared > 0) && !p.cop && !p.gang && !p.phone && !p.medic && !p.entrar && !p.sk && !p.terraza && !p.sigue && Math.hypot(p.x - s.x, p.z - s.z) < 20);
     if (q.length) pick(q).entrar = s;
   }
 }
@@ -3973,7 +4061,13 @@ function cajaBalas() {   // una caja de balas de pistola tirada en el piso
   for (let k = 0; k < 3; k++) { const s = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.14, 6), mat(0xffc93c)); s.position.set(-0.1 + k * 0.1, 0.29, 0); g.add(s); }
   return g;
 }
-function dropPickup(key, x, z) {
+function dropPickup(key, x, z, col) {
+  if (TABLA[key]) {   // un skate o un monopatín tirado: no se agarra solo, te subís con el botón de acción
+    const g = new THREE.Group(), holder = new THREE.Group(), c = col || pick(TABLA_COL), w = makeTabla(key, c);
+    if (key === 'mono') w.position.z = 0.1; holder.add(w); g.add(holder);
+    const ring = new THREE.Mesh(ringGeo, ringMat); ring.rotation.x = -PI / 2; ring.position.y = 0.03; g.add(ring);
+    g.position.set(x, hgt(x, z) + hRampa(x, z), z); scene.add(g); pickups.push({ g, holder, key, x, z, col: c, t: Math.random() * 6 }); return;
+  }
   const g = new THREE.Group(), gun = !!GUNS[key];
   const w = key === 'balas' ? cajaBalas() : gun ? makeGun(key) : makeWeapon(key);
   if (key === 'balas') { const holder = new THREE.Group(); holder.add(w); g.add(holder); const ring = new THREE.Mesh(ringGeo, ringMat); ring.rotation.x = -PI / 2; ring.position.y = 0.03; g.add(ring); g.position.set(x, hgt(x, z), z); scene.add(g); pickups.push({ g, holder, key, x, z, t: Math.random() * 6 }); return; } w.rotation.z = PI / 2; w.position.x = gun ? 0.2 : 0.45; if (gun) w.scale.setScalar(1.6); const holder = new THREE.Group(); holder.add(w); g.add(holder);
@@ -3986,6 +4080,7 @@ function spawnPickup() {
   const key = r < 0.14 ? 'pistola' : r < 0.2 ? 'metralleta' : m < 0.32 ? 'palo' : m < 0.52 ? 'sarten' : m < 0.76 ? 'bate' : m < 0.9 ? 'cano' : m < 0.97 ? 'espada' : 'katana';
   const pos = streetSpot(rand(16, 30), rand(-9, 9));
   if (fuera(pos.x, pos.z, HALF + 8)) return;
+  if (Math.random() < 0.07 && !player.sk && !pickups.some(k => TABLA[k.key])) { dropPickup(Math.random() < 0.55 ? 'skate' : 'mono', pos.x, pos.z); return; }
   dropPickup(key, pos.x, pos.z);
 }
 
@@ -4291,6 +4386,7 @@ function setupCars() {
 }
 function enterCar(c) {
   if (state !== 'play' || player.car || player.down || c.wreck || cars.indexOf(c) < 0) return;
+  bajarTabla(true);
   if (c.faro) c.faro.visible = true;
   const prestado = c.police && !c.driver && wanted.level === 0;
   if (c.driver) { driverOut(c, true); addHeat(c.police ? 3 : 1, c.police); } else if (c.police && !prestado && !c.prestado) addHeat(2);
@@ -4732,6 +4828,8 @@ function sfx(name) {
     else if (name === 'ko') { tone('triangle', 700, 140, 0.45, 0.25); tone('triangle', 900, 1400, 0.12, 0.12, 0.42); tone('triangle', 1100, 1700, 0.12, 0.12, 0.55); }
     else if (name === 'cash') { tone('square', 1200, 1250, 0.07, 0.08); tone('square', 1600, 1650, 0.12, 0.08, 0.07); }
     else if (name === 'pick') { tone('triangle', 500, 900, 0.15, 0.2); }
+    else if (name === 'salto') { noise(2600, 0.07, 0.3, 'bandpass'); tone('sine', 260, 520, 0.16, 0.16); }
+    else if (name === 'skate') { noise(900, 0.1, 0.4); tone('sine', 130, 60, 0.12, 0.3); }
     else if (name === 'break') { noise(3000, 0.25, 0.3, 'bandpass'); tone('square', 300, 90, 0.25, 0.1); }
     else if (name === 'hurt') { tone('square', 180, 70, 0.25, 0.18); noise(700, 0.15, 0.3); }
     else if (name === 'turn') noise(600, 0.08, 0.08, 'bandpass');
@@ -5117,7 +5215,9 @@ function moverPie(dt, on, vAdel, vLado, vAtras) {
   let wf = !on ? 0 : (player.walking || input.fwd) ? vAdel * k : input.back ? -vAtras * (run ? 1.3 : 1) : 0;
   let ws = on ? (input.r - input.l) * vLado * (run ? 1.35 : 1) : 0;
   if (wf && ws) { wf *= 0.8; ws *= 0.8; }
-  const af = Math.min(1, dt * (Math.abs(wf) > Math.abs(player.vf) ? 12 : 16)), as = Math.min(1, dt * (Math.abs(ws) > Math.abs(player.vs) ? 12 : 16));
+  const tabla = player.sk && !room;   // arriba de la tabla: arranca de a poco, sigue de largo con el envión y ▼ frena
+  if (tabla && wf < 0) wf = 0;
+  const af = Math.min(1, dt * (tabla ? (input.back ? 5 : wf > player.vf ? 2.6 : 0.7) : Math.abs(wf) > Math.abs(player.vf) ? 12 : 16)), as = Math.min(1, dt * (Math.abs(ws) > Math.abs(player.vs) ? 12 : 16));
   player.vf += (wf - player.vf) * af; player.vs += (ws - player.vs) * as;
   if (!wf && Math.abs(player.vf) < 0.05) player.vf = 0;
   if (!ws && Math.abs(player.vs) < 0.05) player.vs = 0;
@@ -5165,10 +5265,11 @@ sideBtn(bL, 'l'); sideBtn(bR, 'r');
 let correr = false; const bRun = document.getElementById('bRun');
 function setCorrer(on) { correr = on; bRun.classList.toggle('on', on); bRun.setAttribute('aria-pressed', on ? 'true' : 'false'); }
 tapBtn(bRun, () => { if (active()) setCorrer(!correr); });
+const bT = document.getElementById('bT'); tapBtn(bT, truco);
 tapBtn(bF, fwdPress, fwdRelease);
 tapBtn(document.getElementById('bB'), () => backBtn(true), () => backBtn(false));
 tapBtn(bP, punchBtn, () => { input.brake = false; input.up = false; });
-tapBtn(document.getElementById('bK'), kickBtn, () => { input.down = false; });
+tapBtn(document.getElementById('bK'), () => { if (player.sk && state === 'play' && !player.car && !player.air) bajarTabla(); else kickBtn(); }, () => { input.down = false; });
 document.addEventListener('contextmenu', e => e.preventDefault());
 {
   const el = renderer.domElement; el.style.touchAction = 'none'; el.style.cursor = 'grab';
@@ -5232,7 +5333,8 @@ window.addEventListener('keydown', e => {
   else if (k === 'shift') input.run = true;
   else if (k === 'j' || k === 'z') punchBtn();
   else if (k === 'k' || k === 'x') kickBtn();
-  else if (k === 'e' || k === 'f' || k === 'enter') { if (player.car) exitCar(); else if (ctxAction) ctxAction(); }
+  else if (k === 'f' && player.sk && state === 'play' && !player.car && !player.air) truco();   // arriba de la tabla F es el truco (E o Enter para bajarte o entrar a un lugar)
+  else if (k === 'e' || k === 'f' || k === 'enter') { if (player.car) exitCar(); else if (ctxAction) ctxAction(); else if (player.sk && state === 'play') bajarTabla(); }
 });
 window.addEventListener('blur', () => { input.run = false; });
 window.addEventListener('keyup', e => {
@@ -5317,6 +5419,7 @@ function buy(it, price) {
 }
 function openShop() {
   if (state !== 'play' || !nearShop) return;
+  bajarTabla(true);
   state = 'shop'; input.l = input.r = input.fwd = false; setWalking(false); player.walking = false; bF.classList.remove('on');
   renderShop(); shopOv.hidden = false; setCtx(null);
 }
@@ -6838,6 +6941,7 @@ function armarAeropuertoNuevo(g) {
 }
 function enterAir(a) {
   if (state !== 'play' || player.car || player.air || player.down) return;
+  bajarTabla(true);
   player.attack = null; player.walking = false; input.l = input.r = input.fwd = false;
   player.air = a; const S = AIR[a.type], r = player.rig;
   a.g.add(r.g); r.g.position.set(S.seat.x, S.seat.y, S.seat.z); r.g.rotation.set(0, 0, 0); r.g.scale.setScalar(S.seat.s); r.g.visible = true;
@@ -8768,6 +8872,7 @@ function roomSay(a, list) { pop(Array.isArray(list) ? pick(list) : list, a.x, 2.
 const heistEl = document.getElementById('heist'), heistTxt = document.getElementById('heistTxt'), heistBar = document.getElementById('heistBar'), heistSub = document.getElementById('heistSub');
 function enterBiz(s) {
   if (state !== 'play' || player.car || player.air || player.down || room) return;
+  bajarTabla(true);
   const t = robbedAt.get(s.id);
   if (t !== undefined && elapsed - t < 150) { pop('¡CERRADO! VOLVÉ MÁS TARDE', s.x, 2.6, s.z, 'got'); sfx('click'); return; }
   if (s.trasera && !s.abierta) return;
@@ -9772,7 +9877,7 @@ let best = 0;
 try { best = +localStorage.getItem('calle-brava-best') || 0; } catch (e) {}
 const menuEl = document.getElementById('menu'), overEl = document.getElementById('over');
 function startGame() {
-  setCorrer(false);
+  setCorrer(false); quitarTabla(player); tablaHintT = 0;
   reloj = 0;   // cada partida arranca de día (salvo con "De noche" prendido)
   player.nivel = 0;
   initAudio(); closeRoom();
@@ -9794,6 +9899,7 @@ function startGame() {
   menuEl.hidden = true; overEl.hidden = true; shopOv.hidden = true; state = 'play'; lockMouse();
   player.walking = false; input.back = input.fwd = false; bF.classList.remove('on');
   const s = streetSpot(5, lateralOf(player.x, player.z, DIRS[player.h][0]) - 1.2); dropPickup('palo', s.x, s.z);
+  { const q = streetSpot(11, lateralOf(player.x, player.z, DIRS[player.h][0]) - 2.2); dropPickup('skate', q.x, q.z); }   // un skate cerca del arranque
   setupCars(); carT = 2; curZone = null;
 }
 function gameOver() {
@@ -9842,6 +9948,7 @@ function poseAttack(r, dt) {   // punch, kick and weapon swing animation; lands 
 function updatePlayer(dt) {
   const r = player.rig;
   if (player.down) {
+    if (player.sk) soltarTabla(player);
     player.down += dt;
     const k = Math.min(1, player.down / 0.5);
     r.body.rotation.x = (PI / 2) * k * k; r.body.position.y = 0.14 * k;
@@ -9869,7 +9976,7 @@ function updatePlayer(dt) {
   const playing = state === 'play';
   const [fx, fz] = fwd(), [rx, rz] = right();
   const speed = Math.min(6.2, 4.6 + elapsed * 0.01);   // caminar (un poco más rápido que antes: 3,6 → 5,2)
-  const run = moverPie(dt, playing, speed, 6.2, 3.8);
+  const SK = player.sk, run = SK ? moverPie(dt, playing, TABLA[SK.tipo].v, 2.4, 0) : moverPie(dt, playing, speed, 6.2, 3.8);
   player.x += rx * player.vs * dt + fx * Math.min(0, player.vf) * dt; player.z += rz * player.vs * dt + fz * Math.min(0, player.vf) * dt;
   let step = Math.max(0, player.vf) * dt;
   player.blocked = false;
@@ -9887,7 +9994,7 @@ function updatePlayer(dt) {
   clampWalk(player); nivelEntidad(player, 0.4);
   pushOutOfCars(player);
 
-  const moving = posePie(r, dt, run, 6.2);
+  const moving = SK ? (poseTabla(r, SK, dt, Math.hypot(player.vf, player.vs)), true) : posePie(r, dt, run, 6.2);
   if (!moving && !r.held) { r.armL.rotation.x = r.armR.rotation.x = 1.0; r.armL.rotation.z = 0.25; r.armR.rotation.z = -0.25; }
   poseAttack(r, dt);
   if (shootPose > 0 && player.gun) { r.armL.rotation.x = PI / 2; r.armL.rotation.z = 0; }
@@ -9897,13 +10004,16 @@ function updatePlayer(dt) {
   player.h = cardinal(player.aim);
   player.yaw = angLerp(player.yaw, player.aim, Math.min(1, dt * 18));
   r.g.rotation.y = player.yaw;
-  r.g.position.set(player.x, yDe(player), player.z);
+  r.g.position.set(player.x, yDe(player) + (SK ? SK.y : 0), player.z);
+  if (tablaHintT > 0) tablaHintT -= dt;
 
   if (playing) {
     setTurnMode(false);
+    let nt = null, ntd = 2.4;
     for (let i = pickups.length - 1; i >= 0; i--) {
       const k = pickups[i], d = Math.hypot(k.x - player.x, k.z - player.z);
-      if (d < 1.2 && k.key === 'balas') {   // balas de pistola: solo sirven si tenés pistola
+      if (TABLA[k.key]) { if (d < ntd) { nt = k; ntd = d; } else if (d > 90) { scene.remove(k.g); pickups.splice(i, 1); } }
+      else if (d < 1.2 && k.key === 'balas') {   // balas de pistola: solo sirven si tenés pistola
         const pg = player.guns.pistola;
         if (pg && pg.reserve < GUNS.pistola.ammo * 5) { const add = Math.min(GUNS.pistola.ammo, GUNS.pistola.ammo * 5 - pg.reserve); pg.reserve += add; updateShootBtn(); sfx('clank'); pop('+' + add + ' BALAS DE PISTOLA', player.x, 2.6, player.z, 'got'); scene.remove(k.g); pickups.splice(i, 1); }
       } else if (d < 1.2 && GUNS[k.key]) {   // a gun on the floor: take it, or just its bullets if you already carry one
@@ -9931,6 +10041,7 @@ function updatePlayer(dt) {
     for (const s of bizSpots) if (Math.hypot(s.x - player.x, s.z - player.z) < 2.6) nearBiz = s;
     const cm = ctxMision(), cf = !cm && !nearShop && !nearBiz ? ctxFeria() : null;
     if (cm) setCtx(cm[0], cm[1]);
+    else if (nt && !SK && (ntd < 1.3 || !(nearShop || nearBiz || cf))) setCtx('SUBIRTE AL ' + TABLA[nt.key].n, () => subirTabla(nt));   // pegado a la tabla gana la tabla; si no, la puerta
     else if (nearShop) setCtx('ENTRAR A LA ARMERÍA', openShop);
     else if (nearBiz && nearBiz.trasera) setCtx(nearBiz.abierta ? 'ENTRAR POR ATRÁS' : 'FORZAR LA PUERTA DE ATRÁS', nearBiz.abierta ? () => enterBiz(nearBiz) : () => forzarTrasera(nearBiz));
     else if (nearBiz && cerradoNoche(nearBiz)) setCtx('CERRADO · FORZAR LA PUERTA', () => { sfx('clank'); enterBiz(nearBiz); });
@@ -9942,7 +10053,8 @@ function updatePlayer(dt) {
     else if (nc) setCtx(nc.driver ? '¡BAJÁ AL CHOFER Y SUBITE!' : 'SUBIR: ' + nc.spec.name.toUpperCase(), () => enterCar(nc));
     else setCtx(null);
     let hint = '';
-    if (elapsed > 6 && elapsed < 13) hint = DESKTOP ? 'MANTENÉ SHIFT PARA CORRER' : 'ARRASTRÁ LA PANTALLA PARA MIRAR Y APUNTAR';
+    if (SK && tablaHintT > 0) hint = DESKTOP ? 'F: TRUCO · S: FRENAR · E: BAJARTE' : 'TRUCO: SALTAR · ▼ FRENA · BAJAR: DEJARLO';
+    else if (elapsed > 6 && elapsed < 13) hint = DESKTOP ? 'MANTENÉ SHIFT PARA CORRER' : 'ARRASTRÁ LA PANTALLA PARA MIRAR Y APUNTAR';
     else if (!player.walking && !input.fwd && elapsed < 6) hint = 'MANTENÉ ▲ O TOCALO DOS VECES';
     hintEl.hidden = !hint; if (hint) hintEl.textContent = hint;
   } else { setCtx(null); hintEl.hidden = true; }
@@ -9953,6 +10065,7 @@ function updatePeds(dt) {
     const p = peds[i], r = p.rig;
     if (p.flashT > 0) { p.flashT -= dt; if (p.flashT <= 0) flash(r, false); }
     const tx = player.x - p.x, tz = player.z - p.z, dist = Math.hypot(tx, tz);
+    if (p.sk && !p.net && (p.state !== 'walk' || p.angry || p.post || p.manos || p.foe || p.sigue || p.phone > 0 || p.radio > 0 || p.sk.suelta)) soltarTabla(p);
     if (p.state === 'ko') {
       p.koT += dt;
       const k = Math.min(1, p.koT / 0.45);
@@ -10049,7 +10162,7 @@ function updatePeds(dt) {
         let mx = p.dx, mz = p.dz;
         if (chase && dist > 0.01) { mx = tx / dist; mz = tz / dist; }
         const ah = tx * mx + tz * mz, sd = tx * -mz + tz * mx;
-        let step = p.speed * (scared ? 2.7 : 1) * dt, contact = false;
+        let step = p.speed * (scared ? (p.sk ? 1.5 : 2.7) : 1) * dt, contact = false;
         if (!player.car && !player.air && ah > 0.25 && Math.abs(sd) < 0.75 && ah - step < 1.0) { step = Math.max(0, Math.min(step, ah - 1.0)); contact = true; }
         if (chase && dist < 1.3) { step = 0; contact = true; }
         p.x += mx * step; p.z += mz * step;
@@ -10077,10 +10190,15 @@ function updatePeds(dt) {
           r.body.rotation.x = scared ? 0.18 : 0;
           if (scared) { r.armL.rotation.x = r.armR.rotation.x = -2.6 + Math.sin(p.phase) * 0.3; r.armL.rotation.z = 0.35; r.armR.rotation.z = -0.35; }
         }
+        if (p.sk) {   // va arriba de la tabla; cada tanto tira un truco
+          if (contact && p.blockT > 0.6) p.sk.suelta = true;
+          if (!contact && !p.sk.tr && dist < 45 && Math.random() < dt * 0.11) hacerTruco(p.sk, 0.55);
+          poseTabla(r, p.sk, dt, contact ? 0 : p.speed);
+        }
         r.g.rotation.y = faceTo(mx, mz);
       }
     }
-    r.g.position.set(p.x, hgt(p.x, p.z) + hRampa(p.x, p.z), p.z);
+    r.g.position.set(p.x, hgt(p.x, p.z) + hRampa(p.x, p.z) + (p.sk ? p.sk.y : 0), p.z);
     if (dist > 75) removePed(i);
   }
 }
@@ -10095,7 +10213,7 @@ function updateWorld(dt) {
   const fogN = player.air ? 55 : settings.horizonte ? 46 : 30, fogF = player.air ? 150 : settings.horizonte ? 140 : 85;   // see further from the sky
   scene.fog.near += (fogN - scene.fog.near) * Math.min(1, dt * 2); scene.fog.far += (fogF - scene.fog.far) * Math.min(1, dt * 2);
   for (const s of spinners) s.rotation.y += dt * 2;
-  for (const k of pickups) { k.t += dt; k.holder.position.y = 0.3 + Math.sin(k.t * 3) * 0.08; k.holder.rotation.y += dt * 1.5; }
+  for (const k of pickups) { k.t += dt; k.holder.position.y = (TABLA[k.key] ? 0.12 : 0.3) + Math.sin(k.t * 3) * 0.08; k.holder.rotation.y += dt * 1.5; }
 }
 
 const aimEl = document.getElementById('aim'), aimV = new THREE.Vector3();
@@ -10111,7 +10229,7 @@ function drawAim() {   // the crosshair sits where a shot (or a swing) straight 
 let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  { const h = !!(player.car || player.air); if (bRun.hidden !== h) bRun.hidden = h; }   // en auto o avión no hay CORRER
+  { const h = !!(player.car || player.air); if (bRun.hidden !== h) bRun.hidden = h; const ht = !player.sk || h || state !== 'play'; if (bT.hidden !== ht) bT.hidden = ht; const kl = h ? null : player.sk ? 'BAJAR' : 'PATADA'; if (kl && kLab.textContent !== kl) kLab.textContent = kl; }   // en auto o avión no hay CORRER
   try { updateMotores(); } catch (e) {}
   if (state === 'play') {
     elapsed += dt;
