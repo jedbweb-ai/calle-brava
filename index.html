@@ -2776,19 +2776,25 @@ function armarBanda(add, cx, y, cz, ancho) {   // el público queda hacia +z
   for (const sx of [-1, 1]) { const x = cx + sx * (ancho / 2 - 0.7); add(box(1.0, 1.9, 0.8, neg), x, y + 0.95, cz + 1.2); for (const h of [0.5, 1.35]) { const c = cil(0.3, 0.03, mat(0x5a5660)); c.rotation.x = PI / 2; add(c, x, y + h, cz + 1.61); } }
   return { guitarra: [gx, iz], bajo: [jx, iz], bateria: [cx, bz - 0.55] };
 }
-let bandaT = 0, bandaPaso = 0;
+let bandaT = 0, bandaPaso = 0, bandaUlt = 0;
 const BAJO_N = [82, 0, 82, 82, 0, 98, 0, 82, 110, 0, 110, 98, 0, 82, 73, 0], VIOLA_N = [0, 0, 330, 0, 0, 0, 392, 0, 0, 0, 440, 0, 392, 0, 330, 294];
 function bandaSuena(dt, vol, solo) {   // una vuelta de 16 pasos a ~136 pulsos por minuto; `solo` = el instrumento que estás tocando vos (la banda lo calla)
   if (!ac || !settings.sound || vol <= 0.01) return;
-  bandaT -= dt; if (bandaT > 0) return; bandaT += 0.11; if (bandaT < -0.3) bandaT = 0; const k = bandaPaso++ % 16;
-  try {
-    const vb = solo === 'bateria' ? 0 : vol, vj = solo === 'bajo' ? 0 : vol, vg = solo === 'guitarra' ? 0 : vol;   // el instrumento que tocás vos, la banda lo deja de tocar
-    if (vb && k % 4 === 0) parche('bombo', 0.55 * vb);
-    if (vb && k % 8 === 4) parche('redo', 0.4 * vb);
-    if (vb && k % 2 === 0) noise(7500, 0.03, 0.08 * vb * VOL_MUSICA, 'highpass');
-    if (vj && BAJO_N[k]) notaBajo(BAJO_N[k], 0, 0.2, 0.42 * vj);
-    if (vg && VIOLA_N[k]) notaViola(VIOLA_N[k] / 2, 0, 0.2, 0.13 * vg, true);
-  } catch (e) {}
+  if (ac.state !== 'running') return;
+  const ahora = ac.currentTime, hueco = clamp(ahora - bandaUlt, 0, 0.5); bandaUlt = ahora;   // hueco = cuánto tardó la pantalla desde la última vez
+  if (bandaT < ahora + 0.02 || bandaT > ahora + 1.6) bandaT = ahora + 0.06;   // bandaT = hora (del reloj del audio) del próximo paso
+  let n = 0;
+  while (bandaT < ahora + Math.max(0.3, hueco * 2.2 + 0.1) && n++ < 12) {   // se programa por adelantado (más cuanto más lenta va la pantalla): aunque la pantalla vaya a los saltos, el ritmo sale parejo
+    const k = bandaPaso++ % 16, w = bandaT - ahora; bandaT += 0.11;
+    try {
+      const vb = solo === 'bateria' ? 0 : vol, vj = solo === 'bajo' ? 0 : vol, vg = solo === 'guitarra' ? 0 : vol;   // el instrumento que tocás vos, la banda lo deja de tocar
+      if (vb && k % 4 === 0) parche('bombo', 0.55 * vb, w);
+      if (vb && k % 8 === 4) parche('redo', 0.4 * vb, w);
+      if (vb && k % 2 === 0) noise(7500, 0.03, 0.08 * vb * VOL_MUSICA, 'highpass', w);
+      if (vj && BAJO_N[k]) notaBajo(BAJO_N[k], w, 0.2, 0.42 * vj);
+      if (vg && VIOLA_N[k]) notaViola(VIOLA_N[k] / 2, w, 0.2, 0.13 * vg, true);
+    } catch (e) {}
+  }
 }
 /* recital en el parque (la cuadra (0, 4) del parque central): escenario con techo, banda tocando y un montón de gente saltando */
 const REC = { i: 0, j: 4, x0: 0 * P + HALF + 7, x1: 0 * P + HALF + 21, z0: 4 * P + HALF + 0.6, z1: 4 * P + HALF + 5.6, y: 1.2 };
@@ -4712,20 +4718,34 @@ function pop(text, x, y, z, cls) {
 }
 let shake = 0;
 const hurtEl = document.getElementById('hurt');
-let ac = null, noiseBuf = null;
+/* Sonido. Todo sale por `salida` (volumen general + compresor que hace de limitador: sin eso, banda + efectos juntos saturaban y se oía roto).
+   `violaBus` = ecualización de la guitarra, una sola para todas las notas; `motorBus` = los motores, que se desconectan cuando no suenan.
+   `voces` cuenta los sonidos cortos que están sonando: pasado el tope, los efectos nuevos no suenan (en celular demasiadas voces entrecortan todo). */
+let ac = null, noiseBuf = null, salida = null, violaBus = null, motorBus = null, voces = 0;
+const MAX_VOCES = 26;
 function initAudio() {
-  if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
+  if (ac) { audioDespierta(); return; }
   try {
-    ac = new (window.AudioContext || window.webkitAudioContext)();
-    noiseBuf = ac.createBuffer(1, ac.sampleRate * 0.3, ac.sampleRate);
+    const AC = window.AudioContext || window.webkitAudioContext;
+    try { ac = new AC({ latencyHint: 'balanced' }); } catch (e) { ac = new AC(); }
+    noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
     const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    salida = ac.createGain(); salida.gain.value = 0.85;
+    const lim = ac.createDynamicsCompressor(); lim.threshold.value = -16; lim.knee.value = 12; lim.ratio.value = 8; lim.attack.value = 0.003; lim.release.value = 0.18;
+    salida.connect(lim); lim.connect(ac.destination);
   } catch (e) { ac = null; }
 }
+function audioDespierta() { if (ac && ac.state !== 'running' && ac.state !== 'closed') { try { const p = ac.resume(); if (p && p.catch) p.catch(() => {}); } catch (e) {} } }
+['pointerdown', 'touchend', 'keydown'].forEach(ev => window.addEventListener(ev, audioDespierta, { passive: true, capture: true }));   // el celular a veces duerme el audio: cualquier toque lo despierta
+document.addEventListener('visibilitychange', () => { if (!document.hidden) audioDespierta(); });
+window.addEventListener('pageshow', audioDespierta); window.addEventListener('focus', audioDespierta);
+function vozFin(src) { voces++; src.onended = () => { voces--; }; }
 function tone(type, f0, f1, dur, vol, when = 0) {
-  const t = ac.currentTime + when, o = ac.createOscillator(), g = ac.createGain();
+  if (voces >= MAX_VOCES) return;
+  const t = ac.currentTime + when, o = ac.createOscillator(), g = ac.createGain(); vozFin(o);
   o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
   g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-  o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + dur + 0.02);
+  o.connect(g); g.connect(salida); o.start(t); o.stop(t + dur + 0.02);
 }
 /* instrumentos de la banda. Bajo eléctrico: sierra + cuadrada + sub por un pasabajos que se cierra (el "plum"). Guitarra eléctrica: dos sierras
    desafinadas (y la quinta, si es acorde) por una distorsión, con vibrato en las notas largas (el "bim" de un punteo). Parches de batería aparte. */
@@ -4736,41 +4756,44 @@ function notaBajo(f, when = 0, dur = 0.42, vol = 0.9) {
   const t = ac.currentTime + when, fl = ac.createBiquadFilter(), g = ac.createGain();
   fl.type = 'lowpass'; fl.Q.value = 7; fl.frequency.setValueAtTime(Math.min(2400, f * 14), t); fl.frequency.exponentialRampToValueAtTime(Math.max(160, f * 2.2), t + dur * 0.55);
   g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.008); g.gain.exponentialRampToValueAtTime(vol * 0.45, t + 0.14); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-  for (const [tipo, mult, gan, det] of [['sawtooth', 1, 0.6, 0], ['square', 1, 0.3, -7], ['sine', 0.5, 0.7, 0], ['triangle', 2, 0.25, 4]]) {
+  for (const [tipo, mult, gan, det] of [['sawtooth', 1, 0.65, 0], ['square', 1, 0.3, -7], ['sine', 0.5, 0.7, 0]]) {
     const o = ac.createOscillator(), og = ac.createGain(); o.type = tipo; o.frequency.setValueAtTime(f * mult * 1.03, t); o.frequency.exponentialRampToValueAtTime(f * mult, t + 0.05); o.detune.value = det; og.gain.value = gan;
     o.connect(og); og.connect(fl); o.start(t); o.stop(t + dur + 0.05);
   }
-  fl.connect(g); g.connect(ac.destination);
+  fl.connect(g); g.connect(salida);
 }
 function notaViola(f, when = 0, dur = 0.45, vol = 0.4, acorde = false) {
   vol *= VOL_MUSICA;
   if (!curvaDist) { curvaDist = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = i / 512 - 1; curvaDist[i] = Math.tanh(x * 9) * 0.9 + Math.sin(x * 3) * 0.1; } }
-  const t = ac.currentTime + when, pre = ac.createGain(), ws = ac.createWaveShaper(), lp = ac.createBiquadFilter(), hp = ac.createBiquadFilter(), pk = ac.createBiquadFilter(), g = ac.createGain();
-  ws.curve = curvaDist; ws.oversample = '2x'; pre.gain.value = 0.9;
-  lp.type = 'lowpass'; lp.frequency.value = 3800; lp.Q.value = 0.7; hp.type = 'highpass'; hp.frequency.value = 140; pk.type = 'peaking'; pk.frequency.value = 1500; pk.gain.value = 7; pk.Q.value = 1.2;
+  if (!violaBus) { const hp = ac.createBiquadFilter(), pk = ac.createBiquadFilter(), lp = ac.createBiquadFilter(); violaBus = hp;
+    lp.type = 'lowpass'; lp.frequency.value = 3600; lp.Q.value = 0.7; hp.type = 'highpass'; hp.frequency.value = 140; pk.type = 'peaking'; pk.frequency.value = 1500; pk.gain.value = 7; pk.Q.value = 1.2;
+    hp.connect(pk); pk.connect(lp); lp.connect(salida); }
+  const t = ac.currentTime + when, pre = ac.createGain(), ws = ac.createWaveShaper(), g = ac.createGain();
+  ws.curve = curvaDist; pre.gain.value = 0.9;
   g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.006); g.gain.setValueAtTime(vol * 0.85, t + dur * 0.6); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
   const lfo = dur > 0.5 ? ac.createOscillator() : null, lg = lfo ? ac.createGain() : null;
   if (lfo) { lfo.frequency.value = 5.6; lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(f * 0.012, t + 0.3); lfo.connect(lg); lfo.start(t); lfo.stop(t + dur + 0.05); }
-  for (const [mult, gan, det] of acorde ? [[1, 0.5, -6], [1, 0.5, 6], [1.5, 0.45, 0], [2, 0.35, 3]] : [[1, 0.6, -5], [1, 0.6, 5], [2, 0.15, 0]]) {
+  for (const [mult, gan, det] of acorde ? [[1, 0.6, -6], [1, 0.45, 6], [1.5, 0.5, 0]] : [[1, 0.6, -5], [1, 0.6, 5], [2, 0.15, 0]]) {
     const o = ac.createOscillator(), og = ac.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f * mult * 0.985, t); o.frequency.exponentialRampToValueAtTime(f * mult, t + 0.03); o.detune.value = det; og.gain.value = gan;
     if (lg) lg.connect(o.frequency); o.connect(og); og.connect(pre); o.start(t); o.stop(t + dur + 0.05);
   }
-  pre.connect(ws); ws.connect(hp); hp.connect(pk); pk.connect(lp); lp.connect(g); g.connect(ac.destination);
+  pre.connect(ws); ws.connect(g); g.connect(violaBus);
 }
-function parche(q, vol = 1) {   // bombo, redoblante, platillo o tom, con cuerpo
+function parche(q, vol = 1, when = 0) {   // bombo, redoblante, platillo o tom, con cuerpo
   vol *= VOL_MUSICA;
-  const t = ac.currentTime, ruido = (freq, dur, v, tipo, Q = 0.8) => { const sr = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); sr.buffer = noiseBuf; sr.loop = true; f.type = tipo; f.frequency.value = freq; f.Q.value = Q; g.gain.setValueAtTime(v * vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur); sr.connect(f); f.connect(g); g.connect(ac.destination); sr.start(t, Math.random() * 0.2); sr.stop(t + dur + 0.03); };
-  const golpe = (tipo, f0, f1, dur, v) => { const o = ac.createOscillator(), g = ac.createGain(); o.type = tipo; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur * 0.7); g.gain.setValueAtTime(v * vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur); o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + dur + 0.03); };
+  const t = ac.currentTime + when, ruido = (freq, dur, v, tipo, Q = 0.8) => { const sr = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); sr.buffer = noiseBuf; sr.loop = true; f.type = tipo; f.frequency.value = freq; f.Q.value = Q; g.gain.setValueAtTime(v * vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur); sr.connect(f); f.connect(g); g.connect(salida); sr.start(t, Math.random() * 0.2); sr.stop(t + dur + 0.03); };
+  const golpe = (tipo, f0, f1, dur, v) => { const o = ac.createOscillator(), g = ac.createGain(); o.type = tipo; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur * 0.7); g.gain.setValueAtTime(v * vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur); o.connect(g); g.connect(salida); o.start(t); o.stop(t + dur + 0.03); };
   if (q === 'bombo') { golpe('sine', 165, 42, 0.32, 1.0); golpe('triangle', 90, 45, 0.12, 0.5); ruido(1800, 0.02, 0.35, 'lowpass'); }
   else if (q === 'redo') { ruido(3200, 0.2, 0.75, 'bandpass', 0.6); ruido(7000, 0.12, 0.35, 'highpass'); golpe('triangle', 235, 170, 0.11, 0.55); }
   else if (q === 'plato') { ruido(8500, 0.9, 0.5, 'highpass'); ruido(5200, 0.5, 0.3, 'bandpass', 2); golpe('square', 5400, 5200, 0.06, 0.05); }
   else { golpe('sine', 260, 115, 0.34, 0.9); golpe('triangle', 390, 180, 0.1, 0.3); ruido(900, 0.04, 0.2, 'lowpass'); }
 }
-function noise(freq, dur, vol, kind = 'lowpass') {
-  const t = ac.currentTime, s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
-  s.buffer = noiseBuf; f.type = kind; f.frequency.value = freq;
+function noise(freq, dur, vol, kind = 'lowpass', when = 0) {
+  if (voces >= MAX_VOCES) return;
+  const t = ac.currentTime + when, s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); vozFin(s);
+  s.buffer = noiseBuf; s.loop = true; f.type = kind; f.frequency.value = freq;
   g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-  s.connect(f); f.connect(g); g.connect(ac.destination); s.start(t); s.stop(t + dur + 0.02);
+  s.connect(f); f.connect(g); g.connect(salida); s.start(t, Math.random() * 0.5); s.stop(t + dur + 0.02);
 }
 /* ---------- ruido de motores: el auto propio y los 4 más cercanos (voces continuas que siguen la velocidad) ---------- */
 const MOTOR = { moto: [62, 1.3], motoDep: [70, 1.5], colectivo: [28, 0.7], camioneta: [34, 0.8], ambulancia: [36, 0.85], jeep: [36, 0.9], deportivo: [46, 1.4], superauto: [50, 1.6], descapotable: [44, 1.3], viejo: [32, 0.75], policia: [40, 1.1] };
@@ -4783,14 +4806,19 @@ function vozMotor() {
   o1.connect(f); o2.connect(mix); mix.connect(f);
   const n = ac.createBufferSource(), nf = ac.createBiquadFilter(), ng = ac.createGain();   // un poco de ruido grave: el "rugido"
   n.buffer = noiseBuf; n.loop = true; nf.type = 'lowpass'; nf.frequency.value = 160; ng.gain.value = 0.5; n.connect(nf); nf.connect(ng); ng.connect(f);
-  f.connect(g); if (pan) { g.connect(pan); pan.connect(ac.destination); } else g.connect(ac.destination);
+  f.connect(g); if (pan) { g.connect(pan); pan.connect(motorBus); } else g.connect(motorBus);
   o1.start(); o2.start(); n.start();
   return { o1, o2, f, g, pan };
 }
 function updateMotores() {
   if (!ac) return;
-  if (!motores.listo) { motores.listo = true; try { for (let k = 0; k < 5; k++) motores.voces.push(vozMotor()); } catch (e) { motores.voces.length = 0; } }
+  if (!motores.listo) { motores.listo = true; try { motorBus = ac.createGain(); for (let k = 0; k < 5; k++) motores.voces.push(vozMotor()); } catch (e) { motores.voces.length = 0; } }
   const t = ac.currentTime, suena = settings.sound && (state === 'play' || state === 'dialog' || state === 'result');
+  if (motorBus) {   // adentro de un local, en pausa o con el sonido apagado los motores no se procesan (alivia al celular)
+    if (suena) { motores.callaT = 0; if (!motores.on) { motores.on = true; try { motorBus.connect(salida); } catch (e) {} } }
+    else if (motores.on && (motores.callaT = (motores.callaT || 0) + 1) > 40) { motores.on = false; try { motorBus.disconnect(); } catch (e) {} }
+    if (!motores.on) return;
+  }
   const pc = player.car && !player.car.wreck ? player.car : null, lista = [];
   if (suena) {
     const otros = [];
