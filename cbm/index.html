@@ -4998,7 +4998,7 @@ const ATTACKS = {
 let kos = 0;
 const fwd = () => player.car || player.air ? DIRS[player.h] : [-Math.sin(player.aim), -Math.cos(player.aim)], right = () => { const [fx, fz] = fwd(); return [-fz, fx]; };
 function startAttack(kind) {
-  if (!active() || player.attack || player.down || player.pas) return;
+  if (!active() || player.attack || player.down || player.pas || player.pasA) return;
   if (kind === 'punch' && player.weapon) kind = 'swing';
   player.attack = { kind, t: 0, done: false, dur: kind === 'swing' ? WEAPONS[player.weapon].dur : ATTACKS[kind].dur };
   if (kind === 'punch') player.side = -player.side;
@@ -5073,7 +5073,7 @@ function knockOut(p, kb, fx, fz, award = true) {
 }
 function hurtPlayer(dmg) {
   if (net.foco) { netDanoOtro(dmg); return; }
-  if (player.invuln > 0 || !active() || player.car || player.air || player.pas) return;
+  if (player.invuln > 0 || !active() || player.car || player.air || player.pas || player.pasA) return;
   player.hp = Math.max(0, player.hp - dmg);
   player.invuln = 0.9; player.flashT = 0.15; flash(player.rig, true);
   shake = 0.35; sfx('hurt');
@@ -5415,7 +5415,7 @@ const bT = document.getElementById('bT'); tapBtn(bT, truco);
 tapBtn(bF, fwdPress, fwdRelease);
 tapBtn(document.getElementById('bB'), () => backBtn(true), () => backBtn(false));
 tapBtn(bP, punchBtn, () => { input.brake = false; input.up = false; });
-tapBtn(document.getElementById('bK'), () => { if (player.pas) bajarPas(); else if (player.sk && state === 'play' && !player.car && !player.air) bajarTabla(); else kickBtn(); }, () => { input.down = false; });
+tapBtn(document.getElementById('bK'), () => { if (player.pas) bajarPas(); else if (player.pasA) bajarPasA(); else if (player.sk && state === 'play' && !player.car && !player.air) bajarTabla(); else kickBtn(); }, () => { input.down = false; });
 document.addEventListener('contextmenu', e => e.preventDefault());
 {
   const el = renderer.domElement; el.style.touchAction = 'none'; el.style.cursor = 'grab';
@@ -5480,7 +5480,7 @@ window.addEventListener('keydown', e => {
   else if (k === 'j' || k === 'z') punchBtn();
   else if (k === 'k' || k === 'x') kickBtn();
   else if (k === 'f' && player.sk && state === 'play' && !player.car && !player.air) truco();   // arriba de la tabla F es el truco (E o Enter para bajarte o entrar a un lugar)
-  else if (k === 'e' || k === 'f' || k === 'enter') { if (player.car) exitCar(); else if (player.pas) bajarPas(); else if (ctxAction) ctxAction(); else if (player.sk && state === 'play') bajarTabla(); }
+  else if (k === 'e' || k === 'f' || k === 'enter') { if (player.car) exitCar(); else if (player.pas) bajarPas(); else if (player.pasA) bajarPasA(); else if (ctxAction) ctxAction(); else if (player.sk && state === 'play') bajarTabla(); }
 });
 window.addEventListener('blur', () => { input.run = false; });
 window.addEventListener('keyup', e => {
@@ -5702,7 +5702,7 @@ function swapGun() {
 const shotDir = () => { if (!player.car) return fwd(); const v = camYaw + camLook; return [-Math.sin(v), -Math.cos(v)]; };
 function tryShoot() {
   if (state === 'inside') { roomShoot(); return; }
-  if (state !== 'play' || player.down || !player.gun || shootCd > 0 || player.gun.reload > 0) return;
+  if (state !== 'play' || player.down || !player.gun || shootCd > 0 || player.gun.reload > 0 || player.pasA) return;
   const G = GUNS[player.gun.key];
   if (player.gun.ammo <= 0) {
     if (GUNS[player.gun.key].throw) { quitarArma(player.gun.key); shootCd = 0.3; return; }
@@ -7097,7 +7097,8 @@ function armarAeropuertoNuevo(g) {
   fusionarGrupo(st);
 }
 function enterAir(a) {
-  if (state !== 'play' || player.car || player.air || player.down) return;
+  if (state !== 'play' || player.car || player.air || player.down || player.pas || player.pasA) return;
+  if (a === otro.air) { subirPasA(a); return; }   // lo pilotea el otro jugador: vas de acompañante
   bajarTabla(true);
   player.attack = null; player.walking = false; input.l = input.r = input.fwd = false;
   player.air = a; const S = AIR[a.type], r = player.rig;
@@ -7119,8 +7120,8 @@ function exitAir() {
 }
 function updateAir(dt) {
   for (const a of aircraft) {
-    const active = a === player.air;
-    a.spin = clamp(a.spin + (active && (a.type === 'heli' || player.gas || a.speed > 1) ? dt : -dt * 0.4), 0, 1);
+    const active = a === player.air, ajeno = a === otro.air;   // ajeno: lo pilotea el otro jugador
+    a.spin = clamp(a.spin + ((active && (a.type === 'heli' || player.gas || a.speed > 1)) || (ajeno && (a.type === 'heli' || Math.abs(a.speed) > 0.5 || a.y - hgt(a.x, a.z) > 1)) ? dt : -dt * 0.4), 0, 1);
     if (a.prop) a.prop.rotation.z += dt * 40 * a.spin;
     if (a.props) for (const pr of a.props) pr.rotation.z += dt * 34 * a.spin;
     if (a.rotor) { a.rotor.rotation.y += dt * 26 * a.spin; a.tail.rotation.x += dt * 30 * a.spin; }
@@ -10046,7 +10047,7 @@ function startGame() {
   reloj = 0;   // cada partida arranca de día (salvo con "De noche" prendido)
   player.nivel = 0;
   initAudio(); closeRoom();
-  if (player.pas) bajarPas();
+  if (player.pas) bajarPas(); if (player.pasA) bajarPasA(true);
   if (player.car) { unseat(player.car); player.car = null; }
   if (player.air) { const a = player.air, r = player.rig; a.g.remove(r.g); scene.add(r.g); r.g.scale.setScalar(1); r.shadow.visible = true; player.air = null; }
   resetAircraft(); input.up = input.down = false; pauseBtn.hidden = false; document.body.classList.remove('menu-open'); helpOv.hidden = true; pauseOv.hidden = true;
@@ -10115,7 +10116,7 @@ function updatePlayer(dt) {
   const r = player.rig;
   if (player.down) {
     if (player.sk) soltarTabla(player);
-    if (player.pas) bajarPas();
+    if (player.pas) bajarPas(); if (player.pasA) bajarPasA(true);
     player.down += dt;
     const k = Math.min(1, player.down / 0.5);
     r.body.rotation.x = (PI / 2) * k * k; r.body.position.y = 0.14 * k;
@@ -10123,6 +10124,7 @@ function updatePlayer(dt) {
     return;
   }
   if (player.pas && pasUpdate()) return;
+  if (player.pasA && pasAUpdate()) return;
   if (player.air) {
     setTurnMode(false); player.vf = player.vs = 0;
     const a = player.air, S = AIR[a.type], alt = a.y - hgt(a.x, a.z);
@@ -10217,7 +10219,7 @@ function updatePlayer(dt) {
     else if (cf) setCtx(cf[0], cf[1]);
     else if (player.gun && restoCerca()) { const T = restoCerca(); setCtx('ROBAR LA CAJA DE LA BARRA', () => robarCajaResto(T)); }
     else if (player.gun && terrazaCerca()) { const T = terrazaCerca(); setCtx('¡ARRIBA LAS MANOS! (ROBAR LA MESA)', () => robarMesa(T)); }
-    else if (na) setCtx('SUBIR: ' + AIR[na.type].name.toUpperCase(), () => enterAir(na));
+    else if (na) setCtx(na === otro.air ? 'SUBIR DE ACOMPAÑANTE' : 'SUBIR: ' + AIR[na.type].name.toUpperCase(), () => enterAir(na));
     else if (nc) setCtx(nc.state === 'otro' || nc.jug ? 'SUBIR DE ACOMPAÑANTE' : nc.driver ? '¡BAJÁ AL CHOFER Y SUBITE!' : 'SUBIR: ' + nc.spec.name.toUpperCase(), () => enterCar(nc));
     else setCtx(null);
     let hint = '';
@@ -10468,7 +10470,7 @@ function netMsg(m) {
     return;
   }
   if (net.ok && net.host && ['golpe', 'ko', 'dcar', 'heat', 'alarma', 'pick', 'soltar', 'tomar', 'dejar'].includes(m.t)) { if (state !== 'menu' && state !== 'over') netDeInvitado(m); return; }
-  if (net.ok && !net.host && ['w', 'dano', 'premio', 'pop', 'idauto', 'noauto'].includes(m.t)) { netDeAnfitrion(m); return; }
+  if (net.ok && !net.host && ['w', 'dano', 'premio', 'pop', 'idauto', 'noauto', 'av'].includes(m.t)) { netDeAnfitrion(m); return; }
   if (m.t === 'hola' && net.host) {
     net.ok = true; net.visto = performance.now(); net.sabeP = new Map(); net.sabeC = new Map(); netChipTxt('SALA ' + net.code + ' · JUGADOR 2 CONECTADO');
     const jugando = active() || state === 'pause';
@@ -10503,23 +10505,30 @@ function netUpdate(dt) {
     netEnviar({ t: 's', x: r2(c ? c.x : player.x), z: r2(c ? c.z : player.z), y: r2(c ? c.g.position.y : yDe(player) + (player.sk ? player.sk.alto || 0 : 0)), yaw: Math.round((c ? c.th : player.yaw) * 1000) / 1000,
       v: r2(Math.hypot(player.vf, player.vs)) * (player.vf < -0.3 ? -1 : 1), car: c ? (net.host ? c.nid || (c.nid = ++net.sec) : c.net || -1) : 0,
       cp: c ? [r2(c.g.rotation.x), r2(c.g.rotation.z), r2(c.speed), Math.round(100 * c.hp / c.maxHp)] : 0, nv: player.nivel ? 1 : 0,
-      fuera: state === 'inside' || state === 'shop' || player.air ? 1 : 0, sk: player.sk && !c ? [player.sk.tipo, player.sk.col, trucoN(player.sk), player.sk.aire ? 1 : 0] : 0, dn: player.down ? 1 : 0, sh: shootPose > 0 && player.gun ? 1 : 0, pas: player.pas ? (net.host ? player.pas.nid : player.pas.net) || 0 : 0 });
+      fuera: state === 'inside' || state === 'shop' ? 1 : 0, air: player.air ? [aircraft.indexOf(player.air), r2(player.air.x), r2(player.air.y), r2(player.air.z), Math.round(player.air.yaw * 1000) / 1000, r2(player.air.pitch), r2(player.air.roll), r2(player.air.speed)] : 0, pasA: player.pasA ? aircraft.indexOf(player.pasA) + 1 : 0, sk: player.sk && !c ? [player.sk.tipo, player.sk.col, trucoN(player.sk), player.sk.aire ? 1 : 0] : 0, dn: player.down ? 1 : 0, sh: shootPose > 0 && player.gun ? 1 : 0, pas: player.pas ? (net.host ? player.pas.nid : player.pas.net) || 0 : 0 });
     for (const b of bullets) if (!b.env) { b.env = 1; if (Math.hypot(b.x - otro.x, b.z - otro.z) < 130) netEnviar({ t: 'bala', x: r2(b.x), z: r2(b.z), fx: r2(b.fx), fz: r2(b.fz), k: b.enemy ? 1 : b.npc ? 2 : 0, ya: b.ya == null ? null : r2(b.ya) }); }
   }
   if (otro.inv > 0) otro.inv -= dt;
+  if (net.host) { net.avT = (net.avT || 0) - dt; if (net.avT <= 0) { net.avT = 2; netAvionesEnviar(); } }
   if (net.host) { net.mundoT -= dt; if (net.mundoT <= 0 && state !== 'menu' && state !== 'over') { net.mundoT = 0.1; netMundoEnviar(); } }
   const s = otro.s;
-  if (!s || performance.now() - net.visto > 6000) { otro.f = null; if (otro.vis) netOcultar(); return; }
+  if (!s || performance.now() - net.visto > 6000) { otro.f = null; otro.air = null; if (otro.vis) netOcultar(); return; }
   const r = otro.rig, lejos = !otro.vis || Math.hypot(s.x - otro.x, s.z - otro.z) > 30, k = lejos ? 1 : Math.min(1, dt * 10);
   otro.x += (s.x - otro.x) * k; otro.z += (s.z - otro.z) * k; otro.y += (s.y - otro.y) * k; otro.yaw = lejos ? s.yaw : angLerp(otro.yaw, s.yaw, k);
   const oc = s.car ? (net.host ? otro.car : net.cc.get(s.car)) : null;
   const op = !oc && s.pas && player.car && (net.host ? player.car.nid : player.car.net) === s.pas ? player.car : null;   // va de acompañante en mi auto
-  otro.f = { x: otro.x, z: otro.z, car: oc || op || null, air: null, down: s.dn ? 1 : 0, nivel: s.nv ? 1 : 0, y: otro.y, h: cardinal(otro.yaw), yaw: otro.yaw, aim: otro.yaw, invuln: Math.max(0, otro.inv), fuera: !!s.fuera };
+  const va = s.air, oa = va && aircraft[va[0]] && aircraft[va[0]] !== player.air && va.every(v => typeof v === 'number' && isFinite(v)) ? aircraft[va[0]] : null;   // el avión que pilotea el otro: lo mueve él
+  if (oa) { const ka = Math.hypot(va[1] - oa.x, va[3] - oa.z) > 40 ? 1 : Math.min(1, dt * 10); oa.x += (va[1] - oa.x) * ka; oa.y += (va[2] - oa.y) * ka; oa.z += (va[3] - oa.z) * ka; oa.yaw = angLerp(oa.yaw, va[4], ka); oa.pitch += (va[5] - oa.pitch) * ka; oa.roll += (va[6] - oa.roll) * ka; oa.speed = va[7]; oa.vy = 0; placeAir(oa); }
+  else if (otro.air && otro.air !== player.air) { const q = otro.air; q.speed = 0; q.pitch = q.roll = 0; placeAir(q); }   // se bajó: queda quieto donde lo dejó
+  otro.air = oa;
+  const opa = !oa && s.pasA && player.air && aircraft[s.pasA - 1] === player.air ? player.air : null;   // va de acompañante en mi avión
+  otro.f = { x: otro.x, z: otro.z, car: oc || op || null, air: oa || opa || null, down: s.dn ? 1 : 0, nivel: s.nv ? 1 : 0, y: otro.y, h: cardinal(otro.yaw), yaw: otro.yaw, aim: otro.yaw, invuln: Math.max(0, otro.inv), fuera: !!s.fuera };
   if (s.fuera) { if (otro.vis) netOcultar(); return; }
   otro.vis = true;
-  const tab = !oc && !op && !s.dn && s.sk && TABLA[s.sk[0]] ? s.sk : null;
+  const tab = !oc && !op && !oa && !opa && !s.dn && s.sk && TABLA[s.sk[0]] ? s.sk : null;
   if (!tab && otro.sk) quitarTabla(otro);
-  if (op) { if (otro.sent !== op || !otro.sentPas) netSentarPas(op); r.g.visible = true; r.g.rotation.y = s.sh ? angDiff(op.th, s.yaw) : 0; r.armL.rotation.x = s.sh ? PI / 2 : 0.35; }
+  if (oa || opa) { const qa = oa || opa, kp = opa ? 2 : 3; if (otro.sent !== qa || otro.sentPas !== kp) netSentarAire(qa, !!opa); r.g.visible = true; }
+  else if (op) { if (otro.sent !== op || otro.sentPas !== true) netSentarPas(op); r.g.visible = true; r.g.rotation.y = s.sh ? angDiff(op.th, s.yaw) : 0; r.armL.rotation.x = s.sh ? PI / 2 : 0.35; }
   else if (oc) { if (otro.sent !== oc || otro.sentPas) netSentar(oc); r.g.visible = true; }
   else {
     if (otro.sent) netParar();
@@ -10544,6 +10553,48 @@ function netParar() {
   const c = otro.sent, r = otro.rig; if (c) c.g.remove(r.g);
   scene.add(r.g); r.g.scale.setScalar(1); r.g.rotation.set(0, 0, 0); r.shadow.visible = true; r.body.rotation.set(0, 0, 0); r.legL.rotation.set(0, 0, 0); r.legR.rotation.set(0, 0, 0); r.armL.rotation.set(0, 0, 0); r.armR.rotation.set(0, 0, 0);
   otro.cartel.position.y = 2.75; otro.sent = null; otro.sentPas = false;
+}
+/* --- aviones de a dos: el que pilotea manda la posición del avión en su mensaje `s` (air); el otro puede subirse de acompañante (player.pasA) --- */
+function asientoAire(a, rig, pas) {
+  const S = AIR[a.type].seat; a.g.add(rig.g);
+  rig.g.position.set(pas ? (S.x ? -S.x : 0) : S.x, S.y, S.z + (pas && !S.x ? 0.9 : 0)); rig.g.rotation.set(0, 0, 0); rig.g.scale.setScalar(S.s); rig.g.visible = true;
+  rig.body.rotation.set(0, 0, 0); rig.body.position.y = 0; rig.legL.rotation.set(1.5, 0, 0); rig.legR.rotation.set(1.5, 0, 0);
+  const k = pas ? 0.35 : 1.1; rig.armL.rotation.set(k, 0, 0); rig.armR.rotation.set(k, 0, 0); rig.shadow.visible = false;
+}
+function netSentarAire(a, pas) { if (otro.sent) netParar(); asientoAire(a, otro.rig, pas); otro.sent = a; otro.sentPas = pas ? 2 : 3; otro.cartel.position.y = 2.75 / AIR[a.type].seat.s + 0.4; }
+function netAvionesEnviar() {   // el anfitrión avisa dónde quedaron los aviones que alguien movió
+  const l = []; aircraft.forEach((a, i) => { if (a !== otro.air && (a === player.air || Math.hypot(a.x - a.home.x, a.z - a.home.z) > 0.5)) l.push([i, n2(a.x), n2(a.y), n2(a.z), n2(a.yaw)]); });
+  if (l.length) netEnviar({ t: 'av', l });
+}
+function netAviones(m) {
+  for (const v of Array.isArray(m.l) ? m.l : []) {
+    const a = aircraft[v[0]]; if (!a || a === player.air || a === otro.air || a === player.pasA || !v.every(n => typeof n === 'number' && isFinite(n))) continue;
+    if (Math.hypot(v[1] - a.x, v[3] - a.z) < 1 && Math.abs(v[2] - a.y) < 1) continue;
+    a.x = v[1]; a.y = v[2]; a.z = v[3]; a.yaw = v[4]; a.pitch = a.roll = a.speed = a.vy = 0; placeAir(a);
+  }
+}
+const enTierra = a => a.y - hgt(a.x, a.z) - hRampa(a.x, a.z) < 0.6 && Math.abs(a.speed) < 3;
+function subirPasA(a) {
+  if (!net.ok || a !== otro.air || player.pasA) return;
+  bajarTabla(true); player.attack = null; player.walking = false; input.l = input.r = input.fwd = false; player.vf = player.vs = 0;
+  player.pasA = a; asientoAire(a, player.rig, true); kLab.textContent = 'BAJAR'; pasHintT = 5; setCtx(null); updateShootBtn(); sfx('door');
+  pop('¡VAS DE ACOMPAÑANTE!', a.x, 3, a.z, 'got');
+}
+function bajarPasA(forzar) {
+  const a = player.pasA, r = player.rig; if (!a) return;
+  if (!forzar && a === otro.air && !enTierra(a)) { pop('ESPERÁ A QUE ATERRICE', a.x, a.y + 3, a.z, 'got'); return; }
+  player.pasA = null; a.g.remove(r.g); scene.add(r.g); r.g.scale.setScalar(1); r.g.rotation.set(0, 0, 0); r.shadow.visible = true;
+  r.body.rotation.set(0, 0, 0); r.legL.rotation.set(0, 0, 0); r.legR.rotation.set(0, 0, 0); r.armL.rotation.set(0, 0, 0); r.armR.rotation.set(0, 0, 0);
+  const sal = AIR[a.type].salida || 4; player.x = a.x + Math.cos(a.yaw) * sal; player.z = a.z - Math.sin(a.yaw) * sal; player.nivel = 0; clampWalk(player);   // por la puerta del otro lado
+  player.h = cardinal(a.yaw); player.yaw = player.aim = a.yaw; r.g.position.set(player.x, yDe(player), player.z); r.g.rotation.y = a.yaw;
+  kLab.textContent = 'PATADA'; pasHintT = 0; setCtx(null); updateAttackBtn(); updateShootBtn(); sfx('door');
+}
+function pasAUpdate() {   // cada cuadro mientras vas de acompañante en un avión; false = ya te bajaste
+  const a = player.pasA;
+  if (!net.ok || a !== otro.air) { bajarPasA(true); return false; }   // el piloto se bajó o se cortó la conexión
+  setTurnMode(false); setCtx(null); player.vf = player.vs = 0; player.x = a.x; player.z = a.z; player.yaw = a.yaw; player.h = cardinal(a.yaw); player.nivel = 0;
+  const t = pasHintT > 0 ? (DESKTOP ? 'VAS DE ACOMPAÑANTE · E: BAJARTE EN TIERRA' : 'VAS DE ACOMPAÑANTE · BAJAR: EN TIERRA') : 'ACOMPAÑANTE · ' + AIR[a.type].name.toUpperCase() + ' · ' + Math.round(Math.abs(a.speed) * 8) + ' KM/H · ' + Math.round(Math.max(0, a.y - hgt(a.x, a.z))) + ' M';
+  if (hintEl.textContent !== t) hintEl.textContent = t; hintEl.hidden = false; return true;
 }
 /* --- acompañante: subirse al auto que maneja el otro jugador (no manejás: vas sentado al lado, o atrás en la moto) --- */
 let pasHintT = 0;
@@ -10607,7 +10658,7 @@ function netFoco(x, z) {   // deja en "player" al jugador que está más cerca d
 }
 function netFocoFin() { if (net.foco && !net.fijo) netFocoPon(false); }
 function netFocoAzar() { if (netBlanco() && netSep() && Math.random() < 0.5) netFocoPon(true); }
-function netDanoOtro(dmg) { if (otro.inv > 0 || !otro.f || otro.f.car) return; otro.inv = 0.9; player.invuln = 0.9; netEnviar({ t: 'dano', n: dmg }); }
+function netDanoOtro(dmg) { if (otro.inv > 0 || !otro.f || otro.f.car || otro.f.air) return; otro.inv = 0.9; player.invuln = 0.9; netEnviar({ t: 'dano', n: dmg }); }
 function netMundoSigue(dt) {   // el anfitrión está en un local, la armería o el mapa: la calle sigue andando para el otro
   if (!netBlanco() || state === 'menu' || state === 'over' || state === 'pause') return;
   const st = state; net.fijo = true; netFocoPon(true); state = 'play';
@@ -10785,7 +10836,7 @@ function netAutoPup(c, dt) {
   c.speed = t[7]; if (!c.wreck) c.hp = Math.max(1, t[8] / 100 * c.maxHp); c.nivel = t[9]; if (c.nivel) c.y = c.py;
   carSmoke(c, dt);
   if (c.police && c.g.userData.bar && !c.wreck) { const on = Math.abs(c.speed) > 1 && Math.floor(elapsed * 6) % 2; c.g.userData.bar[0].visible = !!on || Math.abs(c.speed) <= 1; c.g.userData.bar[1].visible = !on; }
-  if (Math.abs(c.speed) > 3 && !player.car && !player.pas && !player.air && !player.down && (player.nivel || 0) === (c.nivel || 0)) {   // que no te pase por adentro: te corre al costado (el golpe lo decide el anfitrión)
+  if (Math.abs(c.speed) > 3 && !player.car && !player.pas && !player.pasA && !player.air && !player.down && (player.nivel || 0) === (c.nivel || 0)) {   // que no te pase por adentro: te corre al costado (el golpe lo decide el anfitrión)
     const [fx, fz] = carF(c), ox = player.x - c.x, oz = player.z - c.z, ah = ox * fx + oz * fz, sd = ox * -fz + oz * fx;
     if (Math.abs(ah) < c.hl + 0.4 && Math.abs(sd) < c.hw + 0.4) { const sg = Math.sign(sd) || 1; player.x += -fz * sg * 0.8; player.z += fx * sg * 0.8; clampWalk(player); }
   }
@@ -10828,6 +10879,7 @@ function netMundo(m) {
   if (typeof m.nk === 'number') net.nk = m.nk;
 }
 function netDeAnfitrion(m) {
+  if (m.t === 'av') { netAviones(m); return; }
   if (m.t === 'w') netMundo(m);
   else if (m.t === 'dano') { if (m.n > 0 && active()) hurtPlayer(Math.min(5, m.n)); }
   else if (m.t === 'premio') {
@@ -10875,7 +10927,7 @@ if (sala) { document.getElementById('play').textContent = 'UNIRME A LA PARTIDA '
 
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  { const h = !!(player.car || player.air || player.pas); if (bRun.hidden !== h) bRun.hidden = h; const ht = !player.sk || h || state !== 'play'; if (bT.hidden !== ht) bT.hidden = ht; const kl = h ? null : player.sk ? 'BAJAR' : 'PATADA'; if (kl && kLab.textContent !== kl) kLab.textContent = kl; }   // en auto o avión no hay CORRER
+  { const h = !!(player.car || player.air || player.pas || player.pasA); if (bRun.hidden !== h) bRun.hidden = h; const ht = !player.sk || h || state !== 'play'; if (bT.hidden !== ht) bT.hidden = ht; const kl = h ? null : player.sk ? 'BAJAR' : 'PATADA'; if (kl && kLab.textContent !== kl) kLab.textContent = kl; }   // en auto o avión no hay CORRER
   const inv = netInv(), sep = netSep();   // CBM: el invitado no genera gente ni autos, se los manda el anfitrión
   try { updateMotores(); } catch (e) {}
   if (state === 'play') {
@@ -10922,7 +10974,7 @@ function frame(now) {
   drawMap();
 
   shake = Math.max(0, shake - dt * 1.4);
-  const drive = !!player.car, air = player.air;
+  const drive = !!player.car, air = player.air || player.pasA;
   camYaw = angLerp(camYaw, drive || air ? player.yaw : player.aim, Math.min(1, dt * (air ? 3 : drive ? 4 : 16)));
   updateLook(dt);
   const viewYaw = camYaw + camLook, cfx = -Math.sin(viewYaw), cfz = -Math.cos(viewYaw), back = air ? AIR[air.type].back : drive || player.pas ? 9.5 : 7.2;
