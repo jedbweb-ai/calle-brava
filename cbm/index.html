@@ -413,9 +413,10 @@ const pick = a => a[(Math.random() * a.length) | 0];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 const hash = (i, j) => (Math.imul(i, 73856093) ^ Math.imul(j, 19349663) ^ 0x5bd1e995) >>> 0;
-const settings = { police: true, heli: false, gangs: true, races: true, traffic: true, sound: true, mouseSens: 1, sombras: false, detalle: false, horizonte: false, ciclo: false, nocheFija: false };   // los tres de gráficos vienen apagados
+const settings = { police: true, persecucion: false, heli: false, gangs: true, races: true, traffic: true, sound: true, mouseSens: 1, sombras: false, detalle: false, horizonte: false, ciclo: false, nocheFija: false };   // los tres de gráficos vienen apagados
 try { Object.assign(settings, JSON.parse(localStorage.getItem('calle-brava-m-settings') || '{}')); } catch (e) {}
 settings.races = true;
+const persigue = () => settings.police && settings.persecucion;   // la policía busca al jugador solo con la opción prendida
 if (!settings.v5) { settings.heli = false; settings.v5 = 1; try { localStorage.setItem('calle-brava-m-settings', JSON.stringify(settings)); } catch (e) {} }   // el helicóptero ahora viene apagado
 
 /* ---------- city grid ----------
@@ -3856,7 +3857,7 @@ function alarm(x, z, rad, shot, except) {
   let said = 0;
   for (const p of peds) {
     if (p === except || p.state === 'ko' || p.cop || p.gang || p.angry || p.scared > 0 || p.phone > 0 || p.medic || Math.hypot(p.x - x, p.z - z) > rad) continue;
-    if (p.mood !== 'fight' && !p.tough && policeCallCd <= 0 && settings.police && Math.random() < 0.3 - 0.17 * nocheK) { policeCallCd = 12; startPhone(p, 'pol', x, z); continue; }
+    if (p.mood !== 'fight' && !p.tough && policeCallCd <= 0 && persigue() && Math.random() < 0.3 - 0.17 * nocheK) { policeCallCd = 12; startPhone(p, 'pol', x, z); continue; }
     if (p.mood === 'fight' && (!shot || p.tough)) { p.angry = true; p.cd = 0.6; p.speed = Math.max(p.speed, 2.2); p.post = null; if (said++ < 2) pop(pick(TAUNTS), p.x, 2.7 * p.rig.s, p.z, 'talk'); }
     else if (p.mood === 'flee' || shot) { p.scared = rand(6, 10); p.post = null; if (said++ < 2) pop(pick(SCREAMS), p.x, 2.7 * p.rig.s, p.z, 'talk'); }
   }
@@ -6676,7 +6677,7 @@ function copWitness() {
 }
 function addHeat(n, seen) {
   if (netInv()) { if (!net.eco && state === 'play' && n > 0) netEnviar({ t: 'heat', n, seen: seen ? 1 : 0 }); return; }
-  if (state !== 'play' || !settings.police) return;
+  if (state !== 'play' || !persigue()) return;
   if (mision && mision.policia && !seen) return;   // trabajando para la policía, nadie te denuncia (salvo que toques a un policía)
   if (wanted.level > 0 || seen || copWitness()) { wanted.heat = Math.min(30, wanted.heat + n + wanted.pending); wanted.pending = 0; wanted.unseen = 0; setWantedLevel(); }
   else wanted.pending = Math.min(6, wanted.pending + n);
@@ -9079,7 +9080,7 @@ function leaveBiz(porAtras) {
   state = 'play'; player.walking = false; bF.classList.remove('on'); sfx('door'); curZone = null;
   if (H) robbedAt.set(R.spot.id, elapsed);
   if (H && mision && mision.tipo === 'robar' && mision.stage === 'robar') { mision.stage = 'volver'; setTimeout(() => showZone('¡AHORA VOLVÉ CON EL JEFE!'), 1500); }
-  if (!settings.police) return;
+  if (!persigue()) return;
   if (R.copsIn && s.trasera) { forceWanted(Math.max(wanted.heat, (H ? B.heat + H.extra : 2) * 0.7)); showZone('¡SALISTE POR ATRÁS! RAJÁ'); }
   else if (R.copsIn) { if (H) forceWanted(B.heat + H.extra); policeAtDoor(s, true); player.invuln = 1.5; showZone('¡TE ESTÁN ESPERANDO AFUERA!'); }
   else if (H && R.alarmT !== null) { wanted.pending = Math.min(6, Math.max(wanted.pending, B.heat + H.extra)); dispatches.push({ s: R.spot, t: R.alarmT }); showZone(s.trasera ? '¡SALISTE POR ATRÁS! RAJÁ ANTES DE QUE LLEGUEN' : '¡RAJÁ! YA VIENE LA POLICÍA'); }
@@ -9087,7 +9088,7 @@ function leaveBiz(porAtras) {
   drawWanted();
 }
 function forceWanted(n) {
-  if (!settings.police) return;
+  if (!persigue()) return;
   wanted.heat = Math.min(30, Math.max(wanted.heat, n)); wanted.pending = 0; wanted.unseen = 0; wanted.seen = true; setWantedLevel();
 }
 function policeAtDoor(s, hunt) {   // a patrol car at the kerb and two officers at the shop door
@@ -9112,7 +9113,7 @@ function updateDispatches(dt) {   // police called to a shop you already left
 
 /* ---------- the hold-up ---------- */
 function triggerAlarm(R, t) {
-  if (!settings.police || R.copsIn) return;
+  if (!persigue() || R.copsIn) return;
   if (R.alarmT !== null) { R.alarmT = Math.min(R.alarmT, t); return; }
   R.alarmT = t; R.bellT = 0; showZone(R.B.silent ? 'ALARMA SILENCIOSA' : '¡SONÓ LA ALARMA!');
 }
@@ -9143,7 +9144,7 @@ function startHeist(cause) {
   updateShootBtn();
 }
 function witnessFled(R) {   // someone got out the door: maybe they call the police
-  if (!R.heist || R.alarmT !== null || R.copsIn || !settings.police) return;
+  if (!R.heist || R.alarmT !== null || R.copsIn || !persigue()) return;
   if (Math.random() < R.B.call) { pop('¡VOY A LLAMAR A LA POLICÍA!', 0, 2.6, R.D / 2 - 0.6, 'talk'); triggerAlarm(R, R.B.arrive + 4); }
 }
 /* la policía adentro: algunos se mandan y otros se apuestan "a la vuelta" de una puerta por la que tenés que pasar y te esperan */
@@ -9811,7 +9812,7 @@ function phonePed(p, dt) {   // stand still, phone to the ear, then do what the 
 }
 /* police: the call makes you a suspect and a patrol car drives towards the place a few seconds later */
 function policeCalled(x, z) {
-  if (!settings.police) return;
+  if (!persigue()) return;
   wanted.pending = Math.min(6, wanted.pending + 2.5); drawWanted();
   setTimeout(() => { if (state === 'play' || state === 'inside') spawnPatrolCarTowards(x, z); }, rand(5000, 9000));
 }
@@ -9953,7 +9954,8 @@ function medicDrive(c, dt) {   // drive straight down the lane, braking to stop 
 
 /* ---------- pause & options ---------- */
 const SETTINGS_UI = [
-  ['police', 'Policía', 'Te persiguen si cometés delitos'],
+  ['police', 'Policía', 'Policías y patrulleros en la calle'],
+  ['persecucion', 'Persecución policial', 'Te buscan si cometés delitos. Apagada: van contra las bandas y otros delincuentes, a vos no (viene apagada)'],
   ['heli', 'Helicóptero policial', 'Aparece en búsqueda nivel 5 (viene apagado)'],
   ['gangs', 'Bandas', 'Los Rojos y Los Azules en sus esquinas'],
   ['traffic', 'Autos en la calle', 'Tráfico de autos y motos'],
@@ -9998,6 +10000,14 @@ function applySettings() {
     for (let i = peds.length - 1; i >= 0; i--) if (peds[i].cop) removePed(i);
     for (let i = cars.length - 1; i >= 0; i--) if (cars[i].state === 'police') { scene.remove(cars[i].g); cars.splice(i, 1); }
     for (const p of peds) if (p.cop) p.angry = false;
+  } else if (!settings.persecucion && (wanted.level > 0 || wanted.heat > 0 || wanted.pending > 0)) {   // se apagó la persecución: te dejan de buscar, pero la policía sigue en la calle
+    const lv = wanted.level;
+    wanted.heat = 0; wanted.pending = 0; wanted.level = 0; wanted.unseen = 0; wanted.seen = false; wanted.lx = wanted.lz = null; dispatches.length = 0; drawWanted(); removeHeli();
+    if (lv > 0) {
+      for (let i = peds.length - 1; i >= 0; i--) if (peds[i].military) removePed(i);
+      for (let i = cars.length - 1; i >= 0; i--) if (cars[i].state === 'police') { scene.remove(cars[i].g); cars.splice(i, 1); }
+    }
+    for (const p of peds) if (p.cop) { p.angry = false; if (p.speed > 2) p.speed = 1.15; }
   }
   if (!settings.heli) removeHeli();
   if (!settings.gangs) { for (let i = peds.length - 1; i >= 0; i--) if (peds[i].gang) removePed(i); for (const k in GANGS) GANGS[k].aggro = 0; }
