@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html><html lang="es"><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
 <title>Calle Brava Multijugador</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#1d1b2e">
@@ -55,6 +55,12 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--ink);color:var(-
 #count{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);font-family:var(--display);font-size:96px;color:var(--sun);-webkit-text-stroke:3px var(--ink);text-shadow:6px 6px 0 var(--ink);pointer-events:none}
 .quote{font-style:italic}
 .big.ghost{background:var(--paper)}
+#instBar{position:fixed;left:50%;transform:translateX(-50%);top:calc(10px + env(safe-area-inset-top,0px));z-index:200;display:flex;align-items:center;gap:10px;width:max-content;max-width:calc(100vw - 20px);box-sizing:border-box;background:var(--paper);color:var(--ink);border:4px solid var(--ink);border-radius:16px;padding:8px 8px 8px 14px;box-shadow:0 5px 0 var(--ink);font:800 14px/1.2 var(--body)}
+#instBar span{flex:1;min-width:0}
+#instBar .big{font-size:15px;padding:9px 14px;box-shadow:0 4px 0 var(--ink);white-space:nowrap}
+#instNo{font:800 18px var(--body);background:none;border:0;color:var(--ink);padding:6px 8px;cursor:pointer}
+body:not(.menu-open) #instBar{display:none}
+@media (orientation:landscape) and (max-height:500px){#instBar{left:calc(10px + env(safe-area-inset-left,0px));transform:none;top:auto;bottom:calc(10px + env(safe-area-inset-bottom,0px));max-width:46vw;font-size:12px}}
 .loadbox{display:flex;flex-direction:column;gap:12px;align-items:center;font-family:var(--display);font-size:22px;color:var(--sun)}
 .loadbox b{font-weight:400}
 .loadbar{width:240px;height:14px;border:3px solid var(--paper);border-radius:8px;overflow:hidden}
@@ -222,6 +228,7 @@ body.menu-open #hud,body.menu-open #controls,body.menu-open #hint,body.menu-open
   #mapClose{grid-column:2;grid-row:3;align-self:end}
 }
 </style>
+</head><body>
 
 <div id="stage"></div>
 <div id="hud">
@@ -295,6 +302,7 @@ body.menu-open #hud,body.menu-open #controls,body.menu-open #hint,body.menu-open
   </div>
 </div>
 <div id="netChip" hidden style="position:fixed;left:50%;top:52px;transform:translateX(-50%);background:rgba(29,27,46,.82);color:#9fe6ff;font:800 11px/1 system-ui,sans-serif;padding:6px 10px;border-radius:9px;z-index:25;pointer-events:none;letter-spacing:.4px"></div>
+<div id="instBar" hidden><span>Instalá Calle Brava Multijugador en tu celular</span><button id="instSi" class="big">INSTALAR</button><button id="instNo" aria-label="Cerrar">✕</button></div>
 <div id="helpOv" class="overlay" hidden>
   <div class="card help">
     <h2>Cómo se juega</h2>
@@ -11018,14 +11026,18 @@ for (let k = 0; k < 12; k++) updateBlocks();
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
   let aviso = null;
-  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); aviso = e; btn.hidden = false; });
-  window.addEventListener('appinstalled', () => { btn.hidden = true; aviso = null; });
+  const bar = document.getElementById('instBar');
+  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); aviso = e; btn.hidden = false; bar.hidden = false; });   // el navegador deja instalar: cartel arriba, un toque abre el aviso de instalación
+  window.addEventListener('appinstalled', () => { btn.hidden = true; bar.hidden = true; aviso = null; });
+  if (!instalada && ios) bar.hidden = false;   // en iPhone no hay aviso: el cartel explica cómo
+  document.getElementById('instNo').addEventListener('click', () => { bar.hidden = true; });
   if (!instalada && (ios || !DESKTOP)) btn.hidden = false;   // en el celular el botón está siempre (si el navegador no ofrece instalar, explica cómo)
-  btn.addEventListener('click', () => {
-    if (aviso) { aviso.prompt(); aviso.userChoice.finally(() => { aviso = null; btn.hidden = true; }); return; }
+  const instalar = () => {
+    if (aviso) { aviso.prompt(); aviso.userChoice.then(r => { if (r && r.outcome === 'accepted') btn.hidden = true; }).finally(() => { aviso = null; bar.hidden = true; }); return; }
     if (ios) alert('Para instalar Calle Brava Multijugador: tocá el botón Compartir (el cuadradito con la flecha para arriba) y elegí "Agregar a inicio". Después abrila desde el ícono y girá el celular como quieras.');
     else alert('Para instalar Calle Brava Multijugador: abrí el menú del navegador (los tres puntitos ⋮ arriba a la derecha) y elegí "Instalar app" o "Agregar a la pantalla principal". Si no aparece, abrí esta página en Chrome. Después abrila desde el ícono y girá el celular como quieras.');
-  });
+  };
+  btn.addEventListener('click', instalar); document.getElementById('instSi').addEventListener('click', instalar);
   // en el navegador del celular (no instalada), JUGAR pone pantalla completa para que acostado se vea más grande
   document.getElementById('play').addEventListener('click', () => {
     if (DESKTOP || instalada || document.fullscreenElement) return;
