@@ -521,6 +521,12 @@ function nivelEntidad(o, half) {
   o.y = 0; return null;
 }
 const yDe = o => o.nivel ? o.y : hgt(o.x, o.z) + hRampa(o.x, o.z) + (o.ySalto || 0);   // ySalto: el auto del jugador en el aire
+/* ALTURAS: el juego se mueve en un plano (x, z), pero cada cosa tiene su altura (yDe). Dos cosas solo se tocan si están a alturas parecidas:
+   lo que pasa arriba de la autopista no toca lo de abajo y al revés. Toda regla nueva de golpes, tiros o explosiones tiene que pasar por acá. */
+const ALT_TOCA = 2.2;
+const mismaAltura = (a, b, m = ALT_TOCA) => Math.abs(yDe(a) - yDe(b)) < m;
+const balaY = (b, x, z) => b.ya != null ? b.ya : 1.5 + hgt(x, z) + hRampa(x, z);   // altura de una bala o cohete (b.ya = disparado arriba de la autopista)
+const balaToca = (b, o, x, z) => Math.abs(balaY(b, x, z) - 1.5 - yDe(o)) < ALT_TOCA;
 const CERROS = [[430, -862, 36, 120], [520, -760, 30, 110], [-505, -860, 26, 170], [-560, -930, 20, 120]];   // Cerro Alto, su falda y las lomas del bosque
 function sierraAlto(x, z) {   // lo que la sierra le suma a la loma
   const t = clamp((ZN - HALF - z) / 90, 0, 1); if (t <= 0) return 0;
@@ -2398,7 +2404,7 @@ function propImpact(pr) {
     if (p.state === 'ko') continue;
     if (segDist(p.x, p.z, pr.x, pr.z, tx, tz) < 0.9) { pop('¡CRASH!', p.x, 2.4, p.z); knockOut(p, 2.5, pr.dx, pr.dz, pr.byPlayer); }
   }
-  if (!player.car && !player.down && segDist(player.x, player.z, pr.x, pr.z, tx, tz) < 0.8) { pop('¡AY!', player.x, 2.6, player.z, 'talk'); hurtPlayer(1); }
+  if (!player.car && !player.down && !player.nivel && segDist(player.x, player.z, pr.x, pr.z, tx, tz) < 0.8) { pop('¡AY!', player.x, 2.6, player.z, 'talk'); hurtPlayer(1); }
   for (const c of cars) {
     if (!c.nivel && segDist(c.x, c.z, pr.x, pr.z, tx, tz) < 1.5) {   // los que van por la autopista elevada pasan por arriba
       c.speed *= 0.2; pop('¡CRUNCH!', c.x, 2.4, c.z);
@@ -4990,7 +4996,7 @@ function resolveHit(kind) {
   const [fx, fz] = fwd(), [rx, rz] = right();
   const hits = [];
   for (const p of peds) {
-    if (p.state === 'ko') continue;
+    if (p.state === 'ko' || !mismaAltura(p, player)) continue;
     const ox = p.x - player.x, oz = p.z - player.z, ah = ox * fx + oz * fz, sd = ox * rx + oz * rz;
     if (ah < -0.2 || ah > range * (p.tough ? 1.08 : 1) || Math.abs(sd) > width) continue;
     hits.push([ah, p]);
@@ -5596,27 +5602,28 @@ function explodeCar(c) {
   if (c.g.userData.bar) { for (const b of c.g.userData.bar) b.visible = false; c.g.userData.bar = null; }
   c.g.traverse(o => { if (o.isMesh && o.material !== shadowMat) o.material = wreckMat; });
   c.fire = new THREE.Mesh(flameGeo, wreckFireMat); c.fire.position.y = 1.4; c.fire.scale.set(1.4, 1.4, 1.4); c.g.add(c.fire); c.fireT = 14; c.smokeT = 0;
-  explosion(x, z, R, by, c);
+  explosion(x, z, R, by, c, c.nivel ? c.y : null);
 }
 /* una explosión cualquiera (autos, cohetes, granadas): bola de fuego, desmaya y empuja a todos, lastima al jugador, voltea postes y daña autos */
-function explosion(x, z, R, by, skip) {
-  const fb = new THREE.Mesh(boomGeo, boomMat.clone()); fb.position.set(x, hgt(x, z) + 1, z); scene.add(fb); booms.push({ m: fb, t: 0 });
-  burst(x, 1.2, z, 0xff7a2a, 14, 6); burst(x, 1, z, 0x2b2838, 10, 5); burst(x, 1.5, z, 0xffd23c, 8, 7);
-  sfx('boom'); pop('¡BOOM!', x, 3, z); if (by) alarm(x, z, 40, true); else asustar(x, z, 40);
+function explosion(x, z, R, by, skip, y0) {
+  const piso = hgt(x, z), ya = y0 != null ? y0 : piso, dy = ya - piso, cerca = o => Math.abs(yDe(o) - ya) < 3.5;   // y0 = altura (arriba de la autopista): solo alcanza a lo que está a esa altura
+  const fb = new THREE.Mesh(boomGeo, boomMat.clone()); fb.position.set(x, ya + 1, z); scene.add(fb); booms.push({ m: fb, t: 0 });
+  burst(x, 1.2 + dy, z, 0xff7a2a, 14, 6); burst(x, 1 + dy, z, 0x2b2838, 10, 5); burst(x, 1.5 + dy, z, 0xffd23c, 8, 7);
+  sfx('boom'); pop('¡BOOM!', x, 3 + dy, z); if (by) alarm(x, z, 40, true); else asustar(x, z, 40);
   const pd = Math.hypot(player.x - x, player.z - z); shake = Math.max(shake, clamp(0.7 - pd * 0.02, 0.1, 0.7));
   for (const p of peds) {   // everyone close is thrown off their feet
     if (p.state === 'ko') continue;
-    const d = Math.hypot(p.x - x, p.z - z); if (d > R) continue;
+    const d = Math.hypot(p.x - x, p.z - z); if (d > R || !cerca(p)) continue;
     knockOut(p, (R - d) * 1.5 + 3, (p.x - x) / (d || 1), (p.z - z) / (d || 1), by);
   }
-  if (!player.car && !player.air && !player.down && pd < R) {
+  if (!player.car && !player.air && !player.down && pd < R && cerca(player)) {
     player.invuln = 0; hurtPlayer(pd < 3.5 ? 3 : 2);
     const k = (R - pd) * 0.5 / (pd || 1); player.x += (player.x - x) * k; player.z += (player.z - z) * k; clampWalk(player);
   }
-  for (const pr of streetProps) if (pr.state === 'up') { const d = Math.hypot(pr.x - x, pr.z - z); if (d < R * 0.7) knockProp(pr, (pr.x - x) / (d || 1), (pr.z - z) / (d || 1), by); }
+  if (dy < 3.5) for (const pr of streetProps) if (pr.state === 'up') { const d = Math.hypot(pr.x - x, pr.z - z); if (d < R * 0.7) knockProp(pr, (pr.x - x) / (d || 1), (pr.z - z) / (d || 1), by); }
   for (const o of cars) {   // neighbours are shoved and damaged; badly hurt ones go up too
     if (o === skip || o.wreck) continue;
-    const d = Math.hypot(o.x - x, o.z - z); if (d > R) continue;
+    const d = Math.hypot(o.x - x, o.z - z); if (d > R || !cerca(o)) continue;
     const ux = (o.x - x) / (d || 1), uz = (o.z - z) / (d || 1), f = (R - d) * 1.6;
     applyDV(o, ux * f, uz * f, x, z);
     damageCar(o, 25 + 55 * (1 - d / R), by);
@@ -5716,15 +5723,15 @@ function updateBullets(dt) {
       let hit = null; for (const p of peds) { if (p === b.npc || p.state === 'ko') continue; if (segDist(p.x, p.z, b.x, b.z, nx, nz) < 0.55) { hit = p; break; } }
       if (hit) { pop('¡BANG!', hit.x, 2.2, hit.z); hit.hp -= peleaB && (b.npc.gang || b.npc.cop) && (hit.gang || hit.cop) ? 1 : 3; if (hit.hp <= 0 || !hit.foe) knockOut(hit, 3.2, b.fx, b.fz, false); else { hit.flashT = 0.15; flash(hit.rig, true); } kill(); continue; }
       /* una bala perdida de una pelea entre NPCs: rompe autos o pega en la pared, pero nunca se le cuenta al jugador (antes caía en la lógica de tus tiros y te sumaba búsqueda) */
-      let ch = null; for (const c of cars) { if (c.nivel) continue; const [cfx, cfz] = carF(c), ox = nx - c.x, oz = nz - c.z; if (Math.abs(ox * cfx + oz * cfz) < c.hl && Math.abs(ox * -cfz + oz * cfx) < c.hw) { ch = c; break; } }
+      let ch = null; for (const c of cars) { if (!balaToca(b, c, nx, nz)) continue; const [cfx, cfz] = carF(c), ox = nx - c.x, oz = nz - c.z; if (Math.abs(ox * cfx + oz * cfz) < c.hl && Math.abs(ox * -cfz + oz * cfx) < c.hw) { ch = c; break; } }
       if (ch) { sfx('clank'); burst(nx, 1.2, nz, 0xffd23c, 2, 1.5); damageCar(ch, 4, false); kill(); continue; }
       if (solidAt(nx, nz)) { burst(nx, 1.4, nz, 0xb8a99a, 2, 1.2); kill(); continue; }
       b.x = nx; b.z = nz; b.m.position.set(nx, 1.45 + hgt(nx, nz), nz); b.life -= dt; if (b.life <= 0) kill();
       continue;
     }
     if (b.enemy) {
-      if (!player.car && !player.air && !player.down && segDist(player.x, player.z, b.x, b.z, nx, nz) < 0.55) { hurtPlayer(1); kill(); continue; }
-      if (player.car && Math.hypot(nx - player.car.x, nz - player.car.z) < player.car.hl) { sfx('clank'); damageCar(player.car, 4, false); kill(); continue; }
+      if (!player.car && !player.air && !player.down && segDist(player.x, player.z, b.x, b.z, nx, nz) < 0.55 && balaToca(b, player, nx, nz)) { hurtPlayer(1); kill(); continue; }
+      if (player.car && Math.hypot(nx - player.car.x, nz - player.car.z) < player.car.hl && balaToca(b, player.car, nx, nz)) { sfx('clank'); damageCar(player.car, 4, false); kill(); continue; }
       if (solidAt(nx, nz)) { burst(nx, 1.4, nz, 0xb8a99a, 2, 1.2); kill(); continue; }
       b.x = nx; b.z = nz; b.m.position.set(nx, 1.45 + hgt(nx, nz), nz); b.life -= dt; if (b.life <= 0) kill();
       continue;
@@ -5732,13 +5739,13 @@ function updateBullets(dt) {
     let hit = null, best = 1e9;
     const alto = b.ya != null;   // tiro disparado arriba de la autopista: pasa por encima de la gente y los autos de abajo
     for (const p of peds) {
-      if (alto || p.state === 'ko' || segDist(p.x, p.z, b.x, b.z, nx, nz) > 0.55) continue;
+      if (p.state === 'ko' || segDist(p.x, p.z, b.x, b.z, nx, nz) > 0.55 || !balaToca(b, p, nx, nz)) continue;
       const along = (p.x - b.x) * b.fx + (p.z - b.z) * b.fz; if (along < best) { best = along; hit = p; }
     }
     if (hit) { pop('¡BANG!', hit.x, 2.2, hit.z); knockOut(hit, 3.5, b.fx, b.fz, true); kill(); continue; }
     let carHit = null;
     for (const c of cars) {
-      if (c === player.car || !!c.nivel !== alto) continue;   // cada tiro solo le pega a los autos de su mismo piso
+      if (c === player.car || !balaToca(b, c, nx, nz)) continue;   // cada tiro solo le pega a los autos de su mismo piso
       const [fx, fz] = carF(c), ox = nx - c.x, oz = nz - c.z;
       if (Math.abs(ox * fx + oz * fz) < c.hl && Math.abs(ox * -fz + oz * fx) < c.hw) { carHit = c; break; }
     }
@@ -5773,17 +5780,17 @@ function lanzarCohete(x, z, fx, fz, car) {
 }
 function tirarGranada(x, z, fx, fz, kind) {
   const m = new THREE.Mesh(kind === 'humo' ? new THREE.CylinderGeometry(0.1, 0.1, 0.28, 8) : granadaGeo, mat(kind === 'humo' ? 0x9aa0a8 : 0x4a5a32));
-  const y = (player.car ? 1.6 : 1.7) + hgt(x, z); m.position.set(x, y, z); scene.add(m);
-  granadas.push({ m, x, z, y, vx: fx * 14, vz: fz * 14, vy: 5.5, t: 0, kind });
+  const y = (player.car ? 1.6 : 1.7) + (player.nivel ? player.y : hgt(x, z)); m.position.set(x, y, z); scene.add(m);
+  granadas.push({ m, x, z, y, vx: fx * 14, vz: fz * 14, vy: 5.5, t: 0, kind, alto: !!player.nivel });
   sfx('turn');
 }
-function soltarHumo(x, z) {
+function soltarHumo(x, z, y0) {
   const g = new THREE.Group(), puffs = [];
   for (let k = 0; k < 16; k++) {
     const m = new THREE.Mesh(humoGeo, new THREE.MeshLambertMaterial({ color: 0xdcdcd8, transparent: true, opacity: 0.85, depthWrite: false }));
     const a = rand(0, PI * 2), r = rand(0, 1); m.userData = { a, r, y: rand(0.4, 3.2), s: rand(1.6, 2.8) }; g.add(m); puffs.push(m);
   }
-  g.position.set(x, hgt(x, z), z); scene.add(g);
+  g.position.set(x, y0 != null ? y0 : hgt(x, z), z); scene.add(g);
   humos.push({ g, puffs, x, z, r: 0, t: 0, life: 15 });
   sfx('turn'); pop('¡HUMO!', x, 2.6, z, 'got');
 }
@@ -5794,9 +5801,9 @@ function updateExplosivos(dt) {
     if (k.humoT <= 0) { burst(k.x, 1.5, k.z, 0xbcbcbc, 1, 0.6); k.humoT = 0.04; }
     let pega = k.life <= 0 || solidAt(nx, nz);
     const altoK = k.ya != null;
-    if (!pega && !altoK) for (const p of peds) if (p.state !== 'ko' && segDist(p.x, p.z, k.x, k.z, nx, nz) < 0.8) { pega = true; break; }
-    if (!pega) for (const c of cars) { if (c === k.car || c.wreck || !!c.nivel !== altoK) continue; const [fx, fz] = carF(c), ox = nx - c.x, oz = nz - c.z; if (Math.abs(ox * fx + oz * fz) < c.hl + 0.3 && Math.abs(ox * -fz + oz * fx) < c.hw + 0.3) { pega = true; damageCar(c, 400, true); break; } }
-    if (pega) { scene.remove(k.g); cohetes.splice(i, 1); explosion(nx, nz, 7, true, null); continue; }
+    if (!pega) for (const p of peds) if (p.state !== 'ko' && segDist(p.x, p.z, k.x, k.z, nx, nz) < 0.8 && balaToca(k, p, nx, nz)) { pega = true; break; }
+    if (!pega) for (const c of cars) { if (c === k.car || c.wreck || !balaToca(k, c, nx, nz)) continue; const [fx, fz] = carF(c), ox = nx - c.x, oz = nz - c.z; if (Math.abs(ox * fx + oz * fz) < c.hl + 0.3 && Math.abs(ox * -fz + oz * fx) < c.hw + 0.3) { pega = true; damageCar(c, 400, true); break; } }
+    if (pega) { scene.remove(k.g); cohetes.splice(i, 1); explosion(nx, nz, 7, true, null, altoK ? k.ya - 1.5 : null); continue; }
     k.x = nx; k.z = nz; k.g.position.set(nx, altoK ? k.ya : 1.5 + hgt(nx, nz), nz);
   }
   for (let i = granadas.length - 1; i >= 0; i--) {
@@ -5804,9 +5811,11 @@ function updateExplosivos(dt) {
     const nx = q.x + q.vx * dt, nz = q.z + q.vz * dt;
     if (solidAt(nx, nz)) { q.vx *= -0.4; q.vz *= -0.4; } else { q.x = nx; q.z = nz; }
     q.vy -= 18 * dt; q.y += q.vy * dt;
-    const g0 = hgt(q.x, q.z) + 0.12; if (q.y < g0) { q.y = g0; q.vy = Math.abs(q.vy) > 2 ? -q.vy * 0.35 : 0; q.vx *= 0.55; q.vz *= 0.55; }
+    const dk = q.alto ? deckAt(q.x, q.z) : null;   // tirada desde arriba de la autopista: rebota en el tablero mientras siga encima
+    if (q.alto && !(dk && q.y > dk.y - 0.8)) q.alto = false;
+    const g0 = (q.alto ? dk.y : hgt(q.x, q.z)) + 0.12; if (q.y < g0) { q.y = g0; q.vy = Math.abs(q.vy) > 2 ? -q.vy * 0.35 : 0; q.vx *= 0.55; q.vz *= 0.55; }
     q.m.position.set(q.x, q.y, q.z); q.m.rotation.x += dt * 9;
-    if (q.t >= 2) { scene.remove(q.m); granadas.splice(i, 1); if (q.kind === 'humo') soltarHumo(q.x, q.z); else explosion(q.x, q.z, 6.5, true, null); }
+    if (q.t >= 2) { scene.remove(q.m); granadas.splice(i, 1); if (q.kind === 'humo') soltarHumo(q.x, q.z, q.alto ? q.y : null); else explosion(q.x, q.z, 6.5, true, null, q.alto ? q.y : null); }
   }
   for (let i = humos.length - 1; i >= 0; i--) {
     const h = humos[i]; h.t += dt;
@@ -6473,7 +6482,7 @@ function shooterLogic(p, dt, dist, tx, tz) {
   p.x += ux * mv * sp * dt; p.z += uz * mv * sp * dt;
   if (mv) { p.phase += dt * 6; walkPose(r, p.phase, 0.5); } else walkPose(r, 0, 0);
   r.g.rotation.y = faceTo(ux, uz);
-  if (p.cd <= 0 && dist < 24 && !player.down && losClear(p.x, p.z, player.x, player.z)) { npcShoot(p, ux, uz); p.cd = p.military ? rand(0.22, 0.45) : p.rig.metra ? (Math.random() < 0.7 ? rand(0.16, 0.24) : rand(1.2, 2)) : rand(1.3, 2.4) * (p.cop ? 0.85 : 1); p.shootT = 0.3; }
+  if (p.cd <= 0 && dist < 24 && !player.down && mismaAltura(p, player) && losClear(p.x, p.z, player.x, player.z)) { npcShoot(p, ux, uz); p.cd = p.military ? rand(0.22, 0.45) : p.rig.metra ? (Math.random() < 0.7 ? rand(0.16, 0.24) : rand(1.2, 2)) : rand(1.3, 2.4) * (p.cop ? 0.85 : 1); p.shootT = 0.3; }
   if (p.shootT > 0) { p.shootT -= dt; r.armR.rotation.x = PI / 2; } else r.armR.rotation.x = 0.7;
   clampWalk(p);
   return true;
@@ -10224,7 +10233,7 @@ function updatePeds(dt) {
         r.armL.rotation.x = 0.9;
         if (!p.hitDone && p.t >= 0.38) {
           p.hitDone = true;
-          if (dist < 1.7) hurtPlayer(p.dmg + (p.weapon ? 1 : 0));
+          if (dist < 1.7 && mismaAltura(p, player)) hurtPlayer(p.dmg + (p.weapon ? 1 : 0));
         }
         if (p.t >= 0.6) { p.state = 'walk'; p.cd = rand(0.9, 1.5) * (p.tough ? 1.2 : 1); r.body.rotation.y = 0; }
       } else if (p.radio > 0) {
