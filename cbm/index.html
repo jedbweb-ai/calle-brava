@@ -3079,7 +3079,42 @@ function buildVidaPlaza(g, cx, cz, i, j, pueblo) {
   if (pueblo) obs.forEach(pueblo); else yardObs.set(i + ',' + j, obs);
   plazasV.push(V); return V;
 }
+/* el músico de la plaza toca de verdad (12/12/2026): guitarra criolla hecha con osciladores (triángulo + armónicos por un pasabajos que se cierra, ataque de púa)
+   y una milonga en la menor (La m – Sol – Fa – Mi) que se programa con el reloj del audio; se escucha más fuerte cuanto más cerca estás (hasta 30 m). */
+function notaCriolla(f, when, dur, vol) {
+  if (voces >= MAX_VOCES) return;
+  const t = ac.currentTime + when, g = ac.createGain(), fl = ac.createBiquadFilter();
+  fl.type = 'lowpass'; fl.Q.value = 1.2; fl.frequency.setValueAtTime(Math.min(5200, f * 9), t); fl.frequency.exponentialRampToValueAtTime(Math.max(500, f * 2.2), t + dur * 0.7);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.004); g.gain.exponentialRampToValueAtTime(vol * 0.35, t + 0.18); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  [['triangle', 1, 0.8], ['sine', 2, 0.35], ['sawtooth', 1, 0.1], ['sine', 3, 0.12]].forEach(([tipo, m, gan], k) => { const o = ac.createOscillator(), og = ac.createGain(); if (!k) vozFin(o); o.type = tipo; o.frequency.value = f * m; o.detune.value = k * 2; og.gain.value = gan; o.connect(og); og.connect(fl); o.start(t); o.stop(t + dur + 0.05); });
+  fl.connect(g); g.connect(salida);
+}
+const MILONGA = [   // por compás: 8 notas del arpegio (bajo primero) y dos de melodía arriba
+  [[110, 164.81, 220, 261.63, 329.63, 261.63, 220, 164.81], [659.25, 523.25]],
+  [[98, 146.83, 196, 246.94, 293.66, 246.94, 196, 146.83], [587.33, 493.88]],
+  [[87.31, 130.81, 174.61, 220, 261.63, 220, 174.61, 130.81], [523.25, 440]],
+  [[82.41, 123.47, 164.81, 207.65, 246.94, 329.63, 246.94, 207.65], [493.88, 415.3]]];
+let musT = 0, musN = 0;
+function musicoSuena() {
+  if (!ac || !settings.sound || state !== 'play') return;
+  let vol = 0;
+  for (const V of plazasV) {
+    if (!V.pob || !V.peds) continue;
+    const mu = V.peds.find(p => p.musico && p.post && p.state === 'walk' && !p.angry && !(p.scared > 0) && !(p.phone > 0)); if (!mu || peds.indexOf(mu) < 0) continue;
+    vol = Math.max(vol, clamp(1 - Math.hypot(mu.x - player.x, mu.z - player.z) / 30, 0, 1));
+  }
+  if (vol <= 0.02) return;
+  const now = ac.currentTime, paso = 0.23; if (musT < now) musT = now + 0.06;
+  while (musT < now + 0.55) {
+    const k = musN % 8, comp = Math.floor(musN / 8), [arp, mel] = MILONGA[comp % 4], w = musT - now, v = vol * vol * 0.2 * VOL_MUSICA * 2;
+    notaCriolla(arp[k], w, k ? 0.9 : 1.5, v * (k ? 0.7 : 1));
+    if (Math.floor(comp / 4) % 2 && (k === 0 || k === 4)) notaCriolla(mel[k / 4], w, 1.3, v * 0.9);
+    if (comp % 4 === 3 && k === 6) notaCriolla(arp[5] * 0.943874, w + paso / 2, 0.6, v * 0.6);
+    musN++; musT += paso * (k % 2 ? 0.92 : 1.08);
+  }
+}
 function updateVidaPlazas(dt) {
+  musicoSuena();
   for (const V of plazasV) {
     const d = Math.hypot(V.x - player.x, V.z - player.z);
     if (d > 78) { V.pob = false; continue; }
@@ -5677,26 +5712,27 @@ window.addEventListener('keyup', e => {
 });
 
 /* ---------- shop ---------- */
+const MAX_CARG = 12, MAX_COHETES = 20, MAX_TIRA = 6;   // topes de lo que podés llevar: cargadores de reserva por arma (eran 5), cohetes (eran 6) y paquetes de granadas (eran 3)
 const GUNS = {
   pistola: { name: 'Pistola', ammo: 24, rate: 0.28, auto: false, price: 150, dmg: 12, desc: 'Un tiro por toque. Cargador de 24 balas + 1 de reserva. Desmaya de un disparo.' },
   metralleta: { name: 'Metralleta', ammo: 60, rate: 0.09, auto: true, price: 400, dmg: 7, desc: 'Ráfaga mientras dejás apretado DISPARAR. Cargador de 60 balas + 1 de reserva.' },
   fusil: { name: 'Fusil de asalto', ammo: 30, rate: 0.1, auto: true, price: 700, dmg: 14, spread: 0.012, reload: 1.4, desc: 'Ráfagas precisas y potentes: rompe autos rápido. Cargador de 30 + 1 de reserva.' },
   ruso: { name: 'Fusil ruso', ammo: 30, rate: 0.12, auto: true, price: 600, dmg: 18, spread: 0.06, reload: 1.5, desc: 'El que más pega, pero patea y se abre. Cargador de 30 + 1 de reserva.' },
-  bazuca: { name: 'Bazuca', ammo: 1, rate: 1.2, auto: false, price: 1200, rocket: true, reload: 2, desc: 'Un cohete que hace volar todo lo que toca. 1 cargado + 1 de reserva (en la armería venden cohetes).' },
-  granada: { name: 'Granadas', ammo: 4, rate: 0.7, auto: false, price: 220, throw: 'boom', desc: '4 granadas: las tirás hacia la mira y explotan a los 2 segundos.' },
-  humo: { name: 'Granadas de humo', ammo: 3, rate: 0.7, auto: false, price: 160, throw: 'humo', desc: '3 de humo: la policía no ve a través de la nube y pierde tu rastro. Ideal para escapar.' }
+  bazuca: { name: 'Bazuca', ammo: 1, rate: 1.2, auto: false, price: 1200, rocket: true, reload: 2, desc: 'Un cohete que hace volar todo lo que toca. 1 cargado + 3 de reserva (en la armería venden más, hasta 20).' },
+  granada: { name: 'Granadas', ammo: 6, rate: 0.7, auto: false, price: 220, throw: 'boom', desc: '6 granadas (podés llevar hasta 36): las tirás hacia la mira y explotan a los 2 segundos.' },
+  humo: { name: 'Granadas de humo', ammo: 5, rate: 0.7, auto: false, price: 160, throw: 'humo', desc: '5 de humo (hasta 30): la policía no ve a través de la nube y pierde tu rastro. Ideal para escapar.' }
 };
 const SHOP = [
   { id: 'pistola', gun: true }, { id: 'metralleta', gun: true }, { id: 'fusil', gun: true }, { id: 'ruso', gun: true },
-  { id: 'bazuca', gun: true }, { id: 'cohetes', name: 'Cohetes', desc: '2 cohetes más para la bazuca (hasta 6).', price: 180 },
+  { id: 'bazuca', gun: true }, { id: 'cohetes', name: 'Cohetes', desc: '4 cohetes más para la bazuca (hasta 20).', price: 180 },
   { id: 'granada', gun: true }, { id: 'humo', gun: true },
-  { id: 'balas', name: 'Caja de balas', desc: 'Un cargador de reserva para cada arma de balas que llevás (hasta 5 por arma). $40 por arma.', price: 40 },
+  { id: 'balas', name: 'Caja de balas', desc: 'Un cargador de reserva para cada arma de balas que llevás (hasta 12 por arma). $40 por arma.', price: 40 },
   { id: 'bate', w: true }, { id: 'cano', w: true }, { id: 'espada', w: true }, { id: 'katana', w: true },
   { id: 'botines', name: 'Botines con punta', desc: '+1 de daño en cada patada. Para siempre en esta partida.', price: 80 },
   { id: 'curita', name: 'Curita', desc: 'Recuperás 1 corazón.', price: 25 },
   { id: 'botiquin', name: 'Botiquín', desc: 'Recuperás toda la vida.', price: 70 }
 ];
-const armasSinLlenar = () => Object.values(player.guns).filter(a => a && GUNS[a.key] && !GUNS[a.key].throw && !GUNS[a.key].rocket && a.reserve < GUNS[a.key].ammo * 5);   // armas de balas con lugar para otro cargador
+const armasSinLlenar = () => Object.values(player.guns).filter(a => a && GUNS[a.key] && !GUNS[a.key].throw && !GUNS[a.key].rocket && a.reserve < GUNS[a.key].ammo * MAX_CARG);   // armas de balas con lugar para otro cargador
 let nearShop = null;
 const shopOv = document.getElementById('shopOv'), itemsEl = document.getElementById('items');
 function renderShop() {
@@ -5714,8 +5750,8 @@ function renderShop() {
       if (!faltan.length) { blocked = true; label = Object.values(player.guns).some(a => a && GUNS[a.key] && !GUNS[a.key].throw && !GUNS[a.key].rocket) ? 'RESERVA LLENA' : 'SIN ARMA DE BALAS'; }
       else if (n > 0) { price = it.price * n; blocked = false; label = '$' + price; }
     }
-    if (it.id === 'cohetes' && (!player.guns.bazuca || player.guns.bazuca.ammo + player.guns.bazuca.reserve >= 6)) { blocked = true; label = player.guns.bazuca ? 'LLENO' : 'SIN BAZUCA'; }
-    if (G && G.throw && player.guns[it.id] && player.guns[it.id].ammo >= G.ammo * 3) { blocked = true; label = 'LLENO'; }
+    if (it.id === 'cohetes' && (!player.guns.bazuca || player.guns.bazuca.ammo + player.guns.bazuca.reserve >= MAX_COHETES)) { blocked = true; label = player.guns.bazuca ? 'LLENO' : 'SIN BAZUCA'; }
+    if (G && G.throw && player.guns[it.id] && player.guns[it.id].ammo >= G.ammo * MAX_TIRA) { blocked = true; label = 'LLENO'; }
     if (it.id === 'botines' && player.kickBonus) { blocked = true; label = 'YA LOS TENÉS'; }
     if (G && !G.throw && player.guns[it.id]) { blocked = true; label = /a$/i.test(G.name) ? 'YA LA TENÉS' : 'YA LO TENÉS'; }   // un arma de fuego de cada tipo; las balas se compran aparte
     if ((it.id === 'curita' || it.id === 'botiquin') && player.hp >= player.maxHp) { blocked = true; label = 'VIDA LLENA'; }
@@ -5729,7 +5765,7 @@ function renderShop() {
 function buy(it, price) {
   if (it.id === 'balas') {
     let n = 0; const mano = player.gun;
-    for (const a of armasSinLlenar().sort((p, q) => (q === mano) - (p === mano))) { if (player.money < it.price) break; addMoney(-it.price); a.reserve = Math.min(GUNS[a.key].ammo * 5, a.reserve + GUNS[a.key].ammo); n++; }
+    for (const a of armasSinLlenar().sort((p, q) => (q === mano) - (p === mano))) { if (player.money < it.price) break; addMoney(-it.price); a.reserve = Math.min(GUNS[a.key].ammo * MAX_CARG, a.reserve + GUNS[a.key].ammo); n++; }
     if (n) { sfx('cash'); updateShootBtn(); }
     drawHearts(); renderShop(); return;
   }
@@ -5737,9 +5773,9 @@ function buy(it, price) {
   if (it.gun && !GUNS[it.id].throw && player.guns[it.id]) return;   // ya la tenés
   addMoney(-price); sfx('cash');
   if (it.w) equip(it.id);
-  else if (it.gun && GUNS[it.id].throw && player.guns[it.id]) { player.guns[it.id].ammo += GUNS[it.id].ammo; equipGun(it.id, false); }
+  else if (it.gun && GUNS[it.id].throw && player.guns[it.id]) { player.guns[it.id].ammo = Math.min(GUNS[it.id].ammo * MAX_TIRA, player.guns[it.id].ammo + GUNS[it.id].ammo); equipGun(it.id, false); }
   else if (it.gun) equipGun(it.id);
-  else if (it.id === 'cohetes') { player.guns.bazuca.reserve += 2; updateShootBtn(); }
+  else if (it.id === 'cohetes') { player.guns.bazuca.reserve = Math.min(MAX_COHETES - player.guns.bazuca.ammo, player.guns.bazuca.reserve + 4); updateShootBtn(); }
   else if (it.id === 'botines') player.kickBonus = 1;
   else if (it.id === 'curita') player.hp = Math.min(player.maxHp, player.hp + 1);
   else if (it.id === 'botiquin') player.hp = player.maxHp;
@@ -5863,7 +5899,7 @@ function updateShootBtn() {
 }
 /* You can carry both a pistol and a machine gun, each with its own bullets; `player.gun` is the one in your hand. */
 function equipGun(key, fresh = true) {
-  if (fresh || !player.guns[key]) player.guns[key] = { key, ammo: GUNS[key].ammo, reserve: GUNS[key].throw ? 0 : GUNS[key].ammo, reload: 0 };
+  if (fresh || !player.guns[key]) player.guns[key] = { key, ammo: GUNS[key].ammo, reserve: GUNS[key].throw ? 0 : GUNS[key].rocket ? 3 : GUNS[key].ammo, reload: 0 };
   if (player.gun && player.gun !== player.guns[key]) player.gun.reload = 0;
   player.gun = player.guns[key];
   const r = player.rig; if (r.gunMesh) r.armL.remove(r.gunMesh);
@@ -10406,12 +10442,12 @@ function updatePlayer(dt) {
       if (TABLA[k.key]) { if (d < ntd) { nt = k; ntd = d; } else if (d > 90) { scene.remove(k.g); pickups.splice(i, 1); } }
       else if (d < 1.2 && k.key === 'balas') {   // balas de pistola: solo sirven si tenés pistola
         const pg = player.guns.pistola;
-        if (pg && pg.reserve < GUNS.pistola.ammo * 5) { const add = Math.min(GUNS.pistola.ammo, GUNS.pistola.ammo * 5 - pg.reserve); pg.reserve += add; updateShootBtn(); sfx('clank'); pop('+' + add + ' BALAS DE PISTOLA', player.x, 2.6, player.z, 'got'); scene.remove(k.g); pickups.splice(i, 1); }
+        if (pg && pg.reserve < GUNS.pistola.ammo * MAX_CARG) { const add = Math.min(GUNS.pistola.ammo, GUNS.pistola.ammo * MAX_CARG - pg.reserve); pg.reserve += add; updateShootBtn(); sfx('clank'); pop('+' + add + ' BALAS DE PISTOLA', player.x, 2.6, player.z, 'got'); scene.remove(k.g); pickups.splice(i, 1); }
       } else if (d < 1.2 && GUNS[k.key]) {   // a gun on the floor: take it, or just its bullets if you already carry one
         const pg = player.guns[k.key];
         if (!pg) { equipGun(k.key); sfx('pick'); pop('¡AGARRASTE UNA ' + GUNS[k.key].name.toUpperCase() + '!', player.x, 2.6, player.z, 'got'); scene.remove(k.g); pickups.splice(i, 1); }
-        else if (pg.reserve < GUNS[pg.key].ammo * 5) {
-          const add = Math.min(GUNS[pg.key].ammo, GUNS[pg.key].ammo * 5 - pg.reserve); pg.reserve += add; updateShootBtn();
+        else if (pg.reserve < GUNS[pg.key].ammo * MAX_CARG) {
+          const add = Math.min(GUNS[pg.key].ammo, GUNS[pg.key].ammo * MAX_CARG - pg.reserve); pg.reserve += add; updateShootBtn();
           sfx('clank'); pop('+' + add + ' BALAS', player.x, 2.6, player.z, 'got'); scene.remove(k.g); pickups.splice(i, 1);
         }
       } else if (d < 1.2) {
