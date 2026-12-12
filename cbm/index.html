@@ -421,7 +421,7 @@ const pick = a => a[(Math.random() * a.length) | 0];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 const hash = (i, j) => (Math.imul(i, 73856093) ^ Math.imul(j, 19349663) ^ 0x5bd1e995) >>> 0;
-const settings = { police: true, persecucion: false, heli: false, gangs: true, races: true, traffic: true, sound: true, mouseSens: 1, sombras: false, detalle: false, horizonte: false, ciclo: false, nocheFija: false };   // los tres de gráficos vienen apagados
+const settings = { police: true, persecucion: false, heli: false, gangs: true, races: true, traffic: true, sound: true, mouseSens: 1, sombras: false, detalle: false, horizonte: false, ciclo: false, nocheFija: false, dios: true };   // los tres de gráficos vienen apagados
 try { Object.assign(settings, JSON.parse(localStorage.getItem('calle-brava-m-settings') || '{}')); } catch (e) {}
 settings.races = true;
 const persigue = () => settings.police && settings.persecucion;   // la policía busca al jugador solo con la opción prendida
@@ -5286,10 +5286,16 @@ function knockOut(p, kb, fx, fz, award = true) {
   }
   st.position.set(0, 0.55, 1.85 * p.rig.s); p.rig.g.add(st); st.visible = false; p.stars = st;
 }
+function curaDios(dt) {   // modo Dios: un segundo después del golpe la vida vuelve a estar llena
+  if (!(player.curaT > 0)) return;
+  player.curaT -= dt;
+  if (player.curaT <= 0 && settings.dios && player.hp < player.maxHp) { player.hp = player.maxHp; drawHearts(); sfx('pick'); pop('♥ CURADO', room ? room.px : player.x, 2.3, room ? room.pz : player.z, 'cash'); }
+}
 function hurtPlayer(dmg) {
   if (net.foco) { netDanoOtro(dmg); return; }
   if (player.invuln > 0 || !active() || player.car || player.air || player.pas || player.pasA || player.tren) return;   // adentro del tren no entra nada de afuera
-  player.hp = Math.max(0, player.hp - dmg);
+  player.hp = Math.max(settings.dios ? 1 : 0, player.hp - dmg);
+  if (settings.dios) player.curaT = 1;
   player.invuln = 0.9; player.flashT = 0.15; flash(player.rig, true);
   shake = 0.35; sfx('hurt');
   hurtEl.style.opacity = 1; setTimeout(() => hurtEl.style.opacity = 0, 220);
@@ -9554,6 +9560,7 @@ function updateRoomPlayer(dt) {
   if (!moving && !r.held) { r.armL.rotation.x = r.armR.rotation.x = 1.0; r.armL.rotation.z = 0.25; r.armR.rotation.z = -0.25; }
   poseAttack(r, dt);
   if (player.gun && (shootPose > 0 || (R.heist && !player.attack))) { r.armL.rotation.x = PI / 2; r.armL.rotation.z = 0; }   // gun pointed at them
+  curaDios(dt);
   if (player.invuln > 0) { player.invuln -= dt; r.g.visible = player.invuln <= 0 || Math.floor(player.invuln * 14) % 2 === 0; } else r.g.visible = true;
   if (player.flashT > 0) { player.flashT -= dt; if (player.flashT <= 0) flash(r, false); }
   player.h = cardinal(player.aim); player.yaw = angLerp(player.yaw, player.aim, Math.min(1, dt * 18));
@@ -10200,6 +10207,7 @@ function medicDrive(c, dt) {   // drive straight down the lane, braking to stop 
 
 /* ---------- pause & options ---------- */
 const SETTINGS_UI = [
+  ['dios', 'Modo Dios', 'Te lastiman, pero al segundo la vida se cura sola y nunca perdés (viene prendido)'],
   ['police', 'Policía', 'Policías y patrulleros en la calle'],
   ['persecucion', 'Persecución policial', 'Te buscan si cometés delitos. Apagada: van contra las bandas y otros delincuentes, a vos no (viene apagada)'],
   ['heli', 'Helicóptero policial', 'Aparece en búsqueda nivel 5 (viene apagado)'],
@@ -10313,7 +10321,7 @@ function startGame() {
   while (peds.length) removePed(0);
   while (pickups.length) scene.remove(pickups.pop().g);
   kos = 0; koEl.textContent = 0; elapsed = 0; spawnT = 2.5; itemT = 4;
-  player.hp = player.maxHp; player.invuln = 0; player.attack = null; player.down = 0; player.kickBonus = 0;
+  player.hp = player.maxHp; player.invuln = 0; player.curaT = 0; player.attack = null; player.down = 0; player.kickBonus = 0;
   player.money = 3500; player.earned = 0; addMoney(0);   // se arranca con $3500 en el bolsillo
   player.rig.body.rotation.set(0, 0, 0); player.rig.body.position.y = 0;
   medicEv = null; medicExtra.length = 0; medicCd = 12; policeCallCd = 0;
@@ -10425,6 +10433,7 @@ function updatePlayer(dt) {
   if (!moving && !r.held) { r.armL.rotation.x = r.armR.rotation.x = 1.0; r.armL.rotation.z = 0.25; r.armR.rotation.z = -0.25; }
   poseAttack(r, dt);
   if (shootPose > 0 && player.gun) { r.armL.rotation.x = PI / 2; r.armL.rotation.z = 0; }
+  curaDios(dt);
   if (player.invuln > 0) { player.invuln -= dt; r.g.visible = player.invuln <= 0 || Math.floor(player.invuln * 14) % 2 === 0; }
   else r.g.visible = true;
   if (player.flashT > 0) { player.flashT -= dt; if (player.flashT <= 0) flash(r, false); }
@@ -11047,6 +11056,7 @@ function trenJugador(dt) {   // adentro del tren: caminar por el pasillo, sentar
   const o = trenMundo(t, player.tu, player.tv, trenTmp); player.x = o.x; player.z = o.z; player.y = o.y;
   player.h = cardinal(player.aim); player.yaw = S ? faceTo(o.fx * S.mira, o.fz * S.mira) : angLerp(player.yaw, player.aim, Math.min(1, dt * 18));
   if (S) { walkPose(r, 0, 0); r.body.rotation.set(0, 0, 0); r.body.position.y = -0.45 * (r.s || 1); r.legL.rotation.x = r.legR.rotation.x = 1.5; r.armL.rotation.x = r.armR.rotation.x = 0.4; }
+  curaDios(dt);
   if (player.invuln > 0) { player.invuln -= dt; r.g.visible = player.invuln <= 0 || Math.floor(player.invuln * 14) % 2 === 0; } else r.g.visible = true;
   if (player.flashT > 0) { player.flashT -= dt; if (player.flashT <= 0) flash(r, false); }
   r.g.rotation.y = player.yaw; r.g.position.set(o.x, o.y, o.z);
