@@ -545,7 +545,9 @@ function hwySide(i, j, s) {   // does this face of the block look onto a motorwa
   const col = j >= -7 && j <= 5;
   return s === 0 ? i * P === HWX && col : s === 1 ? (i + 1) * P === HWX && col : s === 2 ? j * P === HWZ : (j + 1) * P === HWZ;
 }
-const AP = { x0: -9 * P, x1: -5 * P, z0: -7 * P + HALF + 3, z1: 3 * P }, RWX = -400;   // agrandado: al norte hasta la autopista, al sur una cuadra más
+/* el aeropuerto se mudó al borde oeste (12/12/2026): todo lo de abajo está escrito con las coordenadas viejas y se corre APDX en x */
+const APDX = -4 * P;
+const AP = { x0: -13 * P, x1: -9 * P, z0: -7 * P + HALF + 3, z1: 3 * P }, RWX = -400 + APDX;   // agrandado: al norte hasta la autopista, al sur una cuadra más
 const AP_OBS = [[-263, -249, -205, -75], [-264.5, -259.5, -257.5, -252.5], [-274, -250, 5, 35], [-312, -288, 45, 75],   // terminal, torre, hangares
   [-282, -246, 92, 134], [-259, -251, 51, 59], [-259, -251, 66, 74],   // hangar de carga y tanques de combustible
   [-283, -273, -316, -216], [-375, -373, -187, -185],   // tribuna del parque de saltos (más larga), radar (corrido al sur)
@@ -575,6 +577,10 @@ const RAMPAS = [
   { x: -291, z: -281, dx: 0, dz: -1, w: 7, prof: [[0, 0], [2, 2.2], [13, 0]] }
 ];
 for (const r of RAMPAS) r.len = r.prof[r.prof.length - 1][0];
+/* copia con las coordenadas viejas, para armar el aeropuerto (initAirport lo arma ahí y corre el grupo entero) */
+const apV = { AP: { x0: AP.x0 - APDX, x1: AP.x1 - APDX, z0: AP.z0, z1: AP.z1 }, RWX: RWX - APDX, PARQUE: Object.assign({}, PARQUE), RAMPAS: RAMPAS.map(r => Object.assign({}, r)) };
+for (const b of AP_OBS) { b[0] += APDX; b[1] += APDX; }
+PARQUE.x0 += APDX; PARQUE.x1 += APDX; for (const r of RAMPAS) r.x += APDX;
 const REC_B = [0 * P + HALF + 7, 0 * P + HALF + 21, 4 * P + HALF + 0.6, 4 * P + HALF + 5.6];   // el escenario del recital del parque (ver REC)
 function hRampa(x, z) {   // altura de las rampas en (x, z) (0 fuera del parque) — también la terraza del restó de La Loma
   if (x < PARQUE.x0 || x > PARQUE.x1 || z < PARQUE.z0 || z > PARQUE.z1) return z < -400 ? hRestoLoma(x, z) : x > REC_B[0] && x < REC_B[1] && z > REC_B[2] && z < REC_B[3] ? 1.2 : 0;
@@ -611,12 +617,12 @@ function districtOf(i, j) {
   if (j * P < ZN) return 'sierra';
   if (j === 3 && i * P >= XW && i * P < XE) return 'bajoau';   // la fila de manzanas debajo de la autopista elevada
   if (j >= 6 || i * P < XW || i * P >= XE) return 'playa';
-  if (i >= -9 && i <= -6 && j >= -7 && j <= 2) return 'aeropuerto';
+  if (i >= -13 && i <= -10 && j >= -7 && j <= 2) return 'aeropuerto';   // contra el borde oeste
   if (j <= -11) return 'colina';   // La Loma: solo las 3 filas de arriba (las de abajo siguen los barrios del sur)
   if (i >= 6 && i <= 11 && j >= 4) return 'puerto';
   if (i >= 8) return 'industrial';
   if (i >= 4) return j >= 2 ? 'paseo' : 'torres';
-  if (i >= -13 && i <= -10 && j >= -10 && j <= 1) return 'obrero';   // Villa Obrera: monoblocks y canchitas
+  if ((i >= -9 && i <= -6 && j >= -7 && j <= 2) || (i >= -13 && i <= -10 && j >= -10 && j <= -8)) return 'obrero';   // Villa Obrera: monoblocks y canchitas
   if (i <= -4) return j >= 2 ? 'casitas' : 'barrio';
   return 'centro';
 }
@@ -2313,7 +2319,7 @@ function tagMaterial(text, col) {
   return lam(c);
 }
 const GANGS = {
-  rojo: { name: 'LOS ROJOS', color: 0xd62828, css: '#e23b3b', x: -2 * P, z: 2 * P, aggro: 0, cd: 0, rep: 0, tagMat: tagMaterial('ROJOS', '#e23b3b'), zonas: [{ x: -2 * P, z: 2 * P, r: 75 }, { x: -11 * P, z: -2 * P, r: 40 }] },
+  rojo: { name: 'LOS ROJOS', color: 0xd62828, css: '#e23b3b', x: -2 * P, z: 2 * P, aggro: 0, cd: 0, rep: 0, tagMat: tagMaterial('ROJOS', '#e23b3b'), zonas: [{ x: -2 * P, z: 2 * P, r: 75 }, { x: -7 * P, z: -2 * P, r: 40 }] },
   azul: { name: 'LOS AZULES', color: 0x1e5bd6, css: '#3b78ff', x: 2 * P, z: -3 * P, aggro: 0, cd: 0, rep: 0, tagMat: tagMaterial('AZULES', '#3b78ff'), zonas: [{ x: 2 * P, z: -3 * P, r: 75 }, { x: -6 * P, z: 4 * P, r: 40 }] },
   amarillo: { name: 'LOS AMARILLOS', color: 0xe0b020, css: '#f2c230', x: 9 * P, z: -2 * P, aggro: 0, cd: 0, rep: 0, tagMat: tagMaterial('AMARILLOS', '#f2c230'), zonas: [{ x: 9 * P, z: -2 * P, r: 75 }, { x: 3 * P, z: -9 * P, r: 40 }] }
 };
@@ -5253,7 +5259,7 @@ function drawBigMap() {
   for (const k in GANGS) for (const Z of GANGS[k].zonas) { g.fillStyle = GANGS[k].css + '66'; g.beginPath(); g.arc(X(Z.x), Y(Z.z), Z.r / P * c, 0, PI * 2); g.fill(); }
   for (const s of STATIONS) { g.fillStyle = '#3b6aff'; g.strokeStyle = '#fff4e2'; g.lineWidth = 2; g.fillRect(X(s.x) - 7, Y(s.z) - 9, 14, 12); g.strokeRect(X(s.x) - 7, Y(s.z) - 9, 14, 12); }
   g.font = '900 15px "Arial Black", Impact, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
-  for (const [t, bi, bj] of [['LA LOMA', 0.5, -11.9], ['EL CENTRO', 0.5, -1.5], ['PARQUE', 0, 4], ['MICROCENTRO', 6, -4.5], ['PASEO', 5, 3], ['EL PUERTO', 8, 6.45], ['ZONA INDUSTRIAL', 11, -1], ['BARRIO RESIDENCIAL', -4.6, -6.4], ['SALTOS', -6.9, -6.25], ['CASITAS', -8, 4], ['AEROPUERTO', -7, -2.2], ['LA COSTA', -4, 6.5], ['PLAYA OESTE', -12.3, 0.5], ['AUTOPISTA DEL SUR', -8, 3.15], ['EL LAGO', -2.5, -16.2], ['PUEBLO DEL VALLE', 2.9, -14.6], ['MIRADOR', 8.1, -17.9], ['EL BOSQUE', -9.5, -15.6], ['CAMPING', -10.7, -19], ['CERRO ALTO', 9.6, -16.6], ['VILLA OBRERA', -11.5, -2.6], ['RAMBLA', 12.6, 0.5], ['AUTOPISTA NORTE', -7, -7], ['ROJOS', -2, 2], ['AZULES', 2, -3], ['AMARILLOS', 9, -2], ['ROJOS', -11, -2], ['AZULES', -6, 4], ['AMARILLOS', 3, -9]]) {
+  for (const [t, bi, bj] of [['LA LOMA', 0.5, -11.9], ['EL CENTRO', 0.5, -1.5], ['PARQUE', 0, 4], ['MICROCENTRO', 6, -4.5], ['PASEO', 5, 3], ['EL PUERTO', 8, 6.45], ['ZONA INDUSTRIAL', 11, -1], ['BARRIO RESIDENCIAL', -4.6, -6.4], ['SALTOS', -10.9, -6.25], ['CASITAS', -8, 4], ['AEROPUERTO', -11, -2.2], ['LA COSTA', -4, 6.5], ['PLAYA OESTE', -13.6, 3.6], ['AUTOPISTA DEL SUR', -8, 3.15], ['EL LAGO', -2.5, -16.2], ['PUEBLO DEL VALLE', 2.9, -14.6], ['MIRADOR', 8.1, -17.9], ['EL BOSQUE', -9.5, -15.6], ['CAMPING', -10.7, -19], ['CERRO ALTO', 9.6, -16.6], ['VILLA OBRERA', -7.5, -2.6], ['RAMBLA', 12.6, 0.5], ['AUTOPISTA NORTE', -7, -7], ['ROJOS', -2, 2], ['AZULES', 2, -3], ['AMARILLOS', 9, -2], ['ROJOS', -7, -2], ['AZULES', -6, 4], ['AMARILLOS', 3, -9]]) {
     const kb = { ROJOS: 'rojo', AZULES: 'azul', AMARILLOS: 'amarillo' }[t], tt = kb ? t + ' · ' + { enemigo: 'ENEMIGOS', neutral: 'NEUTRALES', amigo: 'AMIGOS' }[actitud(kb)] : t;
     g.lineWidth = 4; g.strokeStyle = '#1d1b2e'; g.strokeText(tt, X(bi * P), Y(bj * P)); g.fillStyle = kb ? GANGS[kb].css : '#fff4e2'; g.fillText(tt, X(bi * P), Y(bj * P));
   }
@@ -6984,7 +6990,7 @@ function addAircraft(type, x, z, yaw) {
 function resetAircraft() {
   for (const a of aircraft) { a.x = a.home.x; a.z = a.home.z; a.yaw = a.home.yaw; a.y = hgt(a.x, a.z); a.pitch = a.roll = a.speed = a.vy = 0; placeAir(a); }
 }
-function initAirport() {   // pista larga al oeste, terminal grande al este, torre, dos hangares y helipuertos
+function initAirport(AP = apV.AP, RWX = apV.RWX) {   // pista larga al oeste, terminal grande al este, torre, dos hangares y helipuertos
   const g = new THREE.Group(), cx = (AP.x0 + AP.x1) / 2, cz = (AP.z0 + AP.z1) / 2, W = AP.x1 - AP.x0, D = AP.z1 - AP.z0;
   const flat = (w, d, col, x, z, y, tm) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), tm || mat(col)); m.rotation.x = -PI / 2; m.position.set(x, y, z); g.add(m); return m; };
   flat(W - 2, D - 2, 0x7a7680, cx, cz, 0.045, lam(concreteCv, 0xcac6ce, W / 6, D / 6));
@@ -7017,16 +7023,16 @@ function initAirport() {   // pista larga al oeste, terminal grande al este, tor
   const sp = new THREE.Mesh(poleGeo, mat(0x2b2838)); sp.position.set(-384, 2.1, -206); g.add(sp);
   const sock = new THREE.Mesh(new THREE.ConeGeometry(0.4, 2.2, 8, 1, true), mat(0xff7a2a)); sock.rotation.z = PI / 2; sock.position.set(-383, 4, -206); g.add(sock);
   armarAeropuertoNuevo(g);
-  scene.add(g);
-  addAircraft('linea', -298, -185, -PI / 2); addAircraft('linea', -298, -95, -PI / 2);   // en las mangas, con la trompa hacia la terminal
-  addAircraft('avioneta', -350, 100, 0); addAircraft('avioneta', -340, -172, PI / 2);   // los del norte, corridos al sur del parque
-  addAircraft('jet', -350, 126, 0); addAircraft('jet', -372, 128, 0);
-  addAircraft('biplano', -372, 104, 0); addAircraft('biplano', -362, -172, 0);
-  addAircraft('carga', -320, 113, PI / 2);
-  addAircraft('heli', -300, 22, 0); addAircraft('heli', -318, 22, 0);
+  g.position.x = APDX; scene.add(g);
+  addAircraft('linea', -298 + APDX, -185, -PI / 2); addAircraft('linea', -298 + APDX, -95, -PI / 2);   // en las mangas, con la trompa hacia la terminal
+  addAircraft('avioneta', -350 + APDX, 100, 0); addAircraft('avioneta', -340 + APDX, -172, PI / 2);   // los del norte, corridos al sur del parque
+  addAircraft('jet', -350 + APDX, 126, 0); addAircraft('jet', -372 + APDX, 128, 0);
+  addAircraft('biplano', -372 + APDX, 104, 0); addAircraft('biplano', -362 + APDX, -172, 0);
+  addAircraft('carga', -320 + APDX, 113, PI / 2);
+  addAircraft('heli', -300 + APDX, 22, 0); addAircraft('heli', -318 + APDX, 22, 0);
 }
 /* lo que se sumó al agrandar: luces de pista, hangar de carga, tanques, radar, vehículos de pista y el parque de saltos */
-function armarAeropuertoNuevo(g) {
+function armarAeropuertoNuevo(g, AP = apV.AP, RWX = apV.RWX, PARQUE = apV.PARQUE, RAMPAS = apV.RAMPAS) {
   const st = new THREE.Group(); g.add(st);
   const put = (m, x, y, z, ry) => { m.position.set(x, y, z); if (ry) m.rotation.y = ry; st.add(m); return m; };
   const flat = (w, d, m, x, z, y) => { const f = new THREE.Mesh(new THREE.PlaneGeometry(w, d), m); f.rotation.x = -PI / 2; f.position.set(x, y, z); st.add(f); return f; };
