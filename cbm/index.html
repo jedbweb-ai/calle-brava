@@ -351,7 +351,7 @@ body.menu-open #hud,body.menu-open #controls,body.menu-open #hint,body.menu-open
     <h2>La ciudad</h2>
     <div class="mapwrap"><canvas id="bigMap" width="800" height="640" aria-label="Mapa completo de la ciudad"></canvas>
       <div class="mapzoom"><button id="mapIn" aria-label="Acercar">+</button><button id="mapOut" aria-label="Alejar">−</button></div></div>
-    <span class="sub">Flecha rosa: vos · Naranja: autopistas · Azul: comisarías · Círculos: territorio de bandas · $ verde: negocios para robar · Cuadradito crema: casas y edificios para entrar · Toldo rojo: feria · $ grande: bancos · H hospital · M municipalidad · S supermercado · N nafta · ✚ iglesia · F cancha · Rueda, pellizco o + / − para acercar; arrastrá para moverte</span>
+    <span class="sub">Flecha rosa: vos · Naranja: autopistas · Azul: comisarías · Círculos: territorio de bandas · $ verde: negocios para robar · Cuadradito crema: casas y edificios para entrar · Toldo rojo: feria · T: estación de tren · $ grande: bancos · H hospital · M municipalidad · S supermercado · N nafta · ✚ iglesia · F cancha · Rueda, pellizco o + / − para acercar; arrastrá para moverte</span>
     <button id="mapClose" class="big">VOLVER</button>
   </div>
 </div>
@@ -1761,6 +1761,7 @@ function armarSierra() {
     if (Math.hypot(x - CIMA.x, z - CIMA.z) < 16) return false;
     if (x > -125 && x < -65 && z < -868 && distPoly(ARROYO, x, z) < 5) return false;
     const rc = rutaCerca(x, z); if (rc && rc.d < rc.hw + (rc.r.asf ? margen : 0.9)) return false;
+    if (cercaVia(x, z, margen + 3)) return false;   // debajo de la vía del tren no hay árboles
     return true;
   };
   for (let x = SHORE_W + 6; x < -150; x += 5.4) for (let z = ZN - HALF - 6; z > SHORE_N + 34; z -= 5.4) {   // el bosque: una grilla movida al azar
@@ -5186,6 +5187,7 @@ function drawMap() {
       const yN = (SHORE_N - player.z) * sc + cy; if (yN > 0) { mg.fillStyle = '#2f9fb3'; mg.fillRect(0, 0, S, yN); }
     }
   }
+  dibujarViaEn(mg, x => (x - player.x) * sc + cx, z => (z - player.z) * sc + cy, false);
   { // costas oeste y este
     const xw = (XW - HALF - player.x) * sc + cx, xs = (SHORE_W - player.x) * sc + cx, xe = (XE + HALF - player.x) * sc + cx, xq = (SHORE_E - player.x) * sc + cx;
     if (xw > 0) { mg.fillStyle = '#e9d3a0'; mg.fillRect(0, 0, xw, S); mg.fillStyle = '#2f9fb3'; mg.fillRect(0, 0, xs, S); }
@@ -5293,6 +5295,7 @@ function drawBigMap() {
   for (const k in GANGS) for (const Z of GANGS[k].zonas) { g.fillStyle = GANGS[k].css + '66'; g.beginPath(); g.arc(X(Z.x), Y(Z.z), Z.r / P * c, 0, PI * 2); g.fill(); }
   for (const s of STATIONS) { g.fillStyle = '#3b6aff'; g.strokeStyle = '#fff4e2'; g.lineWidth = 2; g.fillRect(X(s.x) - 7, Y(s.z) - 9, 14, 12); g.strokeRect(X(s.x) - 7, Y(s.z) - 9, 14, 12); }
   g.font = '900 15px "Arial Black", Impact, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+  dibujarViaEn(g, X, Y, true);
   for (const [t, bi, bj] of [['LA LOMA', 0.5, -11.9], ['EL CENTRO', 0.5, -1.5], ['PARQUE', 0, 4], ['MICROCENTRO', 6, -4.5], ['PASEO', 5, 3], ['EL PUERTO', 8, 6.45], ['ZONA INDUSTRIAL', 11, -1], ['BARRIO RESIDENCIAL', -4.6, -6.4], ['SALTOS', -10.9, -6.25], ['CASITAS', -8, 4], ['AEROPUERTO', -11, -2.2], ['LA COSTA', -4, 6.5], ['PLAYA OESTE', -13.6, 3.6], ['AUTOPISTA DEL SUR', -8, 3.15], ['EL LAGO', -2.5, -16.2], ['PUEBLO DEL VALLE', 2.9, -14.6], ['MIRADOR', 8.1, -17.9], ['EL BOSQUE', -9.5, -15.6], ['CAMPING', -10.7, -19], ['CERRO ALTO', 9.6, -16.6], ['VILLA OBRERA', -7.5, -2.6], ['RAMBLA', 12.6, 0.5], ['AUTOPISTA NORTE', -7, -7], ['ROJOS', -2, 2], ['AZULES', 2, -3], ['AMARILLOS', 9, -2], ['ROJOS', -7, -2], ['AZULES', -6, 4], ['AMARILLOS', 3, -9]]) {
     const kb = { ROJOS: 'rojo', AZULES: 'azul', AMARILLOS: 'amarillo' }[t], tt = kb ? t + ' · ' + { enemigo: 'ENEMIGOS', neutral: 'NEUTRALES', amigo: 'AMIGOS' }[actitud(kb)] : t;
     g.lineWidth = 4; g.strokeStyle = '#1d1b2e'; g.strokeText(tt, X(bi * P), Y(bj * P)); g.fillStyle = kb ? GANGS[kb].css : '#fff4e2'; g.fillText(tt, X(bi * P), Y(bj * P));
@@ -10078,7 +10081,7 @@ const menuEl = document.getElementById('menu'), overEl = document.getElementById
 function startGame() {
   setCorrer(false); quitarTabla(player); tablaHintT = 0;
   reloj = 0;   // cada partida arranca de día (salvo con "De noche" prendido)
-  player.nivel = 0;
+  player.nivel = 0; player.tren = player.anden = null;
   initAudio(); closeRoom();
   if (player.pas) bajarPas(); if (player.pasA) bajarPasA(true);
   if (player.car) { unseat(player.car); player.car = null; }
@@ -10158,6 +10161,7 @@ function updatePlayer(dt) {
   }
   if (player.pas && pasUpdate()) return;
   if (player.pasA && pasAUpdate()) return;
+  if (player.tren || player.anden) { trenJugador(dt); return; }
   if (player.air) {
     setTurnMode(false); player.vf = player.vs = 0;
     const a = player.air, S = AIR[a.type], alt = a.y - hgt(a.x, a.z);
@@ -10242,7 +10246,7 @@ function updatePlayer(dt) {
     for (const a of aircraft) { const d = Math.hypot(a.x - player.x, a.z - player.z); if (d < nad && a.y - hgt(a.x, a.z) < 0.5) { nad = d; na = a; } }
     let nearBiz = null;
     for (const s of bizSpots) if (Math.hypot(s.x - player.x, s.z - player.z) < 2.6) nearBiz = s;
-    const cm = ctxMision(), cf = !cm && !nearShop && !nearBiz ? ctxFeria() : null;
+    const cm = ctxMision() || ctxTren(), cf = !cm && !nearShop && !nearBiz ? ctxFeria() : null;
     if (cm) setCtx(cm[0], cm[1]);
     else if (nt && !SK && (ntd < 1.3 || !(nearShop || nearBiz || cf))) setCtx('SUBIRTE AL ' + TABLA[nt.key].n, () => subirTabla(nt));   // pegado a la tabla gana la tabla; si no, la puerta
     else if (nearShop) setCtx('ENTRAR A LA ARMERÍA', openShop);
@@ -10422,6 +10426,225 @@ function updateWorld(dt) {
   for (const k of pickups) { k.t += dt; k.holder.position.y = (TABLA[k.key] ? 0.12 : 0.3) + Math.sin(k.t * 3) * 0.08; k.holder.rotation.y += dt * 1.5; }
 }
 
+/* ---------- el tren elevado (12/12/2026): una vía sobre pilares que cruza la sierra y la ciudad, 5 estaciones y dos formaciones ----------
+   VIA_W = por dónde pasa (x, z, radio de la curva); VIA = puntos cada 2 m con su altura; ESTACIONES; trenes. El jugador sube al andén
+   desde la entrada de la calle (player.anden), el tren lo levanta al parar (player.tren) y se baja en cualquier estación. */
+const TREN_ALTO = 10, TREN_PASO = 2, TREN_VAGON = 14.2, TREN_VEL = 21;
+const VIA_W = [[-432, -1130, 0], [-432, 288, 16], [240, 288, 16], [240, 48, 16], [384, 48, 16], [384, -650, 70], [588, -745, 70], [594, -900, 90], [540, -1130, 0]];
+const VIA = (() => {
+  const W = VIA_W, raw = [[W[0][0], W[0][1], 0]]; let prev = [W[0][0], W[0][1]];
+  for (let k = 1; k < W.length - 1; k++) {
+    const [bx, bz, r] = W[k], [ax, az] = prev, [cx, cz] = W[k + 1];
+    let d1x = bx - ax, d1z = bz - az; const l1 = Math.hypot(d1x, d1z); d1x /= l1; d1z /= l1;
+    let d2x = cx - bx, d2z = cz - bz; const l2 = Math.hypot(d2x, d2z); d2x /= l2; d2z /= l2;
+    const ang = Math.acos(clamp(d1x * d2x + d1z * d2z, -1, 1)), t = r * Math.tan(ang / 2), sg = Math.sign(d1x * d2z - d1z * d2x) || 1;
+    const p1x = bx - d1x * t, p1z = bz - d1z * t, ox = p1x - d1z * sg * r, oz = p1z + d1x * sg * r, a0 = Math.atan2(p1z - oz, p1x - ox), n = Math.max(2, Math.ceil(r * ang / 1.5));
+    raw.push([p1x, p1z, 0]);
+    for (let q = 1; q <= n; q++) { const a = a0 + sg * ang * q / n; raw.push([ox + Math.cos(a) * r, oz + Math.sin(a) * r, r]); }
+    prev = [bx + d2x * t, bz + d2z * t];
+  }
+  raw.push([W[W.length - 1][0], W[W.length - 1][1], 0]);
+  const out = []; let need = 0;   // puntos cada TREN_PASO metros
+  for (let k = 1; k < raw.length; k++) {
+    const [ax, az] = raw[k - 1], [bx, bz, r] = raw[k], L = Math.hypot(bx - ax, bz - az); let d = need;
+    while (d <= L) { const u = d / L; out.push({ x: ax + (bx - ax) * u, z: az + (bz - az) * u, r, y: TREN_ALTO }); d += TREN_PASO; }
+    need = d - L;
+  }
+  for (let i = 0; i < out.length; i++) { const a = out[Math.max(0, i - 1)], b = out[Math.min(out.length - 1, i + 1)], L = Math.hypot(b.x - a.x, b.z - a.z) || 1; out[i].tx = (b.x - a.x) / L; out[i].tz = (b.z - a.z) / L; }
+  for (let i = out.length - 1; i >= 0; i--) { const cap = out[i].r && out[i].r < 30 ? 9 : TREN_VEL; out[i].vm = i === out.length - 1 ? cap : Math.min(cap, Math.sqrt(out[i + 1].vm * out[i + 1].vm + 2 * 2 * TREN_PASO)); }   // frena antes de las curvas cerradas
+  return out;
+})();
+const VIA_L = (VIA.length - 1) * TREN_PASO, VIA_SIERRA = VIA.filter(p => p.z < ZN - HALF + 20);
+function cercaVia(x, z, r) { const r2 = r * r; for (const p of VIA_SIERRA) { const dx = p.x - x, dz = p.z - z; if (dx * dx + dz * dz < r2) return true; } return false; }
+function viaEn(s, o) {   // punto de la vía a `s` metros del arranque
+  const f = clamp(s / TREN_PASO, 0, VIA.length - 1.001), i = Math.floor(f), u = f - i, a = VIA[i], b = VIA[i + 1];
+  o.x = a.x + (b.x - a.x) * u; o.y = a.y + (b.y - a.y) * u; o.z = a.z + (b.z - a.z) * u; o.tx = a.tx + (b.tx - a.tx) * u; o.tz = a.tz + (b.tz - a.tz) * u; o.dy = (b.y - a.y) / TREN_PASO; return o;
+}
+/* lado: 1 = andén a la izquierda del sentido de marcha, -1 = a la derecha */
+const ESTACIONES = [{ n: 'EL BOSQUE', x: -432, z: -760, lado: 1 }, { n: 'AEROPUERTO', x: -432, z: -120, lado: -1 }, { n: 'LA COSTA', x: -24, z: 288, lado: 1 }, { n: 'MICROCENTRO', x: 384, z: -216, lado: 1 }, { n: 'CERRO ALTO', x: 592, z: -820, lado: 1 }];
+for (const E of ESTACIONES) { let m = 1e9; VIA.forEach((p, i) => { const d = Math.hypot(p.x - E.x, p.z - E.z); if (d < m) { m = d; E.i = i; } }); E.s = E.i * TREN_PASO; E.para = E.s + TREN_VAGON; }
+const trenes = [], trenTmp = {};
+function armarTren() {
+  /* alturas: 10 m sobre la calle; en la loma y la sierra sigue el terreno suavizado, y queda plana en las estaciones */
+  const n = VIA.length, base = VIA.map(p => Math.max(0, hgt(p.x, p.z)));
+  const media = (a, w) => { const pre = [0]; for (const v of a) pre.push(pre[pre.length - 1] + v); return a.map((_, i) => { const i0 = Math.max(0, i - w), i1 = Math.min(n - 1, i + w); return (pre[i1 + 1] - pre[i0]) / (i1 - i0 + 1); }); };
+  let y = media(media(base, 70), 30).map(v => v + TREN_ALTO);
+  y = y.map((v, i) => { let m = 0; for (let k = Math.max(0, i - 6); k <= Math.min(n - 1, i + 6); k++) m = Math.max(m, base[k]); return Math.max(v, m + 6); });
+  for (const E of ESTACIONES) { let m = 0; for (let k = -26; k <= 26; k++) if (y[E.i + k] !== undefined) m = Math.max(m, y[E.i + k]); for (let k = -26; k <= 26; k++) if (y[E.i + k] !== undefined) y[E.i + k] = m; }
+  y = media(y, 5); VIA.forEach((p, i) => p.y = y[i]);
+  const lat = (p, w, dy) => [p.x + p.tz * w, p.y + dy, p.z - p.tx * w];   // w > 0 = a la izquierda del sentido de marcha
+  /* la vía: balasto con durmientes y rieles pintados arriba, viga de hormigón abajo */
+  const [c, g] = cv(64, 64); g.fillStyle = '#5a5560'; g.fillRect(0, 0, 64, 64);
+  for (let k = 0; k < 90; k++) { g.fillStyle = k % 2 ? '#6a6570' : '#4c4852'; g.fillRect((k * 37) % 64, (k * 53) % 64, 2, 2); }
+  g.fillStyle = '#3a2f2a'; for (const yy of [6, 38]) g.fillRect(8, yy, 48, 12);
+  g.fillStyle = '#c9ced6'; for (const xx of [17, 44]) g.fillRect(xx, 0, 3, 64);
+  const tex = new THREE.CanvasTexture(c); tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  const topM = new THREE.MeshLambertMaterial({ map: tex, side: THREE.DoubleSide }), vigaM = new THREE.MeshLambertMaterial({ color: 0x9a96a0, side: THREE.DoubleSide }), pilarM = mat(0x8a8690);
+  const raiz = new THREE.Group(), CH = 80, enCruce = p => Math.abs(p.x - Math.round(p.x / P) * P) < 12 && Math.abs(p.z - Math.round(p.z / P) * P) < 12;
+  let desde = 99;
+  for (let i0 = 0; i0 < n - 1; i0 += CH) {
+    const i1 = Math.min(n - 1, i0 + CH), top = [], uv = [], viga = [], pil = new THREE.Group();
+    const quad = (arr, a, b, c2, d) => arr.push(...a, ...b, ...c2, ...a, ...c2, ...d);
+    for (let i = i0; i < i1; i++) {
+      const p = VIA[i], q = VIA[i + 1], v0 = i * TREN_PASO / 2, v1 = v0 + TREN_PASO / 2;
+      quad(top, lat(p, 1.7, 0), lat(p, -1.7, 0), lat(q, -1.7, 0), lat(q, 1.7, 0)); uv.push(0, v0, 1, v0, 1, v1, 0, v0, 1, v1, 0, v1);
+      quad(viga, lat(p, 1.7, 0), lat(q, 1.7, 0), lat(q, 1.3, -0.8), lat(p, 1.3, -0.8)); quad(viga, lat(p, -1.7, 0), lat(q, -1.7, 0), lat(q, -1.3, -0.8), lat(p, -1.3, -0.8));
+      quad(viga, lat(p, 1.3, -0.8), lat(q, 1.3, -0.8), lat(q, -1.3, -0.8), lat(p, -1.3, -0.8));
+      desde += TREN_PASO;
+      if (desde < 16 || (p.r && p.r < 30)) continue;
+      const ciudad = p.z > ZN - HALF && p.x > XW - HALF && p.x < XE + HALF, ry = Math.atan2(p.tx, p.tz);
+      if (ciudad) {
+        if (enCruce(p) || Math.abs(p.z - AU.z) < 15) continue;
+        const viga2 = box(10.2, 0.8, 1, pilarM); viga2.position.set(p.x, p.y - 1.2, p.z); viga2.rotation.y = ry; pil.add(viga2);
+        for (const w of [-4.8, 4.8]) { const [lx, , lz] = lat(p, w, 0), g0 = hgt(lx, lz), h = p.y - 1.6 - g0; const l = box(0.6, h, 0.6, pilarM); l.position.set(lx, g0 + h / 2, lz); l.rotation.y = ry; pil.add(l); }
+      } else {
+        const rc = rutaCerca(p.x, p.z); if (rc && rc.d < rc.hw + 2.5) continue;
+        const g0 = Math.min(hgt(p.x, p.z), 0) - 3 + Math.max(0, hgt(p.x, p.z)), h = p.y - 0.8 - g0; const l = box(1.3, h, 1.3, pilarM); l.position.set(p.x, g0 + h / 2, p.z); l.rotation.y = ry; pil.add(l);
+        const cab = box(3, 0.5, 1.6, pilarM); cab.position.set(p.x, p.y - 1.05, p.z); cab.rotation.y = ry; pil.add(cab);
+      }
+      desde = 0;
+    }
+    const gt = new THREE.BufferGeometry(); gt.setAttribute('position', new THREE.Float32BufferAttribute(top, 3)); gt.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); gt.computeVertexNormals();
+    const gv = new THREE.BufferGeometry(); gv.setAttribute('position', new THREE.Float32BufferAttribute(viga, 3)); gv.computeVertexNormals();
+    for (const geo of [gt, gv]) { const nn = geo.attributes.normal; for (let k = 0; k < nn.count; k++) if (geo === gt && nn.getY(k) < 0) nn.setXYZ(k, -nn.getX(k), -nn.getY(k), -nn.getZ(k)); }
+    raiz.add(new THREE.Mesh(gt, topM), new THREE.Mesh(gv, vigaM));
+    if (pil.children.length) { raiz.add(pil); fusionarGrupo(pil); }
+  }
+  /* estaciones: andén techado al costado de la vía, escalera hasta la vereda y el cartel de la entrada */
+  const andenM = mat(0xd9d4cc), techoM = mat(0xc8442e), hierroM = mat(0x3a3a44), bordeM = mat(0xffc93c);
+  for (const E of ESTACIONES) {
+    const p = VIA[E.i], L = E.lado, G = new THREE.Group(), ry = Math.atan2(p.tx, p.tz), yA = p.y + 1.1;
+    const en = (a, w, yy) => [p.x + p.tx * a + p.tz * w * L, yy, p.z + p.tz * a - p.tx * w * L];   // a = a lo largo de la vía, w = hacia el lado del andén
+    const pon = (m, a, w, yy, rx) => { const [x, y2, z] = en(a, w, yy); m.position.set(x, y2, z); m.rotation.order = 'YXZ'; m.rotation.y = ry; if (rx) m.rotation.x = rx; G.add(m); return m; };
+    pon(box(3.6, 0.4, 44, andenM), 0, 3.6, yA - 0.2); pon(box(0.3, 0.42, 44, bordeM), 0, 1.95, yA - 0.2);
+    pon(box(4.2, 0.25, 34, techoM), 0, 3.7, yA + 3.4); pon(box(0.12, 1, 44, hierroM), 0, 5.4, yA + 0.5);
+    for (const a of [-15, -5, 5, 15]) pon(box(0.25, 3.4, 0.25, hierroM), a, 5.1, yA + 1.7);
+    for (const a of [-12, 12]) { const [lx, , lz] = en(a, 4.8, 0), g0 = hgt(lx, lz), h = yA - 0.4 - g0; pon(box(0.7, h, 0.7, pilarM), a, 4.8, g0 + h / 2); }
+    for (const sg of [1, -1]) { const s2 = new THREE.Mesh(new THREE.PlaneGeometry(9, 2), new THREE.MeshBasicMaterial({ map: signTexture(E.n) })); pon(s2, 0, 3.7 + sg * 0.02, yA + 2.5); s2.rotation.y = ry + (sg * L > 0 ? -PI / 2 : PI / 2); }
+    /* la escalera baja pegada al andén, hacia atrás */
+    const pie0 = en(-12, 6.6, 0), gPie = hgt(pie0[0], pie0[2]), H = yA - gPie, Ls = H * 1.35, aTop = -4, aPie = aTop - Ls;
+    pon(box(2.2, 0.3, 3, andenM), aTop + 1.5, 6.4, yA - 0.15);
+    pon(box(1.9, 0.35, Math.hypot(Ls, H), andenM), (aTop + aPie) / 2, 6.4, gPie + H / 2 - 0.1, Math.atan2(H, Ls) * (1));
+    for (const w of [5.45, 7.35]) pon(box(0.08, 0.9, Math.hypot(Ls, H), hierroM), (aTop + aPie) / 2, w, gPie + H / 2 + 0.6, Math.atan2(H, Ls));
+    const [ex, , ez] = en(aPie - 1.4, 6.4, 0); E.ex = ex; E.ez = ez; E.ey = hgt(ex, ez);
+    const [qx, , qz] = en(0, 3.7, 0); E.px = qx; E.pz = qz; E.py = yA; E.yaw = Math.atan2(-p.tz * -L, p.tx * -L);
+    const [tx2, , tz2] = en(aPie - 1.4, 8, 0), gT = hgt(tx2, tz2);
+    const poste = box(0.25, 3.6, 0.25, hierroM); poste.position.set(tx2, gT + 1.8, tz2); G.add(poste);
+    for (const sg of [0, PI]) { const s3 = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 0.9), new THREE.MeshBasicMaterial({ map: signTexture('TREN') })); s3.position.set(tx2, gT + 3.2, tz2); s3.rotation.y = ry + PI / 2 + sg; s3.translateZ(0.14); G.add(s3); }
+    const disco = new THREE.Mesh(new THREE.CircleGeometry(1.3, 20), basic(0xffc93c)); disco.rotation.x = -PI / 2; disco.position.set(ex, E.ey + 0.09, ez); G.add(disco);
+    raiz.add(G);
+  }
+  scene.add(raiz);
+  /* dos formaciones de tres vagones */
+  const rojo = mat(0xc8442e), crema = mat(0xf2ead8), vidrio = mat(0x26303f), oscuro = mat(0x2b2838), faro = basic(0xfff2c0);
+  for (let k = 0; k < 2; k++) {
+    const t = { g: new THREE.Group(), vag: [], s: 0, v: 0, next: 0, wait: 0, en: null, pausa: k ? 0.01 : 115, clac: 0 };
+    for (let q = 0; q < 3; q++) {
+      const V = new THREE.Group(), m = new THREE.Group(); V.rotation.order = 'YXZ'; V.add(m);
+      const add = (b, x, y2, z) => { b.position.set(x, y2, z); m.add(b); };
+      add(box(2.9, 1.25, 13.4, rojo), 0, 1.05, 0); add(box(2.86, 1.05, 13.4, vidrio), 0, 2.2, 0); add(box(2.9, 0.5, 13.4, crema), 0, 2.95, 0); add(box(2.5, 0.25, 12.6, crema), 0, 3.3, 0);
+      for (let w = -5; w <= 5; w += 2.5) for (const sx of [-1.44, 1.44]) add(box(0.06, 1.05, 0.35, crema), sx, 2.2, w);
+      for (const sx of [-1.46, 1.46]) for (const w of [-3.6, 3.6]) add(box(0.05, 2.1, 1.3, crema), sx, 1.55, w);
+      for (const w of [-4.4, 4.4]) add(box(2.3, 0.5, 2.4, oscuro), 0, 0.27, w);
+      if (q === 0) { add(box(2.92, 1.1, 0.1, crema), 0, 1.1, 6.72); for (const sx of [-0.9, 0.9]) add(box(0.4, 0.3, 0.1, faro), sx, 1.0, 6.78); }
+      fusionarGrupo(m); t.g.add(V); t.vag.push(V);
+    }
+    t.g.visible = false; scene.add(t.g); trenes.push(t);
+  }
+  VIA.listo = true;
+}
+function ponerTren(t) {
+  for (let q = 0; q < 3; q++) { const o = viaEn(t.s - q * TREN_VAGON, trenTmp), V = t.vag[q]; V.position.set(o.x, o.y + 0.02, o.z); V.rotation.y = Math.atan2(o.tx, o.tz); V.rotation.x = -Math.atan(o.dy); V.visible = t.s - q * TREN_VAGON > 1; }
+}
+function updateTren(dt) {
+  if (!VIA.listo) return;
+  for (const t of trenes) {
+    if (t.pausa > 0) { t.pausa -= dt; if (t.pausa > 0) continue; t.s = 2; t.v = 12; t.next = 0; t.wait = 0; t.en = null; t.g.visible = true; }
+    const E = ESTACIONES[t.next];
+    if (t.wait > 0) { t.wait -= dt; if (t.wait <= 0) { t.en = null; t.next++; trenSonido(t, 'bocina'); } }
+    else {
+      let vt = VIA[Math.min(VIA.length - 1, Math.round(t.s / TREN_PASO))].vm;
+      if (E) { const d = E.para - t.s; vt = Math.min(vt, Math.sqrt(2 * 1.7 * Math.max(0, d)) + 0.35); if (d < 0.5) { t.v = 0; t.wait = 10; t.en = t.next; vt = 0; trenSonido(t, 'freno'); } }
+      t.v = Math.min(vt, t.v + 1.5 * dt); t.s += t.v * dt;
+      if (t.s >= VIA_L - 1) { t.pausa = 22; t.g.visible = false; if (player.tren === t) bajarTren(ESTACIONES[ESTACIONES.length - 1]); continue; }
+      t.clac -= dt * t.v; if (t.clac <= 0) { t.clac = 11; trenSonido(t, 'clac'); }
+    }
+    ponerTren(t);
+  }
+}
+function trenSonido(t, que) {
+  if (!ac || !settings.sound || state !== 'play') return;
+  const o = viaEn(t.s - TREN_VAGON, trenTmp), d = player.tren === t ? 0 : Math.hypot(o.x - player.x, o.z - player.z), vol = clamp(1 - d / 90, 0, 1);
+  if (vol <= 0.02) return;
+  if (que === 'bocina') { tone('square', 330, 320, 0.5, 0.05 * vol); tone('square', 415, 400, 0.5, 0.04 * vol); }
+  else if (que === 'freno') noise(2600, 0.5, 0.05 * vol, 'bandpass');
+  else { noise(220, 0.07, 0.11 * vol); noise(220, 0.07, 0.09 * vol, 'lowpass', 0.13); }
+}
+/* el jugador y el tren */
+const trenEspera = k => {   // segundos que faltan para que pare un tren en la estación k
+  let m = 1e9; const E = ESTACIONES[k];
+  for (const t of trenes) {
+    let e;
+    if (t.pausa > 0) e = t.pausa + E.para / 17 + 10 * k;
+    else if (t.next < k || (t.next === k && t.en === null)) e = (E.para - t.s) / 17 + 10 * (k - t.next) + (t.wait > 0 ? t.wait : 0);
+    else if (t.en === k) e = 0;
+    else e = (VIA_L - t.s) / 17 + 10 * (ESTACIONES.length - t.next) + 22 + E.para / 17 + 10 * k;
+    m = Math.min(m, e);
+  }
+  return Math.max(0, Math.round(m));
+};
+function subirAnden(E) {
+  if (state !== 'play' || player.car || player.air || player.down) return;
+  bajarTabla(true); player.attack = null; player.walking = false; player.vf = player.vs = 0; input.fwd = false;
+  player.anden = E; player.bajaEn = false; sfx('pick'); pop('ANDÉN DE ' + E.n, E.px, E.py + 2.6 - hgt(E.px, E.pz), E.pz, 'got');
+}
+function bajarTren(E) {   // a la vereda, al pie de la escalera de esa estación
+  const r = player.rig; player.tren = null; player.anden = null; player.bajaEn = false; player.nivel = 0; player.y = 0;
+  player.x = E.ex; player.z = E.ez; clampWalk(player); r.g.visible = true; r.g.position.set(player.x, yDe(player), player.z); sfx('pick'); showZone('ESTACIÓN ' + E.n);
+}
+function trenJugador(dt) {   // parado en el andén o viajando: no camina
+  const r = player.rig; setTurnMode(false); player.vf = player.vs = 0; player.walking = false;
+  if (player.anden) {
+    const E = player.anden; player.x = E.px; player.z = E.pz; player.nivel = 2; player.y = E.py;
+    r.g.visible = true; r.g.position.set(E.px, E.py, E.pz); r.g.rotation.y = player.aim; walkPose(r, 0, 0); r.body.rotation.set(0, 0, 0);
+    const k = ESTACIONES.indexOf(E), t = trenes.find(q => q.en === k && q.wait > 0.6 && !q.pausa);
+    if (t && k < ESTACIONES.length - 1) { player.tren = t; player.anden = null; r.g.visible = false; sfx('pick'); pop('¡ARRIBA!', E.px, 3, E.pz, 'got'); return; }
+    setCtx('BAJAR DEL ANDÉN', () => bajarTren(E));
+    const f = trenEspera(k), tx = k === ESTACIONES.length - 1 ? 'ESTACIÓN ' + E.n + ' · FIN DEL RECORRIDO: ACÁ NO SE SUBE' : 'ESTACIÓN ' + E.n + (f > 0 ? ' · EL TREN LLEGA EN ' + f + ' S' : ' · ¡LLEGÓ EL TREN!');
+    if (hintEl.textContent !== tx) hintEl.textContent = tx; hintEl.hidden = false; return;
+  }
+  const t = player.tren, o = viaEn(t.s - TREN_VAGON, trenTmp);
+  player.x = o.x; player.z = o.z; player.nivel = 2; player.y = o.y; player.aim = Math.atan2(-o.tx, -o.tz); player.yaw = player.aim; r.g.visible = false;
+  const prox = ESTACIONES[t.next], ult = ESTACIONES.length - 1;
+  if (t.en !== null) {
+    const E = ESTACIONES[t.en];
+    if (player.bajaEn || t.en === ult) { bajarTren(E); if (t.en === ult) pop('FIN DEL RECORRIDO', player.x, 2.6, player.z, 'got'); return; }
+    setCtx('BAJAR EN ' + E.n, () => bajarTren(E));
+  } else setCtx(player.bajaEn ? 'SEGUIR DE LARGO' : 'BAJAR EN LA PRÓXIMA', () => { player.bajaEn = !player.bajaEn; sfx('clank'); });
+  const tx = t.en !== null ? 'ESTACIÓN ' + ESTACIONES[t.en].n : 'TREN · ' + Math.round(t.v * 3.6) + ' KM/H · PRÓXIMA: ' + (prox ? prox.n : '—') + (player.bajaEn ? ' (TE BAJÁS)' : '');
+  if (hintEl.textContent !== tx) hintEl.textContent = tx; hintEl.hidden = false;
+}
+function ctxTren() {   // al pie de la escalera de una estación
+  for (const E of ESTACIONES) if (E.ex !== undefined && Math.abs(E.ex - player.x) < 2.6 && Math.abs(E.ez - player.z) < 2.6 && !player.nivel) return ['SUBIR AL ANDÉN · ' + E.n, () => subirAnden(E)];
+  return null;
+}
+function dibujarViaEn(g, X, Y, grande) {   // la vía y las estaciones en un mapa
+  g.save(); g.lineJoin = 'round';
+  for (const [col, w, dash] of [['#1d1b2e', grande ? 5 : 4, []], ['#fff4e2', grande ? 2 : 1.6, [6, 5]]]) {
+    g.strokeStyle = col; g.lineWidth = w; g.setLineDash(dash); g.beginPath();
+    for (let i = 0; i < VIA.length; i += 4) { const p = VIA[i]; if (i) g.lineTo(X(p.x), Y(p.z)); else g.moveTo(X(p.x), Y(p.z)); }
+    g.stroke();
+  }
+  g.setLineDash([]);
+  for (const E of ESTACIONES) { const x = X(E.x), y = Y(E.z), r = grande ? 7 : 6; g.fillStyle = '#fff4e2'; g.strokeStyle = '#1d1b2e'; g.lineWidth = 2; g.fillRect(x - r, y - r, r * 2, r * 2); g.strokeRect(x - r, y - r, r * 2, r * 2); g.fillStyle = '#c8442e'; g.font = '900 ' + (grande ? 12 : 10) + 'px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('T', x, y + 0.5); }
+  if (!grande) for (const t of trenes) if (!(t.pausa > 0)) for (let q = 0; q < 3; q++) { const o = viaEn(t.s - q * TREN_VAGON, trenTmp); g.fillStyle = '#c8442e'; g.beginPath(); g.arc(X(o.x), Y(o.z), 3, 0, PI * 2); g.fill(); }
+  g.restore();
+}
+function trenNet(a) {   // CBM: el invitado copia los trenes del anfitrión
+  a.forEach((d, k) => { const t = trenes[k]; if (!t || !Array.isArray(d)) return; const [s, v, w, nx, en, pa] = d; if (![s, v, w, nx, en, pa].every(q => typeof q === 'number' && isFinite(q))) return;
+    if (Math.abs(t.s - s) > 5 || (pa > 0) !== (t.pausa > 0)) { t.s = s; t.pausa = pa; t.g.visible = !(pa > 0); } t.v = v; t.wait = w; t.next = nx; t.en = en < 0 ? null : en; });
+}
+
 const aimEl = document.getElementById('aim'), aimV = new THREE.Vector3();
 function drawAim() {   // the crosshair sits where a shot (or a swing) straight ahead would land
   const show = (onFootNow() || (player.car && player.gun && state === 'play')) && !player.down;
@@ -10538,7 +10761,7 @@ function netUpdate(dt) {
     netEnviar({ t: 's', x: r2(c ? c.x : player.x), z: r2(c ? c.z : player.z), y: r2(c ? c.g.position.y : yDe(player) + (player.sk ? player.sk.alto || 0 : 0)), yaw: Math.round((c ? c.th : player.yaw) * 1000) / 1000,
       v: r2(Math.hypot(player.vf, player.vs)) * (player.vf < -0.3 ? -1 : 1), car: c ? (net.host ? c.nid || (c.nid = ++net.sec) : c.net || -1) : 0,
       cp: c ? [r2(c.g.rotation.x), r2(c.g.rotation.z), r2(c.speed), Math.round(100 * c.hp / c.maxHp)] : 0, nv: player.nivel ? 1 : 0,
-      fuera: state === 'inside' || state === 'shop' ? 1 : 0, air: player.air ? [aircraft.indexOf(player.air), r2(player.air.x), r2(player.air.y), r2(player.air.z), Math.round(player.air.yaw * 1000) / 1000, r2(player.air.pitch), r2(player.air.roll), r2(player.air.speed)] : 0, pasA: player.pasA ? aircraft.indexOf(player.pasA) + 1 : 0, sk: player.sk && !c ? [player.sk.tipo, player.sk.col, trucoN(player.sk), player.sk.aire ? 1 : 0] : 0, dn: player.down ? 1 : 0, sh: shootPose > 0 && player.gun ? 1 : 0, pas: player.pas ? (net.host ? player.pas.nid : player.pas.net) || 0 : 0 });
+      fuera: state === 'inside' || state === 'shop' || player.tren ? 1 : 0, air: player.air ? [aircraft.indexOf(player.air), r2(player.air.x), r2(player.air.y), r2(player.air.z), Math.round(player.air.yaw * 1000) / 1000, r2(player.air.pitch), r2(player.air.roll), r2(player.air.speed)] : 0, pasA: player.pasA ? aircraft.indexOf(player.pasA) + 1 : 0, sk: player.sk && !c ? [player.sk.tipo, player.sk.col, trucoN(player.sk), player.sk.aire ? 1 : 0] : 0, dn: player.down ? 1 : 0, sh: shootPose > 0 && player.gun ? 1 : 0, pas: player.pas ? (net.host ? player.pas.nid : player.pas.net) || 0 : 0 });
     for (const b of bullets) if (!b.env) { b.env = 1; if (Math.hypot(b.x - otro.x, b.z - otro.z) < 130) netEnviar({ t: 'bala', x: r2(b.x), z: r2(b.z), fx: r2(b.fx), fz: r2(b.fz), k: b.enemy ? 1 : b.npc ? 2 : 0, ya: b.ya == null ? null : r2(b.ya) }); }
   }
   if (otro.inv > 0) otro.inv -= dt;
@@ -10743,7 +10966,7 @@ function netPosePed(p) {
 }
 function netMundoEnviar() {
   const gx = otro.s ? otro.s.x : otro.x, gz = otro.s ? otro.s.z : otro.z;
-  const m = { t: 'w', p: [], q: [], c: [], cq: [], k: [], w: [wanted.level, wanted.seen ? 1 : 0, Math.ceil(wanted.unseen), n2(wanted.pending)], nk: n3(nocheK) };
+  const m = { t: 'w', p: [], q: [], c: [], cq: [], k: [], w: [wanted.level, wanted.seen ? 1 : 0, Math.ceil(wanted.unseen), n2(wanted.pending)], nk: n3(nocheK), tr: trenes.map(t => [n2(t.s), n2(t.v), n2(Math.max(0, t.wait)), t.next, t.en === null ? -1 : t.en, n2(Math.max(0, t.pausa))]) };
   let pd = null, cd = null; const sp = new Map(), sc = new Map();
   for (const p of peds) {
     if (Math.hypot(p.x - gx, p.z - gz) > 95) continue;
@@ -10909,7 +11132,7 @@ function netMundo(m) {
       else if (wanted.level === 0 && antes > 0 && state === 'play') showZone('¡LOS PERDIERON!');
     }
   }
-  if (typeof m.nk === 'number') net.nk = m.nk;
+  if (typeof m.nk === 'number') net.nk = m.nk; if (Array.isArray(m.tr)) trenNet(m.tr);
 }
 function netDeAnfitrion(m) {
   if (m.t === 'av') { netAviones(m); return; }
@@ -10997,7 +11220,7 @@ function frame(now) {
   }
   carHintT -= dt; pasHintT -= dt;
   if (state === 'play' || state === 'menu' || state === 'over') {
-    updatePlayer(dt); updatePeds(dt); updateCars(dt); updateProps(dt); updateDebris(dt); updateBullets(dt); updateExplosivos(dt); updateAir(dt);
+    updateTren(dt); updatePlayer(dt); updatePeds(dt); updateCars(dt); updateProps(dt); updateDebris(dt); updateBullets(dt); updateExplosivos(dt); updateAir(dt);
     if (state === 'play' && !inv) { updateGangs(dt); updatePolice(dt); updateHeli(dt); }
     if (!inv) { maybeChallenge(dt); updateChallenge(dt); updateRace(dt); }
     if (state === 'play' && !inv) { updateJob(dt); drawJob(); updateMedics(dt); updateIncidentes(dt); updateMision(dt); drawMision(); }
@@ -11010,14 +11233,14 @@ function frame(now) {
   const drive = !!player.car, air = player.air || player.pasA;
   camYaw = angLerp(camYaw, drive || air ? player.yaw : player.aim, Math.min(1, dt * (air ? 3 : drive ? 4 : 16)));
   updateLook(dt);
-  const viewYaw = camYaw + camLook, cfx = -Math.sin(viewYaw), cfz = -Math.cos(viewYaw), back = air ? AIR[air.type].back : drive || player.pas ? 9.5 : 7.2;
+  const viewYaw = camYaw + camLook, cfx = -Math.sin(viewYaw), cfz = -Math.cos(viewYaw), back = air ? AIR[air.type].back : drive || player.pas ? 9.5 : player.tren ? 30 : player.anden ? 4.6 : 7.2;
   if (room) roomCamera();
   else if (air) {
     const ay = air.y + (AIR[air.type].lift || 0);
     camera.position.set(player.x - cfx * back + (Math.random() - 0.5) * shake, ay + (AIR[air.type].alto || 5.5), player.z - cfz * back);
     camera.lookAt(player.x + cfx * 10, ay + 1.5, player.z + cfz * 10);
   } else {
-    camera.position.set(player.x - cfx * back + (Math.random() - 0.5) * shake, (drive ? 5.8 : 5.2) + (Math.random() - 0.5) * shake, player.z - cfz * back);
+    camera.position.set(player.x - cfx * back + (Math.random() - 0.5) * shake, (drive ? 5.8 : player.tren ? 9 : player.anden ? 2.7 : 5.2) + (Math.random() - 0.5) * shake, player.z - cfz * back);
     const yp = yDe(player); camera.position.y += yp;
     camera.lookAt(player.x + cfx * 8, 1.1 + (player.nivel ? yp : hgt(player.x + cfx * 8, player.z + cfz * 8)), player.z + cfz * 8);
   }
@@ -11027,6 +11250,7 @@ function frame(now) {
 }
 armarSierra();
 armarAutopistaSur();
+armarTren();
 updateBlocks();
 setupCars();
 initAirport();
