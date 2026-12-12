@@ -472,7 +472,7 @@ const cercaRampaAU = (x, z) => AU_RAMPAS.some(r => Math.abs(x - r.low) < 9 && Ma
    Circuito cerrado por calles que quedan solo para el tren (VIA_W = las esquinas). VIA = un punto cada ~2 m con dirección y velocidad máxima.
    viaTramo / viaNodo / CRUCES sirven para que los autos no doblen por las vías y frenen en las barreras. El resto (vagones, estaciones) está en "el tren, 2.ª parte". */
 const TREN_VEL = 14, TREN_RADIO = 16;
-const VIA_CARRIL = 4.45, VIA_CALZ = 6.0, VIA_CAMA = 2.7;   // en las calles del tren: centro del carril de los autos, media calzada (ensanchada) y media cama de las vías
+const VIA_CARRIL = 5.0, VIA_CALZ = 7.2, VIA_CAMA = 2.7, TREN_N = 5;   // en las calles del tren: centro del carril de los autos, media calzada (ensanchada) y media cama de las vías
 const VIA_W = [[-9 * P, -10 * P], [-9 * P, 5 * P], [5 * P, 5 * P], [5 * P, P], [8 * P, P], [8 * P, -10 * P]];
 const VIA = (() => {
   const W = VIA_W, n = W.length, raw = [], R = TREN_RADIO;
@@ -3647,9 +3647,9 @@ function makeBlock(i, j) {
   for (let s = 0; s < 4; s++) {
     const [nx, nz] = sides[s];
     if (hwySide(i, j, s)) continue;
-    const [vx0, vz0] = edgePos(s, 14, 5.3), dv = viaEnCalle(vx0, vz0, nx !== 0) ? 2.1 : 0;   // en las calles del tren la calzada es más ancha: árboles y faroles van más adentro
+    const [vx0, vz0] = edgePos(s, 14, 5.3), dv = viaEnCalle(vx0, vz0, nx !== 0) ? 2.8 : 0;   // en las calles del tren la calzada es más ancha: sin árboles y con los faroles más adentro
     if (zone !== 'puerto' && zone !== 'industrial') for (const t of [2, 26]) {
-      const [x, z] = edgePos(s, t, 5.3 - dv); if (cercaRampaAU(x, z) || enTerraza(s, t) || viaSinPostes(x, z)) continue;   // que no tape la entrada de una rampa ni la terraza
+      const [x, z] = edgePos(s, t, 5.3 - dv); if (dv || cercaRampaAU(x, z) || enTerraza(s, t) || viaSinPostes(x, z)) continue;   // que no tape la entrada de una rampa ni la terraza
       const pr = zone === 'colina' ? makeProp('palm', x, z, 0, 0) : makeProp('tree', x, z, 0, 0, treeMats[(rng() * 3) | 0]);
       g.add(pr.g); bprops.push(pr);
     }
@@ -4712,7 +4712,7 @@ function updateCars(dt) {
         const ix = planTurn(c, fx, fz);
         if (c.plan && ix.s > -18) target = Math.min(target, c.plan === 1 ? 4.5 : 6);
         const cr = !c.turn && ix.s > -30 && ix.s < -6.5 ? CRUCE_EN.get(ix.cx + ',' + ix.cz) : null;   // barrera baja: frena antes de las vías (en las esquinas del circuito, todos; en un cruce, los que cruzan o doblan a la izquierda)
-        if (cr && cr.cerrada && (cr.esq ? ix.s < -10 : cr.alongZ !== alongZ || c.plan === -1)) { target = Math.min(target, Math.max(0, (-ix.s - (cr.esq ? 13.5 : 8.6)) * 1.6)); waiting = true; c.stopT = 0; }
+        if (cr && cr.cerrada && (cr.esq ? ix.s < -10 : cr.alongZ !== alongZ || c.plan === -1)) { target = Math.min(target, Math.max(0, (-ix.s - (cr.esq ? 15 : cr.alongZ !== alongZ ? 10.6 : 8.6)) * 1.6)); waiting = true; c.stopT = 0; }
         if (enV) for (const E of ESTACIONES) {   // tren parado (o llegando) en la estación: los autos esperan atrás del andén
           if (!E.ocup || (E.tx === 0) !== alongZ || Math.abs(alongZ ? c.x - E.x : c.z - E.z) > 8) continue;
           const ah = (E.x - c.x) * fx + (E.z - c.z) * fz;
@@ -4735,7 +4735,7 @@ function updateCars(dt) {
         if (c.turn.rem <= 1e-4) { c.th = c.turn.to; c.turn = null; }
       } else {
         c.th = angLerp(c.th, -cardinal(c.th) * PI / 2, Math.min(1, dt * 2.5));   // straighten up after a knock
-        const off = enV ? (c.state === 'pull' ? VIA_CARRIL + 0.9 : VIA_CARRIL) + Math.max(c.dodge, -0.6) : (c.state === 'pull' ? CURB : LANE) + c.dodge;
+        const off = enV ? (c.state === 'pull' ? VIA_CARRIL + 1.0 : VIA_CARRIL) + clamp(c.dodge, -0.5, 1.0) : (c.state === 'pull' ? CURB : LANE) + c.dodge;
         const lat = alongZ ? c.x - nearest(c.x) : c.z - nearest(c.z), want = (alongZ ? rx : rz) * off;
         const adj = clamp(want - lat, -1, 1) * 2.5 * dt;
         if (alongZ) c.x += adj; else c.z += adj;
@@ -6917,7 +6917,7 @@ function spawnPoliceCar(military) {
   const side = Math.random() < 0.5 ? 1 : -1;
   const along = (alongZ ? player.z : player.x) + side * rand(55, 70);
   const dx = alongZ ? 0 : -side, dz = alongZ ? -side : 0;
-  const x = alongZ ? center - dz * LANE : along, z = alongZ ? along : center + dx * LANE;
+  const ln = alongZ ? carrilEn(center, along, true) : carrilEn(along, center, false), x = alongZ ? center - dz * ln : along, z = alongZ ? along : center + dx * ln;
   if (fuera(x, z, 4) || solidAt(x, z)) return;
   const c = makeCar(x, z, faceTo(dx, dz), 'police', military ? 'jeep' : 'policia', military ? 0x4a5a32 : undefined);
   c.police = true; c.speed = 8; c.deployT = 0; c.stuckT = 0;
@@ -10025,7 +10025,7 @@ function policeCalled(x, z) {
 function laneTowards(x, z, dist) {   // a point on the right lane of the nearest street, `dist` metres away, heading to (x, z)
   const ox = x - nearest(x), oz = z - nearest(z), alongZ = Math.abs(ox) < Math.abs(oz), side = alongZ ? (Math.sign(ox) || 1) : (Math.sign(oz) || 1);
   const d = alongZ ? -side : side;   // drive on the lane that is on the same side of the street as the target
-  const dx = alongZ ? 0 : d, dz = alongZ ? d : 0, sx = alongZ ? nearest(x) - dz * LANE : x - dx * dist, sz = alongZ ? z - dz * dist : nearest(z) + dx * LANE;
+  const dx = alongZ ? 0 : d, dz = alongZ ? d : 0, ln = carrilEn(x, z, alongZ), sx = alongZ ? nearest(x) - dz * ln : x - dx * dist, sz = alongZ ? z - dz * dist : nearest(z) + dx * ln;
   return { sx, sz, dx, dz, alongZ, side };
 }
 function spawnPatrolCarTowards(x, z) {
@@ -10545,7 +10545,7 @@ function updatePeds(dt) {
         if (chase && dist < 1.3) { step = 0; contact = true; }
         p.x += mx * step; p.z += mz * step;
         if (!chase) {
-          const lat = lateralOf(p.x, p.z, p.dx), ln = Math.abs(p.lane) < 6.7 && viaEnCalle(p.x, p.z, p.dx === 0) ? Math.sign(p.lane) * 6.7 : p.lane, adj = clamp(ln - lat, -1, 1) * 1.6 * dt;
+          const lat = lateralOf(p.x, p.z, p.dx), ln = Math.abs(p.lane) < 8.1 && viaEnCalle(p.x, p.z, p.dx === 0) ? Math.sign(p.lane) * (8.1 + Math.abs(p.lane) % 1 * 1.1) : p.lane, adj = clamp(ln - lat, -1, 1) * 1.6 * dt;
           if (p.dx === 0) p.x += adj; else p.z += adj;
           if (!p.tried && !p.angry) for (const c of cars) if (c.state === 'parked' && !c.driver && !c.wreck && !fuera(c.x, c.z, HALF) && Math.hypot(c.x - p.x, c.z - p.z) < 4.5) {
             p.tried = true; if (Math.random() < 0.4) { p.state = 'toCar'; p.car = c; } break;
@@ -10683,13 +10683,13 @@ function armarTren() {
     const [c, g] = cv(1024, 256), sx = 1024 / P, sy = 256 / (VIA_CALZ * 2), Y = m => (m + VIA_CALZ) * sy;
     g.fillStyle = '#3e3c47'; g.fillRect(0, 0, 1024, 256);
     for (let k = 0; k < 6000; k++) { const v = 50 + Math.random() * 30; g.fillStyle = 'rgb(' + (v | 0) + ',' + ((v - 2) | 0) + ',' + ((v + 9) | 0) + ')'; g.fillRect(Math.random() * 1024, Math.random() * 256, 2, 2); }
-    for (let k = 0; k < 7; k++) { g.fillStyle = 'rgba(24,22,32,.3)'; const s = k % 2 ? 1 : -1; g.fillRect((11 + Math.random() * 24) * sx, Y(s * (3.2 + Math.random() * 1.2)), (2 + Math.random() * 3) * sx, (0.8 + Math.random()) * sy); }
+    for (let k = 0; k < 7; k++) { g.fillStyle = 'rgba(24,22,32,.3)'; const s = k % 2 ? 1 : -1; g.fillRect((11 + Math.random() * 24) * sx, Y(s * (3.4 + Math.random() * 2.2)), (2 + Math.random() * 3) * sx, (0.8 + Math.random()) * sy); }
     for (const s of [-1, 1]) {
-      const y0 = Math.min(Y(s * 5.45), Y(s * 5.72)), y1 = Math.min(Y(s * 5.72), Y(s * VIA_CALZ));
+      const y0 = Math.min(Y(s * (VIA_CALZ - 0.55)), Y(s * (VIA_CALZ - 0.28))), y1 = Math.min(Y(s * (VIA_CALZ - 0.28)), Y(s * VIA_CALZ));
       g.fillStyle = '#2c2c35'; g.fillRect(10 * sx, y0, 28 * sx, 0.27 * sy);                       // cuneta
       g.fillStyle = '#b4b0ac'; g.fillRect(10 * sx, y1, 28 * sx, 0.28 * sy);                       // cordón
       g.fillStyle = 'rgba(236,232,222,.9)'; g.fillRect(10 * sx, Y(s * 3.0) - 1.3, 28 * sx, 2.6);   // raya que separa el carril de las vías
-      for (const a of [9.25, 38.35]) g.fillRect(a * sx, Math.min(Y(s * 3.0), Y(s * 5.45)), 0.4 * sx, 2.45 * sy);   // líneas de frenado
+      for (const a of [9.25, 38.35]) g.fillRect(a * sx, Math.min(Y(s * 3.0), Y(s * (VIA_CALZ - 0.55))), 0.4 * sx, (VIA_CALZ - 3.55) * sy);   // líneas de frenado
     }
     g.fillStyle = 'rgba(236,232,222,.92)';
     for (const a of [5.6, 39.4]) for (let m = -VIA_CALZ; m < VIA_CALZ; m += 0.625) g.fillRect(a * sx, Y(m), 3 * sx, 0.31 * sy);   // sendas peatonales
@@ -10768,7 +10768,7 @@ function armarTren() {
     const G = new THREE.Group(), fijo = new THREE.Group(); G.add(fijo); c.g = G; c.brazos = []; c.luz = new THREE.Group(); G.add(c.luz);
     for (const [hx, hz] of c.esq ? [[1, 0], [-1, 0], [0, 1], [0, -1]] : c.alongZ ? [[1, 0], [-1, 0]] : [[0, 1], [0, -1]]) {
       if (tramoCerrado(c.x, c.z, -hx, -hz)) continue;   // de ese lado no viene nadie (aeropuerto o borde)
-      const riel = viaTramo(c.x, c.z, -hx, -hz), atras = riel ? 12.4 : 7.4, lado = riel ? VIA_CALZ + 0.5 : 4.7, largo = riel ? 3.4 : 4.3;
+      const riel = viaTramo(c.x, c.z, -hx, -hz), atras = riel ? 13.6 : 8.7, lado = riel ? VIA_CALZ + 0.5 : 4.7, largo = riel ? 3.4 : 4.3;
       const rx = -hz, rz = hx, x = c.x - hx * atras + rx * lado, z = c.z - hz * atras + rz * lado, ry = Math.atan2(hx, hz);
       const pon = (m, y, rzz, dx = 0) => { m.position.set(x + rx * dx, y, z + rz * dx); m.rotation.y = ry; if (rzz) m.rotation.z = rzz; fijo.add(m); return m; };
       pon(box(0.16, 3.1, 0.16, posteM), 1.55); pon(box(0.5, 0.9, 0.5, negroM), 0.45); pon(box(1.3, 0.16, 0.05, posteM), 2.85, 0.62); pon(box(1.3, 0.16, 0.05, posteM), 2.85, -0.62); pon(box(0.95, 0.34, 0.1, negroM), 2.2);
@@ -10789,8 +10789,8 @@ function armarTren() {
     for (const sx of [-1, 1]) {
       pon(box(X0 - 2.95, 0.07, 40, andenM), sx * (X0 + 2.95) / 2, 0.05, 0); pon(box(0.3, 0.08, 40, bordeM), sx * 3.0, 0.055, 0);
       for (const z of [-20, 20]) pon(box(X0 - 2.95, 0.07, 0.5, bordeM), sx * (X0 + 2.95) / 2, 0.052, z);
-      for (const [m, x, y] of [[box(3.3, 0.16, 31, techoM), sx * (X0 + 1.7), 3.35], [box(0.12, 0.4, 31, cremaM), sx * (X0 + 0.05), 3.15], [box(0.12, 0.4, 31, cremaM), sx * (X0 + 3.35), 3.15]]) { m.position.set(x, y, 0); techo.add(m); }
-      for (const z of [-13, -4.5, 4.5, 13]) { pon(box(0.2, 3.3, 0.2, hierroM), sx * (X0 + 0.35), 1.65, z); pon(box(3.0, 0.12, 0.12, hierroM), sx * (X0 + 1.75), 3.2, z); }
+      for (const [m, x, y] of [[box(2.7, 0.16, 31, techoM), sx * (X0 + 1.4), 3.35], [box(0.12, 0.4, 31, cremaM), sx * (X0 + 0.05), 3.15], [box(0.12, 0.4, 31, cremaM), sx * (X0 + 2.75), 3.15]]) { m.position.set(x, y, 0); techo.add(m); }
+      for (const z of [-13, -4.5, 4.5, 13]) { pon(box(0.2, 3.3, 0.2, hierroM), sx * (X0 + 0.35), 1.65, z); pon(box(2.4, 0.12, 0.12, hierroM), sx * (X0 + 1.45), 3.2, z); }
       for (const z of [-8.5, 8.5]) { pon(box(0.5, 0.1, 2.3, maderaM), sx * (X0 + 0.95), 0.5, z); pon(box(0.1, 0.5, 2.3, maderaM), sx * (X0 + 1.25), 0.8, z); for (const dz of [-0.9, 0.9]) pon(box(0.4, 0.5, 0.1, hierroM), sx * (X0 + 0.95), 0.25, z + dz); }
       pon(box(0.12, 1.3, 7.4, hierroM), sx * (X0 + 0.3), 2.6, 0);
       cartel(E.n, 7, 1.15, sx * (X0 + 0.22), 2.6, 0, sx > 0 ? -PI / 2 : PI / 2); cartel(E.n, 7, 1.15, sx * (X0 + 0.38), 2.6, 0, sx > 0 ? PI / 2 : -PI / 2);
@@ -10799,11 +10799,11 @@ function armarTren() {
     fusionarGrupo(cajas); fusionarGrupo(techo); E.esp = []; E.pobT = 0; raiz.add(G);
   }
   scene.add(raiz);
-  /* tres formaciones repartidas en el circuito */
+  /* TREN_N formaciones repartidas parejo en el circuito, todas en el mismo sentido */
   const M = { rojo: mat(0xc8442e), crema: mat(0xf2ead8), vidrio: mat(0x26303f), oscuro: mat(0x2b2838), negro: mat(0x1d1b26), acero: mat(0x9aa0aa), gris: mat(0x6c6a78), piso: mat(0x8d8478), pisoC: mat(0x7a4f38),
     tapiz: mat(0x2f6f8f), cuero: mat(0x8a3a2e), madera: mat(0x9c6b3f), mantel: mat(0xf2ead8), vaso: mat(0xbfe6ef), amarillo: mat(0xffc93c), faro: basic(0xfff2c0) };
-  for (let k = 0; k < 3; k++) {
-    const t = { g: new THREE.Group(), g2: new THREE.Group(), cars: [], pos: VAGONES.map(() => ({ x: 0, y: 0, z: 0, fx: 0, fz: 1 })), s: (ESTACIONES[0].para - 70 + k * VIA_L / 3 + VIA_L) % VIA_L, v: 6, next: 0, wait: 0, en: null, clac: 0, suben: [], libres: [], cam: [] };
+  for (let k = 0; k < TREN_N; k++) {
+    const t = { g: new THREE.Group(), g2: new THREE.Group(), cars: [], pos: VAGONES.map(() => ({ x: 0, y: 0, z: 0, fx: 0, fz: 1 })), s: (ESTACIONES[0].para - 70 + k * VIA_L / TREN_N + VIA_L) % VIA_L, v: 6, next: 0, wait: 0, en: null, clac: 0, suben: [], libres: [], cam: [] };
     for (const V of VAGONES) { const c = armarVagon(V, M); t.g.add(c.g); t.cars.push(c); for (const a of c.asientos) t.libres.push(a); }
     let m = 1e9; ESTACIONES.forEach((E, q) => { const d = viaAdelante(t.s, E.para); if (d < m) { m = d; t.next = q; } });
     t.g2.visible = false; scene.add(t.g, t.g2); sombrear(t.g); trenes.push(t); ponerTren(t);
@@ -10849,7 +10849,7 @@ function estacionGente(E, t, dt) {   // gente esperando en los dos andenes; cuan
   E.pobT -= dt;
   if (E.pobT <= 0 && d > 22 && d < 95 && E.esp.length < 5) {
     E.pobT = rand(5, 11);
-    const sx = Math.random() < 0.5 ? 1 : -1, al = rand(-13, 13), la = sx * rand(6.6, 8.7), x = E.x + E.tx * al + E.tz * la, z = E.z + E.tz * al - E.tx * la;
+    const sx = Math.random() < 0.5 ? 1 : -1, al = rand(-13, 13), la = sx * rand(7.7, 9.3), x = E.x + E.tx * al + E.tz * la, z = E.z + E.tz * al - E.tx * la;
     const p = makePed(randomRig(Math.random() < 0.08), x, z, E.tx, E.tz); p.post = { x, z, face: faceTo(-E.tz * sx, E.tx * sx) }; p.rig.g.rotation.y = p.post.face; p.tried = true; p.espTren = sx; E.esp.push(p);
   }
 }
