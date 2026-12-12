@@ -468,6 +468,78 @@ function rampaAUEn(x, z, margen = 0) {   // la rampa debajo de (x, z): { r, y, d
   return null;
 }
 const cercaRampaAU = (x, z) => AU_RAMPAS.some(r => Math.abs(x - r.low) < 9 && Math.abs((z - AU.z) * r.lado - AU.hw - AU_AN / 2) < 5);
+/* ---------- el tren, 1.ª parte: el recorrido (12/12/2026, rehecho a nivel de la calle) ----------
+   Circuito cerrado por calles que quedan solo para el tren (VIA_W = las esquinas). VIA = un punto cada ~2 m con dirección y velocidad máxima.
+   viaTramo / viaNodo / CRUCES sirven para que los autos no doblen por las vías y frenen en las barreras. El resto (vagones, estaciones) está en "el tren, 2.ª parte". */
+const TREN_VEL = 14, TREN_RADIO = 16;
+const VIA_W = [[-9 * P, -10 * P], [-9 * P, 5 * P], [5 * P, 5 * P], [5 * P, P], [8 * P, P], [8 * P, -10 * P]];
+const VIA = (() => {
+  const W = VIA_W, n = W.length, raw = [], R = TREN_RADIO;
+  for (let k = 0; k < n; k++) {
+    const [ax, az] = W[(k + n - 1) % n], [bx, bz] = W[k], [cx, cz] = W[(k + 1) % n];
+    const d1x = Math.sign(bx - ax), d1z = Math.sign(bz - az), d2x = Math.sign(cx - bx), d2z = Math.sign(cz - bz), sg = Math.sign(d1x * d2z - d1z * d2x) || 1;
+    const p1x = bx - d1x * R, p1z = bz - d1z * R, ox = p1x - d1z * sg * R, oz = p1z + d1x * sg * R, a0 = Math.atan2(p1z - oz, p1x - ox);
+    raw.push([p1x, p1z, 0]);
+    for (let q = 1; q <= 16; q++) { const a = a0 + sg * PI / 2 * q / 16; raw.push([ox + Math.cos(a) * R, oz + Math.sin(a) * R, q < 16 ? R : 0]); }
+  }
+  raw.push(raw[0]);
+  const acc = [0]; for (let k = 1; k < raw.length; k++) acc.push(acc[k - 1] + Math.hypot(raw[k][0] - raw[k - 1][0], raw[k][1] - raw[k - 1][1]));
+  const L = acc[acc.length - 1], N = Math.round(L / 2), paso = L / N, out = [];
+  for (let i = 0, k = 1; i < N; i++) {
+    const d = i * paso; while (acc[k] < d) k++;
+    const u = (d - acc[k - 1]) / (acc[k] - acc[k - 1] || 1), a = raw[k - 1], b = raw[k];
+    out.push({ x: a[0] + (b[0] - a[0]) * u, z: a[1] + (b[1] - a[1]) * u, r: W.some(([wx, wz]) => Math.abs(a[0] + (b[0] - a[0]) * u - wx) < R - 0.05 && Math.abs(a[1] + (b[1] - a[1]) * u - wz) < R - 0.05) ? R : 0, y: 0 });
+  }
+  for (let i = 0; i < N; i++) { const a = out[(i + N - 1) % N], b = out[(i + 1) % N], l = Math.hypot(b.x - a.x, b.z - a.z) || 1; out[i].tx = (b.x - a.x) / l; out[i].tz = (b.z - a.z) / l; }
+  for (let i = 0; i < N; i++) out[i].vm = out[i].r ? 7.5 : TREN_VEL;
+  for (let v = 0; v < 2; v++) for (let i = N - 1; i >= 0; i--) out[i].vm = Math.min(out[i].vm, Math.sqrt(out[(i + 1) % N].vm ** 2 + 2 * 1.6 * paso));   // frena antes de las curvas
+  out.paso = paso; out.L = L;
+  return out;
+})();
+const VIA_L = VIA.L, VIA_P = VIA.paso;
+function viaEn(s, o) {   // punto de la vía a `s` metros del arranque (da la vuelta sola)
+  const N = VIA.length, f = (((s % VIA_L) + VIA_L) % VIA_L) / VIA_P, i = Math.min(N - 1, Math.floor(f)), u = f - i, a = VIA[i], b = VIA[(i + 1) % N];
+  o.x = a.x + (b.x - a.x) * u; o.y = a.y + (b.y - a.y) * u; o.z = a.z + (b.z - a.z) * u; o.tx = a.tx + (b.tx - a.tx) * u; o.tz = a.tz + (b.tz - a.tz) * u;
+  const l = Math.hypot(o.tx, o.tz) || 1; o.tx /= l; o.tz /= l; return o;
+}
+const VIA_GR = new Map();   // grilla de 8 m con los puntos de la vía, para saber rápido a qué distancia está
+VIA.forEach((p, i) => { const k = Math.floor(p.x / 8) * 4096 + Math.floor(p.z / 8); let l = VIA_GR.get(k); if (!l) VIA_GR.set(k, l = []); l.push(i); });
+function viaDist(x, z) {   // distancia a la vía (hasta ~12 m; más lejos devuelve 99) y el punto más cercano en viaDist.i
+  const cx = Math.floor(x / 8), cz = Math.floor(z / 8); let m = 1e4, mi = -1;
+  for (let a = cx - 2; a <= cx + 2; a++) for (let b = cz - 2; b <= cz + 2; b++) { const l = VIA_GR.get(a * 4096 + b); if (l) for (const i of l) { const p = VIA[i], d = (p.x - x) * (p.x - x) + (p.z - z) * (p.z - z); if (d < m) { m = d; mi = i; } } }
+  viaDist.i = mi; return mi < 0 ? 99 : Math.sqrt(m);
+}
+/* calles con vías: tramos entre dos esquinas (para el tránsito) y cruces a nivel */
+const VIA_TRAMOS = new Set(), VIA_NODOS = new Set(), CRUCES = [], CRUCE_EN = new Map();
+const tramoK = (ax, az, bx, bz) => Math.min(ax, bx) + ',' + Math.min(az, bz) + (ax === bx ? 'z' : 'x');
+VIA_W.forEach(([ax, az], k) => {
+  const [bx, bz] = VIA_W[(k + 1) % VIA_W.length], dx = Math.sign(bx - ax), dz = Math.sign(bz - az), n = Math.round((Math.abs(bx - ax) + Math.abs(bz - az)) / P);
+  for (let q = 0; q < n; q++) {
+    const x = ax + dx * P * q, z = az + dz * P * q; VIA_TRAMOS.add(tramoK(x, z, x + dx * P, z + dz * P)); VIA_NODOS.add(x + ',' + z);
+    if (q) { viaDist(x, z); const c = { x, z, alongZ: dx === 0, s: viaDist.i * VIA_P, cerrada: false, k: 0 }; CRUCES.push(c); CRUCE_EN.set(x + ',' + z, c); }
+  }
+});
+const viaNodo = (x, z) => VIA_NODOS.has(x + ',' + z);
+const viaTramo = (cx, cz, dx, dz) => VIA_TRAMOS.has(tramoK(cx, cz, cx + dx * P, cz + dz * P));
+function tramoCerrado(cx, cz, dx, dz) {   // por ahí no va un auto: se sale de la ciudad, tiene vías o entra al aeropuerto
+  if (fuera(cx + dx * P, cz + dz * P, 0.5) || viaTramo(cx, cz, dx, dz)) return true;
+  const mx = cx + dx * P / 2, mz = cz + dz * P / 2; return zoneAt(mx - dz * 12, mz + dx * 12) === 'aeropuerto' && zoneAt(mx + dz * 12, mz - dx * 12) === 'aeropuerto';
+}
+function sinSalidaVia(nx, nz, dx, dz) {   // ¿llegando a esa esquina (que tiene vías) por (dx, dz) no queda por dónde seguir?
+  return viaNodo(nx, nz) && tramoCerrado(nx, nz, dx, dz) && tramoCerrado(nx, nz, -dz, dx) && tramoCerrado(nx, nz, dz, -dx);
+}
+function viaEnCalle(x, z, alongZ) {   // ¿este punto de una calle (que va a lo largo de z o de x) está sobre un tramo con vías?
+  return alongZ ? VIA_TRAMOS.has(nearest(x) + ',' + Math.floor(z / P) * P + 'z') : VIA_TRAMOS.has(Math.floor(x / P) * P + ',' + nearest(z) + 'x');
+}
+/* estaciones: en la mitad de una cuadra, con andén en las dos veredas */
+const ESTACIONES = [{ n: 'AEROPUERTO', x: -9 * P, z: -2.5 * P }, { n: 'EL PARQUE', x: -0.5 * P, z: 5 * P }, { n: 'EL PASEO', x: 5 * P, z: 2.5 * P }, { n: 'MICROCENTRO', x: 8 * P, z: -4.5 * P }, { n: 'LA LOMA', x: -0.5 * P, z: -10 * P }];
+for (const E of ESTACIONES) { viaDist(E.x, E.z); E.i = viaDist.i; E.s = E.i * VIA_P; E.tx = Math.round(VIA[E.i].tx); E.tz = Math.round(VIA[E.i].tz); }
+ESTACIONES.sort((a, b) => a.s - b.s);
+function viaSinPostes(x, z) {   // acá no van árboles ni faroles: pasa el tren (curvas) o hay un andén
+  if (viaDist(x, z) < 4.4) return true;
+  for (const E of ESTACIONES) { const ex = x - E.x, ez = z - E.z; if (Math.abs(ex * E.tx + ez * E.tz) < 25 && Math.abs(ex * E.tz - ez * E.tx) < 8.5) return true; }
+  return false;
+}
 /* sube, baja o mantiene arriba a un auto o al jugador (o.nivel 0 = suelo, 1 = autopista; o.y = altura; o.rampa = la rampa lateral en la que está). Devuelve la normal si chocó la baranda */
 function nivelEntidad(o, half) {
   if (o.nivel) {
@@ -1745,7 +1817,6 @@ function armarSierra() {
     if (Math.hypot(x - CIMA.x, z - CIMA.z) < 16) return false;
     if (x > -125 && x < -65 && z < -868 && distPoly(ARROYO, x, z) < 5) return false;
     const rc = rutaCerca(x, z); if (rc && rc.d < rc.hw + (rc.r.asf ? margen : 0.9)) return false;
-    if (cercaVia(x, z, margen + 3)) return false;   // debajo de la vía del tren no hay árboles
     return true;
   };
   for (let x = SHORE_W + 6; x < -150; x += 5.4) for (let z = ZN - HALF - 6; z > SHORE_N + 34; z -= 5.4) {   // el bosque: una grilla movida al azar
@@ -2097,7 +2168,7 @@ function armarRampasAU(g, cem) {   // las rampas laterales: carril, barandas, mu
       if (h1 < AU.alto - 0.2 || h2 < AU.alto - 0.2) q(x, fondo(h1), Z(x, 0), x2, fondo(h2), Z(x2, 0), x, h1 + 1, Z(x, 0), x2, h2 + 1, Z(x2, 0), lado);   // muro contra el tablero
       if (!bajo) q(x, h1 - 0.9, Z(x, 0), x2, h2 - 0.9, Z(x2, 0), x, h1 - 0.9, Z(x, w1), x2, h2 - 0.9, Z(x2, w2), lado);   // panza
     }
-    for (let x = Math.ceil(r.x0 / 14) * 14; x < r.x1; x += 14) { const h = hRampaAU(r, x); if (h > 3.4 && anchoRampaAU(r, x) > 2) { const c = box(1.1, h - 0.8, 1.1, cem); c.position.set(x, (h - 0.8) / 2, Z(x, AU_AN / 2)); g.add(c); } }
+    for (let x = Math.ceil(r.x0 / 14) * 14; x < r.x1; x += 14) { const h = hRampaAU(r, x); if (h > 3.4 && anchoRampaAU(r, x) > 2 && Math.abs(x - nearest(x)) > 7) { const c = box(1.1, h - 0.8, 1.1, cem); c.position.set(x, (h - 0.8) / 2, Z(x, AU_AN / 2)); g.add(c); } }
     const sx = Math.sign(r.high - r.low), xf = (r.low + r.high) / 2, hf = hRampaAU(r, xf) + 0.12;   // flecha pintada: para dónde va (sube o baja según la mano)
     const fl = box(3, 0.03, 0.5, pinta); fl.position.set(xf, hf, Z(xf, AU_AN / 2)); fl.rotation.z = Math.atan2(AU.alto, r.high - r.low) * sx; g.add(fl);
   }
@@ -3540,12 +3611,12 @@ function makeBlock(i, j) {
     const [nx, nz] = sides[s];
     if (hwySide(i, j, s)) continue;
     if (zone !== 'puerto' && zone !== 'industrial') for (const t of [2, 26]) {
-      const [x, z] = edgePos(s, t, 5.3); if (cercaRampaAU(x, z) || enTerraza(s, t)) continue;   // que no tape la entrada de una rampa ni la terraza
+      const [x, z] = edgePos(s, t, 5.3); if (cercaRampaAU(x, z) || enTerraza(s, t) || viaSinPostes(x, z)) continue;   // que no tape la entrada de una rampa ni la terraza
       const pr = zone === 'colina' ? makeProp('palm', x, z, 0, 0) : makeProp('tree', x, z, 0, 0, treeMats[(rng() * 3) | 0]);
       g.add(pr.g); bprops.push(pr);
     }
     const [lx, lz] = edgePos(s, 14, 5.2);   // árboles y faroles pegados al cordón: queda toda la vereda para caminar
-    if (!cercaRampaAU(lx, lz) && !(special === 'restoLoma' && s === 3)) { const pr = makeProp('lamp', lx, lz, nx, nz); g.add(pr.g); bprops.push(pr); }   // ni frente a la escalinata del restó
+    if (!cercaRampaAU(lx, lz) && !viaSinPostes(lx, lz) && !(special === 'restoLoma' && s === 3)) { const pr = makeProp('lamp', lx, lz, nx, nz); g.add(pr.g); bprops.push(pr); }   // ni frente a la escalinata del restó
   }
   if (zone === 'paseo') {
     for (let s = 0; s < 4; s++) if (!hwySide(i, j, s)) for (const t of [10, 18]) { if (enTerraza(s, t)) continue; const [x, z] = edgePos(s, t, 1.7); cafeTable(g, x, z, FESTIVE[(rng() * 5) | 0]); }
@@ -4088,6 +4159,7 @@ function autoLibreCerca(x, z, r, nafta) {
 function irAlAuto(p, c) { p.state = 'toCar'; p.car = c; p.tried = true; p.post = null; p.carga = undefined; c.duenio = p; }
 function naftaAutos(s) {   // autos en los surtidores: mirando a la calle, al lado de cada isla
   const x0 = s.x - 14, z0 = s.z - 9.2, zc = z0 + 38; let n = Math.random() < 0.2 ? 0 : 1 + ((Math.random() * 3) | 0);
+  if (viaEnCalle(s.x, nearest(zc), false)) return;   // esa calle es del tren: no salen autos por ahí
   for (const dx of NAFTA_X.slice().sort(() => Math.random() - 0.5)) {
     if (n <= 0) break; const x = x0 + dx, z = z0 + 18.6;
     if (cars.some(o => Math.hypot(o.x - x, o.z - z) < 6.5) || Math.hypot(x - player.x, z - player.z) < 10) continue; n--;
@@ -4130,7 +4202,7 @@ function updateAmbienteLocales(dt) {
       if (Math.random() < 0.45 && !cars.some(o => Math.hypot(o.x - s.car.x, o.z - s.car.z) < 7)) makeCar(s.car.x, s.car.z, s.car.th, 'parked', pick(['superauto', 'deportivo', 'descapotable']));
     }
     if (s.kind === 'nafta') naftaAutos(s);
-    if (VIV_AUTO.has(s.kind) && s.z > ZN && Math.random() < 0.4 && !inCross(s.car.x, s.car.z) && !onHwy(s.car.x, s.car.z) && !fuera(s.car.x, s.car.z, 4) && Math.abs(hgt(s.car.x, s.car.z)) < 0.3 && !rampaAUEn(s.car.x, s.car.z, 4) && Math.hypot(s.car.x - player.x, s.car.z - player.z) > 12
+    if (VIV_AUTO.has(s.kind) && s.z > ZN && Math.random() < 0.4 && !inCross(s.car.x, s.car.z) && !onHwy(s.car.x, s.car.z) && !fuera(s.car.x, s.car.z, 4) && Math.abs(hgt(s.car.x, s.car.z)) < 0.3 && !rampaAUEn(s.car.x, s.car.z, 4) && viaDist(s.car.x, s.car.z) > 5.5 && Math.hypot(s.car.x - player.x, s.car.z - player.z) > 12
       && !cars.some(o => Math.hypot(o.x - s.car.x, o.z - s.car.z) < 7.5)) s.autoV = makeCar(s.car.x, s.car.z, s.car.th, 'parked');   // el auto de alguien de adentro, estacionado en la puerta
     if (AFUERA.has(s.kind)) for (let k = 0, n = Math.random() < 0.5 ? 1 : 2; k < n; k++) {   // fumando o charlando en la puerta
       const sg = k ? -1 : 1, off = sg * rand(3, 4.5), x = s.x + tx * off + s.nx * rand(0.2, 1.0), z = s.z + tz * off + s.nz * rand(0.2, 1.0);
@@ -4448,7 +4520,7 @@ function spawnCar(parked) {
   const off = parked ? CURB : LANE;
   const x = alongZ ? center - dz * off : along, z = alongZ ? along : center + dx * off;
   if (parked && (inCross(x, z) || onHwy(x, z))) return;
-  if (fuera(x, z, 4)) return;
+  if (fuera(x, z, 4) || viaEnCalle(x, z, alongZ)) return;   // por las calles del tren no andan autos
   for (const o of cars) if (Math.hypot(o.x - x, o.z - z) < 8) return;
   if (zoneAt(x, z) === 'aeropuerto') return;
   const c = makeCar(x, z, faceTo(dx, dz), parked ? 'parked' : 'drive', parked && Math.random() < 0.18 ? 'taxi' : undefined);
@@ -4470,9 +4542,10 @@ function planTurn(c, fx, fz) {
   if (c.planKey !== key) {
     if (s < -14) {   // elige seguir, derecha o izquierda entre las que no salen de la ciudad
       c.planKey = key;
-      const sale = (dx, dz) => fuera(ix.cx + dx * P, ix.cz + dz * P, 0.5);
+      const enVia = viaNodo(ix.cx, ix.cz), sale = (dx, dz) => fuera(ix.cx + dx * P, ix.cz + dz * P, 0.5) || viaTramo(ix.cx, ix.cz, dx, dz) || (enVia && tramoCerrado(ix.cx, ix.cz, dx, dz)) || sinSalidaVia(ix.cx + dx * P, ix.cz + dz * P, dx, dz);   // tampoco por las vías del tren ni hacia una esquina sin salida
       const ops = [[0, 0.5, fx, fz], [1, 0.25, -fz, fx], [-1, 0.25, fz, -fx]].filter(o => !sale(o[2], o[3]));
-      let r = Math.random() * ops.reduce((a, o) => a + o[1], 0); c.plan = ops.length ? ops.find(o => (r -= o[1]) <= 0)[0] : 1;
+      let r = Math.random() * ops.reduce((a, o) => a + o[1], 0); c.plan = ops.length ? ops.find(o => (r -= o[1]) <= 0)[0] : enVia ? 0 : 1;
+      if (!ops.length && enVia && c.state === 'drive' && !c.turn) c.state = 'pull';   // quedó encerrado contra las vías: estaciona
     }
     return ix;
   }
@@ -4599,6 +4672,8 @@ function updateCars(dt) {
       if (c.state === 'drive' && c.driver) {
         const ix = planTurn(c, fx, fz);
         if (c.plan && ix.s > -18) target = Math.min(target, c.plan === 1 ? 4.5 : 6);
+        const cr = !c.turn && ix.s > -26 && ix.s < -6.5 ? CRUCE_EN.get(ix.cx + ',' + ix.cz) : null;   // barrera baja: frena antes de las vías
+        if (cr && cr.cerrada && cr.alongZ !== alongZ) { target = Math.min(target, Math.max(0, (-ix.s - 8.6) * 1.6)); waiting = true; c.stopT = 0; }
         if (!c.turn && ix.s > -12 && ix.s < -5) {
           // give way to cars already crossing or turning in the intersection
           for (const o of cars) {
@@ -10124,7 +10199,7 @@ const menuEl = document.getElementById('menu'), overEl = document.getElementById
 function startGame() {
   setCorrer(false); quitarTabla(player); tablaHintT = 0;
   reloj = 0;   // cada partida arranca de día (salvo con "De noche" prendido)
-  player.nivel = 0; player.tren = player.anden = null;
+  player.nivel = 0; player.tren = null; player.tsent = null; if (VIA.listo) trenTecho(null);
   initAudio(); closeRoom();
   if (player.car) { unseat(player.car); player.car = null; }
   if (player.air) { const a = player.air, r = player.rig; a.g.remove(r.g); scene.add(r.g); r.g.scale.setScalar(1); r.shadow.visible = true; player.air = null; }
@@ -10200,7 +10275,7 @@ function updatePlayer(dt) {
     r.armL.rotation.x = r.armR.rotation.x = -2.6 * k;
     return;
   }
-  if (player.tren || player.anden) { trenJugador(dt); return; }
+  if (player.tren) { trenJugador(dt); return; }
   if (player.air) {
     setTurnMode(false); player.vf = player.vs = 0;
     const a = player.air, S = AIR[a.type], alt = a.y - hgt(a.x, a.z);
@@ -10298,7 +10373,7 @@ function updatePlayer(dt) {
     else if (na) setCtx('SUBIR: ' + AIR[na.type].name.toUpperCase(), () => enterAir(na));
     else if (nc) setCtx(nc.driver ? '¡BAJÁ AL CHOFER Y SUBITE!' : 'SUBIR: ' + nc.spec.name.toUpperCase(), () => enterCar(nc));
     else setCtx(null);
-    let hint = '';
+    let hint = trenHint();
     if (SK && tablaHintT > 0) hint = DESKTOP ? 'F: TRUCO · S: FRENAR · E: BAJARTE' : 'TRUCO: SALTAR · ▼ FRENA · BAJAR: DEJARLO';
     else if (elapsed > 6 && elapsed < 13) hint = DESKTOP ? 'MANTENÉ SHIFT PARA CORRER' : 'ARRASTRÁ LA PANTALLA PARA MIRAR Y APUNTAR';
     else if (!player.walking && !input.fwd && elapsed < 6) hint = 'MANTENÉ ▲ O TOCALO DOS VECES';
@@ -10462,206 +10537,348 @@ function updateWorld(dt) {
   for (const k of pickups) { k.t += dt; k.holder.position.y = (TABLA[k.key] ? 0.12 : 0.3) + Math.sin(k.t * 3) * 0.08; k.holder.rotation.y += dt * 1.5; }
 }
 
-/* ---------- el tren elevado (12/12/2026): una vía sobre pilares que cruza la sierra y la ciudad, 5 estaciones y dos formaciones ----------
-   VIA_W = por dónde pasa (x, z, radio de la curva); VIA = puntos cada 2 m con su altura; ESTACIONES; trenes. El jugador sube al andén
-   desde la entrada de la calle (player.anden), el tren lo levanta al parar (player.tren) y se baja en cualquier estación. */
-const TREN_ALTO = 10, TREN_PASO = 2, TREN_VAGON = 14.2, TREN_VEL = 21;
-const VIA_W = [[-432, -1130, 0], [-432, 288, 16], [240, 288, 16], [240, 48, 16], [384, 48, 16], [384, -650, 70], [588, -745, 70], [594, -900, 90], [540, -1130, 0]];
-const VIA = (() => {
-  const W = VIA_W, raw = [[W[0][0], W[0][1], 0]]; let prev = [W[0][0], W[0][1]];
-  for (let k = 1; k < W.length - 1; k++) {
-    const [bx, bz, r] = W[k], [ax, az] = prev, [cx, cz] = W[k + 1];
-    let d1x = bx - ax, d1z = bz - az; const l1 = Math.hypot(d1x, d1z); d1x /= l1; d1z /= l1;
-    let d2x = cx - bx, d2z = cz - bz; const l2 = Math.hypot(d2x, d2z); d2x /= l2; d2z /= l2;
-    const ang = Math.acos(clamp(d1x * d2x + d1z * d2z, -1, 1)), t = r * Math.tan(ang / 2), sg = Math.sign(d1x * d2z - d1z * d2x) || 1;
-    const p1x = bx - d1x * t, p1z = bz - d1z * t, ox = p1x - d1z * sg * r, oz = p1z + d1x * sg * r, a0 = Math.atan2(p1z - oz, p1x - ox), n = Math.max(2, Math.ceil(r * ang / 1.5));
-    raw.push([p1x, p1z, 0]);
-    for (let q = 1; q <= n; q++) { const a = a0 + sg * ang * q / n; raw.push([ox + Math.cos(a) * r, oz + Math.sin(a) * r, r]); }
-    prev = [bx + d2x * t, bz + d2z * t];
+/* ---------- el tren, 2.ª parte (12/12/2026, rehecho): vías a nivel de la calle, estaciones a pie y vagones para entrar ----------
+   El recorrido (VIA, CRUCES, ESTACIONES) está arriba de todo, en "el tren, 1.ª parte". Cada formación: locomotora con los maquinistas + vagón de asientos +
+   vagón comedor + vagón de asientos. Adentro el jugador camina (player.tren, player.tu = metros desde la punta, player.tv = de costado), se sienta y pide algo en el comedor.
+   Cada vagón tiene una parte de abajo (siempre a la vista) y techo + ventanas (se esconden en la formación donde viaja el jugador). */
+const TREN_W = 4.2, TREN_PISO = 0.62, TREN_GAP = 0.7, TREN_PARADA = 14;
+const VAGONES = [{ t: 'loco', L: 8.4 }, { t: 'asientos', L: 11.2 }, { t: 'comedor', L: 11.2 }, { t: 'asientos', L: 11.2 }];
+{ let u = 0; for (const V of VAGONES) { V.u0 = u; V.c = u + V.L / 2; V.puerta = (V.t === 'loco' ? -1 : 1) * (V.L / 2 - 1.25); V.pu = V.c - V.puerta; u += V.L + TREN_GAP; } }
+const TREN_L = VAGONES[VAGONES.length - 1].u0 + VAGONES[VAGONES.length - 1].L, TREN_UMIN = 1.95, TREN_UMAX = TREN_L - 0.5;
+for (const E of ESTACIONES) E.para = (E.s + TREN_L / 2) % VIA_L;
+const trenes = [], trenTmp = {}, trenTmp2 = {};
+const viaAdelante = (de, a) => (((a - de) % VIA_L) + VIA_L) % VIA_L;   // metros de vía desde `de` hasta `a`, en el sentido de marcha
+function trenAncho(u) {   // hasta dónde se puede caminar de costado adentro, según el lugar del tren
+  for (const V of VAGONES) {
+    const a = V.c - u, h = V.L / 2; if (a > h || a < -h) continue;
+    if (Math.abs(a) > h - 0.35) return 0.5;        // el paso de un vagón a otro
+    if (V.puerta < 0 ? a < -h + 2.3 : a > h - 2.3) return 1.7;   // el vestíbulo de las puertas
+    if (V.t === 'loco') return a > h - 2.9 && a < h - 2.3 ? 0.5 : a >= h - 2.3 ? 1.5 : 0.8;
+    return 0.78;                                   // el pasillo entre los asientos
   }
-  raw.push([W[W.length - 1][0], W[W.length - 1][1], 0]);
-  const out = []; let need = 0;   // puntos cada TREN_PASO metros
-  for (let k = 1; k < raw.length; k++) {
-    const [ax, az] = raw[k - 1], [bx, bz, r] = raw[k], L = Math.hypot(bx - ax, bz - az); let d = need;
-    while (d <= L) { const u = d / L; out.push({ x: ax + (bx - ax) * u, z: az + (bz - az) * u, r, y: TREN_ALTO }); d += TREN_PASO; }
-    need = d - L;
-  }
-  for (let i = 0; i < out.length; i++) { const a = out[Math.max(0, i - 1)], b = out[Math.min(out.length - 1, i + 1)], L = Math.hypot(b.x - a.x, b.z - a.z) || 1; out[i].tx = (b.x - a.x) / L; out[i].tz = (b.z - a.z) / L; }
-  for (let i = out.length - 1; i >= 0; i--) { const cap = out[i].r && out[i].r < 30 ? 9 : TREN_VEL; out[i].vm = i === out.length - 1 ? cap : Math.min(cap, Math.sqrt(out[i + 1].vm * out[i + 1].vm + 2 * 2 * TREN_PASO)); }   // frena antes de las curvas cerradas
-  return out;
-})();
-const VIA_L = (VIA.length - 1) * TREN_PASO, VIA_SIERRA = VIA.filter(p => p.z < ZN - HALF + 20);
-function cercaVia(x, z, r) { const r2 = r * r; for (const p of VIA_SIERRA) { const dx = p.x - x, dz = p.z - z; if (dx * dx + dz * dz < r2) return true; } return false; }
-function viaEn(s, o) {   // punto de la vía a `s` metros del arranque
-  const f = clamp(s / TREN_PASO, 0, VIA.length - 1.001), i = Math.floor(f), u = f - i, a = VIA[i], b = VIA[i + 1];
-  o.x = a.x + (b.x - a.x) * u; o.y = a.y + (b.y - a.y) * u; o.z = a.z + (b.z - a.z) * u; o.tx = a.tx + (b.tx - a.tx) * u; o.tz = a.tz + (b.tz - a.tz) * u; o.dy = (b.y - a.y) / TREN_PASO; return o;
+  return 0.5;
 }
-/* lado: 1 = andén a la izquierda del sentido de marcha, -1 = a la derecha */
-const ESTACIONES = [{ n: 'EL BOSQUE', x: -432, z: -760, lado: 1 }, { n: 'AEROPUERTO', x: -432, z: -120, lado: -1 }, { n: 'LA COSTA', x: -24, z: 288, lado: 1 }, { n: 'MICROCENTRO', x: 384, z: -216, lado: 1 }, { n: 'CERRO ALTO', x: 592, z: -820, lado: 1 }];
-for (const E of ESTACIONES) { let m = 1e9; VIA.forEach((p, i) => { const d = Math.hypot(p.x - E.x, p.z - E.z); if (d < m) { m = d; E.i = i; } }); E.s = E.i * TREN_PASO; E.para = E.s + TREN_VAGON; }
-const trenes = [], trenTmp = {};
-function armarTren() {
-  /* alturas: 10 m sobre la calle; en la loma y la sierra sigue el terreno suavizado, y queda plana en las estaciones */
-  const n = VIA.length, base = VIA.map(p => Math.max(0, hgt(p.x, p.z)));
-  const media = (a, w) => { const pre = [0]; for (const v of a) pre.push(pre[pre.length - 1] + v); return a.map((_, i) => { const i0 = Math.max(0, i - w), i1 = Math.min(n - 1, i + w); return (pre[i1 + 1] - pre[i0]) / (i1 - i0 + 1); }); };
-  let y = media(media(base, 70), 30).map(v => v + TREN_ALTO);
-  y = y.map((v, i) => { let m = 0; for (let k = Math.max(0, i - 6); k <= Math.min(n - 1, i + 6); k++) m = Math.max(m, base[k]); return Math.max(v, m + 6); });
-  for (const E of ESTACIONES) { let m = 0; for (let k = -26; k <= 26; k++) if (y[E.i + k] !== undefined) m = Math.max(m, y[E.i + k]); for (let k = -26; k <= 26; k++) if (y[E.i + k] !== undefined) y[E.i + k] = m; }
-  y = media(y, 5); VIA.forEach((p, i) => p.y = y[i]);
-  const lat = (p, w, dy) => [p.x + p.tz * w, p.y + dy, p.z - p.tx * w];   // w > 0 = a la izquierda del sentido de marcha
-  /* la vía: balasto con durmientes y rieles pintados arriba, viga de hormigón abajo */
-  const [c, g] = cv(64, 64); g.fillStyle = '#5a5560'; g.fillRect(0, 0, 64, 64);
-  for (let k = 0; k < 90; k++) { g.fillStyle = k % 2 ? '#6a6570' : '#4c4852'; g.fillRect((k * 37) % 64, (k * 53) % 64, 2, 2); }
-  g.fillStyle = '#3a2f2a'; for (const yy of [6, 38]) g.fillRect(8, yy, 48, 12);
-  g.fillStyle = '#c9ced6'; for (const xx of [17, 44]) g.fillRect(xx, 0, 3, 64);
-  const tex = new THREE.CanvasTexture(c); tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  const topM = new THREE.MeshLambertMaterial({ map: tex, side: THREE.DoubleSide }), vigaM = new THREE.MeshLambertMaterial({ color: 0x9a96a0, side: THREE.DoubleSide }), pilarM = mat(0x8a8690);
-  const raiz = new THREE.Group(), CH = 80, enCruce = p => Math.abs(p.x - Math.round(p.x / P) * P) < 12 && Math.abs(p.z - Math.round(p.z / P) * P) < 12;
-  let desde = 99;
-  for (let i0 = 0; i0 < n - 1; i0 += CH) {
-    const i1 = Math.min(n - 1, i0 + CH), top = [], uv = [], viga = [], pil = new THREE.Group();
-    const quad = (arr, a, b, c2, d) => arr.push(...a, ...b, ...c2, ...a, ...c2, ...d);
-    for (let i = i0; i < i1; i++) {
-      const p = VIA[i], q = VIA[i + 1], v0 = i * TREN_PASO / 2, v1 = v0 + TREN_PASO / 2;
-      quad(top, lat(p, 1.7, 0), lat(p, -1.7, 0), lat(q, -1.7, 0), lat(q, 1.7, 0)); uv.push(0, v0, 1, v0, 1, v1, 0, v0, 1, v1, 0, v1);
-      quad(viga, lat(p, 1.7, 0), lat(q, 1.7, 0), lat(q, 1.3, -0.8), lat(p, 1.3, -0.8)); quad(viga, lat(p, -1.7, 0), lat(q, -1.7, 0), lat(q, -1.3, -0.8), lat(p, -1.3, -0.8));
-      quad(viga, lat(p, 1.3, -0.8), lat(q, 1.3, -0.8), lat(q, -1.3, -0.8), lat(p, -1.3, -0.8));
-      desde += TREN_PASO;
-      if (desde < 16 || (p.r && p.r < 30)) continue;
-      const ciudad = p.z > ZN - HALF && p.x > XW - HALF && p.x < XE + HALF, ry = Math.atan2(p.tx, p.tz);
-      if (ciudad) {
-        if (enCruce(p) || Math.abs(p.z - AU.z) < 15) continue;
-        const viga2 = box(10.2, 0.8, 1, pilarM); viga2.position.set(p.x, p.y - 1.2, p.z); viga2.rotation.y = ry; pil.add(viga2);
-        for (const w of [-4.8, 4.8]) { const [lx, , lz] = lat(p, w, 0), g0 = hgt(lx, lz), h = p.y - 1.6 - g0; const l = box(0.6, h, 0.6, pilarM); l.position.set(lx, g0 + h / 2, lz); l.rotation.y = ry; pil.add(l); }
-      } else {
-        const rc = rutaCerca(p.x, p.z); if (rc && rc.d < rc.hw + 2.5) continue;
-        const g0 = Math.min(hgt(p.x, p.z), 0) - 3 + Math.max(0, hgt(p.x, p.z)), h = p.y - 0.8 - g0; const l = box(1.3, h, 1.3, pilarM); l.position.set(p.x, g0 + h / 2, p.z); l.rotation.y = ry; pil.add(l);
-        const cab = box(3, 0.5, 1.6, pilarM); cab.position.set(p.x, p.y - 1.05, p.z); cab.rotation.y = ry; pil.add(cab);
-      }
-      desde = 0;
-    }
-    const gt = new THREE.BufferGeometry(); gt.setAttribute('position', new THREE.Float32BufferAttribute(top, 3)); gt.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); gt.computeVertexNormals();
-    const gv = new THREE.BufferGeometry(); gv.setAttribute('position', new THREE.Float32BufferAttribute(viga, 3)); gv.computeVertexNormals();
-    for (const geo of [gt, gv]) { const nn = geo.attributes.normal; for (let k = 0; k < nn.count; k++) if (geo === gt && nn.getY(k) < 0) nn.setXYZ(k, -nn.getX(k), -nn.getY(k), -nn.getZ(k)); }
-    raiz.add(new THREE.Mesh(gt, topM), new THREE.Mesh(gv, vigaM));
-    if (pil.children.length) { raiz.add(pil); fusionarGrupo(pil); }
+function trenVagon(u) { let m = VAGONES[0]; for (const V of VAGONES) if (u >= V.u0 - TREN_GAP / 2) m = V; return m; }
+function trenMundo(t, u, v, o) {   // de un lugar adentro del tren (u, v) a un punto del mundo
+  const V = trenVagon(u), q = VAGONES.indexOf(V), c = t.pos[q], a = V.c - u;
+  o.x = c.x + c.fx * a + c.fz * v; o.z = c.z + c.fz * a - c.fx * v; o.y = c.y + TREN_PISO; o.fx = c.fx; o.fz = c.fz; return o;
+}
+function trenLocal(t, x, z, o) {   // del mundo al tren: el vagón más cercano, u y v
+  let m = 1e9;
+  VAGONES.forEach((V, q) => { const c = t.pos[q], rx = x - c.x, rz = z - c.z, a = rx * c.fx + rz * c.fz, v = rx * c.fz - rz * c.fx, d = Math.max(0, Math.abs(a) - V.L / 2); if (d < m) { m = d; o.u = V.c - a; o.v = v; o.q = q; o.d = d; } });
+  return o;
+}
+function armarVagon(V, M) {
+  const g = new THREE.Group(), base = new THREE.Group(), top = new THREE.Group(), gente = new THREE.Group(); g.add(base, top, gente); gente.visible = false;
+  const W = TREN_W, L = V.L, h = L / 2, F = TREN_PISO, asientos = [];
+  const B = (m, x, y, z) => { m.position.set(x, y, z); base.add(m); return m; }, T = (m, x, y, z) => { m.position.set(x, y, z); top.add(m); return m; };
+  B(box(W - 0.3, 0.4, L - 0.6, M.oscuro), 0, 0.4, 0);
+  for (const z of [-h + 2.1, h - 2.1]) { B(box(2.7, 0.46, 2.3, M.negro), 0, 0.25, z); for (const sx of [-1, 1]) for (const dz of [-0.7, 0.7]) B(box(0.14, 0.5, 0.5, M.acero), sx * 0.92, 0.26, z + dz); }
+  B(box(W - 0.12, 0.08, L, V.t === 'comedor' ? M.pisoC : M.piso), 0, F - 0.04, 0);
+  const d0 = V.puerta - 0.8, d1 = V.puerta + 0.8, xl = W / 2 - 0.05;
+  for (const sx of [-1, 1]) {
+    B(box(0.1, 1.0, d0 + h, M.rojo), sx * xl, F + 0.5, (-h + d0) / 2); B(box(0.1, 1.0, h - d1, M.rojo), sx * xl, F + 0.5, (d1 + h) / 2);
+    B(box(0.06, 0.1, L, M.crema), sx * (xl + 0.03), F + 0.95, 0);
+    B(box(0.5, 0.06, 1.6, M.acero), sx * (W / 2 + 0.2), F - 0.22, V.puerta);                     // el estribo
+    T(box(0.06, 1.05, L, M.vidrio), sx * (xl - 0.02), F + 1.53, 0); T(box(0.1, 0.55, L, M.crema), sx * xl, F + 2.33, 0);
+    for (let z = -h + 0.1; z <= h; z += 1.6) T(box(0.11, 1.05, 0.3, M.crema), sx * xl, F + 1.53, z);
+    T(box(0.12, 2.0, 1.6, M.crema), sx * xl, F + 1.0, V.puerta); T(box(0.14, 0.8, 0.5, M.vidrio), sx * xl, F + 1.5, V.puerta - 0.38); T(box(0.14, 0.8, 0.5, M.vidrio), sx * xl, F + 1.5, V.puerta + 0.38);
   }
-  /* estaciones: andén techado al costado de la vía, escalera hasta la vereda y el cartel de la entrada */
-  const andenM = mat(0xd9d4cc), techoM = mat(0xc8442e), hierroM = mat(0x3a3a44), bordeM = mat(0xffc93c);
+  for (const sz of V.t === 'loco' ? [-1] : [-1, 1]) for (const sx of [-1, 1]) {   // puntas: pared con el paso al otro vagón
+    B(box(W / 2 - 0.6, 1.0, 0.1, M.rojo), sx * (W / 4 + 0.3), F + 0.5, sz * (h - 0.05)); T(box(W / 2 - 0.6, 1.6, 0.1, M.crema), sx * (W / 4 + 0.3), F + 1.8, sz * (h - 0.05));
+  }
+  T(box(W, 0.2, L, M.crema), 0, F + 2.7, 0); T(box(W - 0.9, 0.22, L - 0.5, M.gris), 0, F + 2.9, 0);
+  const banco = (x, z, mira, m) => {   // asiento doble con respaldo; mira = 1 hacia adelante, -1 hacia atrás
+    B(box(0.95, 0.42, 0.48, m), x, F + 0.21, z); B(box(0.95, 0.62, 0.1, m), x, F + 0.62, z - mira * 0.28);
+    for (const dx of [-0.24, 0.24]) asientos.push({ u: V.c - z, v: x + dx, mira, q: VAGONES.indexOf(V), z, x: x + dx });
+  };
+  if (V.t === 'asientos') {
+    for (let z = -h + 1.2; z <= h - 2.9; z += 1.15) for (const sx of [-1, 1]) banco(sx * 1.48, z, 1, M.tapiz);
+  } else if (V.t === 'comedor') {
+    const bahia = (sx, z0) => { banco(sx * 1.48, z0, 1, M.cuero); banco(sx * 1.48, z0 + 1.5, -1, M.cuero); B(box(0.9, 0.06, 0.72, M.madera), sx * 1.48, F + 0.76, z0 + 0.75); B(box(0.12, 0.74, 0.12, M.acero), sx * 1.48, F + 0.37, z0 + 0.75);
+      B(box(0.5, 0.02, 0.5, M.mantel), sx * 1.48, F + 0.8, z0 + 0.75); B(box(0.1, 0.16, 0.1, M.vaso), sx * 1.3, F + 0.87, z0 + 0.6); };
+    for (const z0 of [-h + 0.9, -h + 3.1, -h + 5.3]) bahia(-1, z0);
+    for (const z0 of [-h + 4.5, -h + 6.7]) bahia(1, z0);
+    const bz = -h + 2.25; V.barra = V.c - bz;                                                    // la barra, del lado derecho y atrás
+    B(box(0.45, 1.05, 3.1, M.madera), 1.1, F + 0.525, bz); B(box(0.6, 0.06, 3.2, M.acero), 1.1, F + 1.08, bz); B(box(0.14, 1.7, 3.1, M.madera), W / 2 - 0.18, F + 0.85, bz);
+    [0xc8442e, 0x2bb3a3, 0xffc93c, 0x5fd068, 0xf2ead8, 0xc8442e, 0x2bb3a3].forEach((c, k) => B(box(0.12, 0.3, 0.12, mat(c)), W / 2 - 0.33, F + 1.25 + (k % 2) * 0.42, bz - 1.2 + k * 0.4));
+  } else {
+    /* locomotora: cabina adelante (tablero y dos butacas), armarios de máquinas y el vestíbulo atrás */
+    B(box(W, 1.0, 0.1, M.rojo), 0, F + 0.5, h - 0.05); B(box(W + 0.04, 0.3, 0.3, M.amarillo), 0, F + 0.05, h + 0.06); B(box(1.6, 0.5, 0.5, M.negro), 0, 0.3, h + 0.2);
+    for (const sx of [-1, 1]) { const f = new THREE.Mesh(boxGeo, M.faro); f.scale.set(0.42, 0.3, 0.1); B(f, sx * 1.35, F + 0.42, h + 0.02); }
+    T(box(W - 0.5, 0.95, 0.08, M.vidrio), 0, F + 1.6, h - 0.02); T(box(W, 0.5, 0.1, M.crema), 0, F + 2.33, h - 0.05); T(box(W, 0.14, 0.1, M.crema), 0, F + 1.07, h - 0.05);
+    for (const sx of [-1, 1]) T(box(0.26, 0.95, 0.1, M.crema), sx * (W / 2 - 0.13), F + 1.6, h - 0.05);
+    B(box(W - 0.9, 0.95, 0.5, M.gris), 0, F + 0.475, h - 0.42); [0x5fd068, 0xef5a3c, 0xffc93c, 0x2bb3a3].forEach((c, k) => B(box(0.16, 0.05, 0.16, mat(c)), -0.9 + k * 0.6, F + 0.97, h - 0.42));
+    for (const sx of [-1, 1]) { B(box(0.62, 0.45, 0.6, M.cuero), sx * 0.85, F + 0.225, h - 1.3); B(box(0.62, 0.7, 0.1, M.cuero), sx * 0.85, F + 0.7, h - 1.62); asientos.push({ u: V.c - (h - 1.3), v: sx * 0.85, mira: 1, q: 0, z: h - 1.3, x: sx * 0.85, cab: 1 }); }
+    const pz = h - 2.6;                                                                       // el tabique de la cabina, con su puerta al medio
+    for (const sx of [-1, 1]) { B(box(W / 2 - 0.6, 1.0, 0.1, M.gris), sx * (W / 4 + 0.3), F + 0.5, pz); T(box(W / 2 - 0.6, 1.6, 0.1, M.crema), sx * (W / 4 + 0.3), F + 1.8, pz); }
+    for (const sx of [-1, 1]) { B(box(0.85, 1.5, 2.2, M.gris), sx * 1.6, F + 0.75, 0.3); B(box(0.06, 0.5, 1.4, M.negro), sx * 1.16, F + 1.0, 0.3); }
+    T(box(1.2, 0.5, 2.6, M.gris), 0, F + 3.05, -0.4);
+  }
+  fusionarGrupo(base); fusionarGrupo(top);
+  g.rotation.order = 'YXZ'; return { g, base, top, gente, asientos };
+}
+function armarTren() {
+  VIA.forEach(p => p.y = Math.max(0, hgt(p.x, p.z)));
+  const raiz = new THREE.Group(), N = VIA.length;
+  /* la vía: balasto con durmientes y rieles; en los cruces y las curvas, asfalto con los rieles al ras */
+  const pintar = paso => {
+    const [c, g] = cv(64, 64);
+    if (paso) { g.fillStyle = '#44414c'; g.fillRect(0, 0, 64, 64); for (let k = 0; k < 70; k++) { g.fillStyle = k % 2 ? '#4c4954' : '#3c3a44'; g.fillRect((k * 37) % 64, (k * 53) % 64, 2, 2); } g.fillStyle = '#2c2a33'; for (const xx of [20, 39]) g.fillRect(xx, 0, 5, 64); }
+    else { g.fillStyle = '#6a6259'; g.fillRect(0, 0, 64, 64); for (let k = 0; k < 110; k++) { g.fillStyle = k % 3 ? '#7c746a' : '#514a44'; g.fillRect((k * 37) % 64, (k * 53) % 64, 2, 2); } g.fillStyle = '#3d2e25'; for (const yy of [5, 37]) g.fillRect(17, yy, 30, 13); }
+    g.fillStyle = '#c9ced6'; for (const xx of [21, 40]) g.fillRect(xx, 0, 3, 64);
+    const tex = new THREE.CanvasTexture(c); tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    return new THREE.MeshLambertMaterial({ map: tex, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  };
+  const balM = pintar(false), pasoM = pintar(true), HWV = 3.3;
+  const enPaso = p => p.r || CRUCES.some(c => Math.abs(p.x - c.x) < 10.5 && Math.abs(p.z - c.z) < 10.5) || VIA_W.some(([x, z]) => Math.abs(p.x - x) < 10.5 && Math.abs(p.z - z) < 10.5);
+  for (let i0 = 0; i0 < N; i0 += 80) {
+    const A = { pos: [], uv: [] }, Bq = { pos: [], uv: [] };
+    for (let i = i0; i < Math.min(N, i0 + 80); i++) {
+      const p = VIA[i], q = VIA[(i + 1) % N], D = enPaso(p) ? Bq : A, y = 0.035;
+      const a = [p.x + p.tz * HWV, p.y + y, p.z - p.tx * HWV], b = [p.x - p.tz * HWV, p.y + y, p.z + p.tx * HWV], c2 = [q.x - q.tz * HWV, q.y + y, q.z + q.tx * HWV], d = [q.x + q.tz * HWV, q.y + y, q.z - q.tx * HWV];
+      D.pos.push(...a, ...b, ...c2, ...a, ...c2, ...d); D.uv.push(0, i, 1, i, 1, i + 1, 0, i, 1, i + 1, 0, i + 1);
+    }
+    for (const [D, m] of [[A, balM], [Bq, pasoM]]) {
+      if (!D.pos.length) continue;
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(D.pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(D.uv, 2)); geo.computeVertexNormals();
+      const nn = geo.attributes.normal; for (let k = 0; k < nn.count; k++) if (nn.getY(k) < 0) nn.setXYZ(k, 0, 1, 0);
+      const me = new THREE.Mesh(geo, m); m.side = THREE.DoubleSide; raiz.add(me);
+    }
+  }
+  /* barreras: en cada cruce, un poste con la cruz, las luces rojas y el brazo, del lado derecho de cada mano */
+  const posteM = mat(0xdad6d0), rayaM = mat(0xef5a3c), luzM = basic(0xff3b30), negroM = mat(0x26242e);
+  for (const c of CRUCES) {
+    const G = new THREE.Group(), fijo = new THREE.Group(); G.add(fijo); c.g = G; c.brazos = []; c.luz = new THREE.Group(); G.add(c.luz);
+    const hx0 = c.alongZ ? 1 : 0, hz0 = c.alongZ ? 0 : 1;
+    for (const sg of [1, -1]) {
+      const hx = hx0 * sg, hz = hz0 * sg, rx = -hz, rz = hx, x = c.x - hx * 7.4 + rx * 4.7, z = c.z - hz * 7.4 + rz * 4.7, ry = Math.atan2(hx, hz);
+      if (tramoCerrado(c.x, c.z, -hx, -hz)) continue;   // de ese lado no viene nadie (aeropuerto o borde)
+      const pon = (m, y, rzz, dx = 0) => { m.position.set(x + rx * dx, y, z + rz * dx); m.rotation.y = ry; if (rzz) m.rotation.z = rzz; fijo.add(m); return m; };
+      pon(box(0.16, 3.1, 0.16, posteM), 1.55); pon(box(0.5, 0.9, 0.5, negroM), 0.45); pon(box(1.3, 0.16, 0.05, posteM), 2.85, 0.62); pon(box(1.3, 0.16, 0.05, posteM), 2.85, -0.62); pon(box(0.95, 0.34, 0.1, negroM), 2.2);
+      for (const dx of [-0.28, 0.28]) { const l = new THREE.Mesh(boxGeo, luzM); l.scale.set(0.22, 0.22, 0.06); l.position.set(x + rx * dx - hx * 0.07, 2.2, z + rz * dx - hz * 0.07); l.rotation.y = ry; c.luz.add(l); }
+      const piv = new THREE.Group(); piv.position.set(x, 1.0, z); piv.rotation.y = Math.atan2(rz, -rx); piv.rotation.z = 1.4;
+      const br = box(4.3, 0.12, 0.1, posteM); br.position.x = 2.0; piv.add(br); for (const k of [0.9, 2.1, 3.3]) { const r = box(0.5, 0.13, 0.11, rayaM); r.position.x = k; piv.add(r); }
+      fusionarGrupo(piv); G.add(piv); c.brazos.push(piv);
+    }
+    fusionarGrupo(fijo); fusionarGrupo(c.luz); c.luz.visible = false; G.visible = false; raiz.add(G);
+  }
+  /* estaciones: andén en las dos veredas, techo, bancos y carteles */
+  const andenM = mat(0xd9d4cc), techoM = mat(0xc8442e), hierroM = mat(0x3a3a44), bordeM = mat(0xffc93c), maderaM = mat(0x9c6b3f), cremaM = mat(0xf2ead8);
   for (const E of ESTACIONES) {
-    const p = VIA[E.i], L = E.lado, G = new THREE.Group(), ry = Math.atan2(p.tx, p.tz), yA = p.y + 1.1;
-    const en = (a, w, yy) => [p.x + p.tx * a + p.tz * w * L, yy, p.z + p.tz * a - p.tx * w * L];   // a = a lo largo de la vía, w = hacia el lado del andén
-    const pon = (m, a, w, yy, rx) => { const [x, y2, z] = en(a, w, yy); m.position.set(x, y2, z); m.rotation.order = 'YXZ'; m.rotation.y = ry; if (rx) m.rotation.x = rx; G.add(m); return m; };
-    pon(box(3.6, 0.4, 44, andenM), 0, 3.6, yA - 0.2); pon(box(0.3, 0.42, 44, bordeM), 0, 1.95, yA - 0.2);
-    pon(box(4.2, 0.25, 34, techoM), 0, 3.7, yA + 3.4); pon(box(0.12, 1, 44, hierroM), 0, 5.4, yA + 0.5);
-    for (const a of [-15, -5, 5, 15]) pon(box(0.25, 3.4, 0.25, hierroM), a, 5.1, yA + 1.7);
-    for (const a of [-12, 12]) { const [lx, , lz] = en(a, 4.8, 0), g0 = hgt(lx, lz), h = yA - 0.4 - g0; pon(box(0.7, h, 0.7, pilarM), a, 4.8, g0 + h / 2); }
-    for (const sg of [1, -1]) { const s2 = new THREE.Mesh(new THREE.PlaneGeometry(9, 2), new THREE.MeshBasicMaterial({ map: signTexture(E.n) })); pon(s2, 0, 3.7 + sg * 0.02, yA + 2.5); s2.rotation.y = ry + (sg * L > 0 ? -PI / 2 : PI / 2); }
-    /* la escalera baja pegada al andén, hacia atrás */
-    const pie0 = en(-12, 6.6, 0), gPie = hgt(pie0[0], pie0[2]), H = yA - gPie, Ls = H * 1.35, aTop = -4, aPie = aTop - Ls;
-    pon(box(2.2, 0.3, 3, andenM), aTop + 1.5, 6.4, yA - 0.15);
-    pon(box(1.9, 0.35, Math.hypot(Ls, H), andenM), (aTop + aPie) / 2, 6.4, gPie + H / 2 - 0.1, Math.atan2(H, Ls) * (1));
-    for (const w of [5.45, 7.35]) pon(box(0.08, 0.9, Math.hypot(Ls, H), hierroM), (aTop + aPie) / 2, w, gPie + H / 2 + 0.6, Math.atan2(H, Ls));
-    const [ex, , ez] = en(aPie - 1.4, 6.4, 0); E.ex = ex; E.ez = ez; E.ey = hgt(ex, ez);
-    const [qx, , qz] = en(0, 3.7, 0); E.px = qx; E.pz = qz; E.py = yA; E.yaw = Math.atan2(-p.tz * -L, p.tx * -L);
-    const [tx2, , tz2] = en(aPie - 1.4, 8, 0), gT = hgt(tx2, tz2);
-    const poste = box(0.25, 3.6, 0.25, hierroM); poste.position.set(tx2, gT + 1.8, tz2); G.add(poste);
-    for (const sg of [0, PI]) { const s3 = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 0.9), new THREE.MeshBasicMaterial({ map: signTexture('TREN') })); s3.position.set(tx2, gT + 3.2, tz2); s3.rotation.y = ry + PI / 2 + sg; s3.translateZ(0.14); G.add(s3); }
-    const disco = new THREE.Mesh(new THREE.CircleGeometry(1.3, 20), basic(0xffc93c)); disco.rotation.x = -PI / 2; disco.position.set(ex, E.ey + 0.09, ez); G.add(disco);
-    raiz.add(G);
+    const G = new THREE.Group(), cajas = new THREE.Group(), techo = new THREE.Group(); G.add(cajas, techo); E.techo = techo; G.position.set(E.x, 0, E.z); G.rotation.y = Math.atan2(E.tx, E.tz);
+    const pon = (m, x, y, z) => { m.position.set(x, y, z); cajas.add(m); return m; };
+    const cartel = (txt, w, hh, x, y, z, ry) => { const s = new THREE.Mesh(new THREE.PlaneGeometry(w, hh), new THREE.MeshBasicMaterial({ map: signTexture(txt) })); s.position.set(x, y, z); s.rotation.y = ry; G.add(s); };
+    for (const sx of [-1, 1]) {
+      pon(box(1.75, 0.1, 40, andenM), sx * 3.33, 0.05, 0); pon(box(0.28, 0.11, 40, bordeM), sx * 2.6, 0.055, 0);
+      for (const [m, x, y] of [[box(3.5, 0.16, 31, techoM), sx * 6.0, 3.35], [box(0.12, 0.4, 31, cremaM), sx * 4.3, 3.15], [box(0.12, 0.4, 31, cremaM), sx * 7.72, 3.15]]) { m.position.set(x, y, 0); techo.add(m); }
+      for (const z of [-13, -4.5, 4.5, 13]) { pon(box(0.2, 3.3, 0.2, hierroM), sx * 4.55, 1.65, z); pon(box(3.1, 0.12, 0.12, hierroM), sx * 6.0, 3.2, z); }
+      for (const z of [-8.5, 8.5]) { pon(box(0.5, 0.1, 2.3, maderaM), sx * 7.2, 0.5, z); pon(box(0.1, 0.5, 2.3, maderaM), sx * 7.5, 0.8, z); for (const dz of [-0.9, 0.9]) pon(box(0.4, 0.5, 0.1, hierroM), sx * 7.2, 0.25, z + dz); }
+      pon(box(0.12, 1.3, 7.4, hierroM), sx * 4.5, 2.6, 0);
+      cartel(E.n, 7, 1.15, sx * 4.42, 2.6, 0, sx > 0 ? -PI / 2 : PI / 2); cartel(E.n, 7, 1.15, sx * 4.58, 2.6, 0, sx > 0 ? PI / 2 : -PI / 2);
+      for (const sz of [-1, 1]) { pon(box(0.22, 3.6, 0.22, hierroM), sx * 4.7, 1.8, sz * 18); pon(box(0.1, 0.95, 2.7, hierroM), sx * 4.7, 3.15, sz * 18); cartel('TREN', 2.6, 0.85, sx * 4.7 + 0.07, 3.15, sz * 18, PI / 2); cartel('TREN', 2.6, 0.85, sx * 4.7 - 0.07, 3.15, sz * 18, -PI / 2); }
+    }
+    fusionarGrupo(cajas); fusionarGrupo(techo); E.esp = []; E.pobT = 0; raiz.add(G);
   }
   scene.add(raiz);
-  /* dos formaciones de tres vagones */
-  const rojo = mat(0xc8442e), crema = mat(0xf2ead8), vidrio = mat(0x26303f), oscuro = mat(0x2b2838), faro = basic(0xfff2c0);
-  for (let k = 0; k < 2; k++) {
-    const t = { g: new THREE.Group(), vag: [], s: 0, v: 0, next: 0, wait: 0, en: null, pausa: k ? 0.01 : 115, clac: 0 };
-    for (let q = 0; q < 3; q++) {
-      const V = new THREE.Group(), m = new THREE.Group(); V.rotation.order = 'YXZ'; V.add(m);
-      const add = (b, x, y2, z) => { b.position.set(x, y2, z); m.add(b); };
-      add(box(2.9, 1.25, 13.4, rojo), 0, 1.05, 0); add(box(2.86, 1.05, 13.4, vidrio), 0, 2.2, 0); add(box(2.9, 0.5, 13.4, crema), 0, 2.95, 0); add(box(2.5, 0.25, 12.6, crema), 0, 3.3, 0);
-      for (let w = -5; w <= 5; w += 2.5) for (const sx of [-1.44, 1.44]) add(box(0.06, 1.05, 0.35, crema), sx, 2.2, w);
-      for (const sx of [-1.46, 1.46]) for (const w of [-3.6, 3.6]) add(box(0.05, 2.1, 1.3, crema), sx, 1.55, w);
-      for (const w of [-4.4, 4.4]) add(box(2.3, 0.5, 2.4, oscuro), 0, 0.27, w);
-      if (q === 0) { add(box(2.92, 1.1, 0.1, crema), 0, 1.1, 6.72); for (const sx of [-0.9, 0.9]) add(box(0.4, 0.3, 0.1, faro), sx, 1.0, 6.78); }
-      fusionarGrupo(m); t.g.add(V); t.vag.push(V);
-    }
-    t.g.visible = false; scene.add(t.g); trenes.push(t);
+  /* tres formaciones repartidas en el circuito */
+  const M = { rojo: mat(0xc8442e), crema: mat(0xf2ead8), vidrio: mat(0x26303f), oscuro: mat(0x2b2838), negro: mat(0x1d1b26), acero: mat(0x9aa0aa), gris: mat(0x6c6a78), piso: mat(0x8d8478), pisoC: mat(0x7a4f38),
+    tapiz: mat(0x2f6f8f), cuero: mat(0x8a3a2e), madera: mat(0x9c6b3f), mantel: mat(0xf2ead8), vaso: mat(0xbfe6ef), amarillo: mat(0xffc93c), faro: basic(0xfff2c0) };
+  for (let k = 0; k < 3; k++) {
+    const t = { g: new THREE.Group(), g2: new THREE.Group(), cars: [], pos: VAGONES.map(() => ({ x: 0, y: 0, z: 0, fx: 0, fz: 1 })), s: (ESTACIONES[0].para - 70 + k * VIA_L / 3 + VIA_L) % VIA_L, v: 6, next: 0, wait: 0, en: null, clac: 0, suben: [], libres: [], cam: [] };
+    for (const V of VAGONES) { const c = armarVagon(V, M); t.g.add(c.g); t.cars.push(c); for (const a of c.asientos) t.libres.push(a); }
+    let m = 1e9; ESTACIONES.forEach((E, q) => { const d = viaAdelante(t.s, E.para); if (d < m) { m = d; t.next = q; } });
+    t.g2.visible = false; scene.add(t.g, t.g2); sombrear(t.g); trenes.push(t); ponerTren(t);
   }
   VIA.listo = true;
 }
 function ponerTren(t) {
-  for (let q = 0; q < 3; q++) { const o = viaEn(t.s - q * TREN_VAGON, trenTmp), V = t.vag[q]; V.position.set(o.x, o.y + 0.02, o.z); V.rotation.y = Math.atan2(o.tx, o.tz); V.rotation.x = -Math.atan(o.dy); V.visible = t.s - q * TREN_VAGON > 1; }
+  VAGONES.forEach((V, q) => {
+    const a = viaEn(t.s - V.c + V.L * 0.3, trenTmp), b = viaEn(t.s - V.c - V.L * 0.3, trenTmp2), c = t.pos[q], l = Math.hypot(a.x - b.x, a.z - b.z) || 1;
+    c.x = (a.x + b.x) / 2; c.z = (a.z + b.z) / 2; c.y = (a.y + b.y) / 2; c.fx = (a.x - b.x) / l; c.fz = (a.z - b.z) / l;
+    const g = t.cars[q].g; g.position.set(c.x, c.y, c.z); g.rotation.y = Math.atan2(c.fx, c.fz);
+  });
+}
+function trenTecho(t) { for (const o of trenes) { for (const c of o.cars) { c.top.visible = o !== t; c.gente.visible = o === t; } o.g2.visible = o === t; } }
+function trenGente(t) {   // la gente de adentro se arma la primera vez que subís a esa formación
+  if (t.gente) return; t.gente = true;
+  const sentar = (a, rig, brazos) => {
+    const r = rig, c = t.cars[a.q]; r.g.position.set(a.x, TREN_PISO, a.z); r.g.rotation.y = a.mira > 0 ? PI : 0; walkPose(r, 0, 0); r.body.position.y = -0.45 * (r.s || 1); r.legL.rotation.x = r.legR.rotation.x = 1.5;
+    r.armL.rotation.x = r.armR.rotation.x = brazos; if (r.shadow) r.shadow.visible = false; c.gente.add(r.g);
+  };
+  for (const a of t.libres.slice()) {
+    if (a.cab) { sentar(a, staffRig(0x2b3a67), 1.15); a.ocupado = true; }
+    else if (Math.random() < (VAGONES[a.q].t === 'comedor' ? 0.4 : 0.34)) { sentar(a, randomRig(false), VAGONES[a.q].t === 'comedor' ? 1.0 : 0.35); a.ocupado = true; }
+  }
+  t.libres = t.libres.filter(a => !a.ocupado);
+  const mozo = staffRig(0xf2ead8), Vc = VAGONES.find(V => V.t === 'comedor'), cm = t.cars[VAGONES.indexOf(Vc)]; mozo.g.position.set(1.62, TREN_PISO, Vc.c - Vc.barra); mozo.g.rotation.y = PI / 2; walkPose(mozo, 0, 0); mozo.armR.rotation.x = 1.1; if (mozo.shadow) mozo.shadow.visible = false; cm.gente.add(mozo.g);
+  for (const dir of [1, -1]) { const rig = randomRig(false); if (rig.shadow) rig.shadow.visible = false; t.g2.add(rig.g); t.cam.push({ rig, dir, u: rand(VAGONES[1].u0 + 3, TREN_L - 3), ph: rand(0, 6), pausa: 0 }); }
+}
+function trenCaminantes(t, dt) {   // los dos que van y vienen por el pasillo, cada uno por su mano
+  for (const w of t.cam) {
+    const r = w.rig;
+    if (w.pausa > 0) { w.pausa -= dt; walkPose(r, 0, 0); }
+    else { w.u -= w.dir * 1.15 * dt; w.ph += dt * 5.2; walkPose(r, w.ph, 0.5); if (w.u < VAGONES[1].u0 + 1 || w.u > TREN_L - 1) { w.dir *= -1; w.u = clamp(w.u, VAGONES[1].u0 + 1, TREN_L - 1); w.pausa = rand(1, 4); } }
+    const o = trenMundo(t, w.u, w.dir * 0.4, trenTmp); r.g.position.set(o.x, o.y, o.z); r.g.rotation.y = faceTo(o.fx * w.dir, o.fz * w.dir);
+  }
+}
+function trenInvitado() { return typeof netInv === 'function' && netInv(); }
+function estacionGente(E, t, dt) {   // gente esperando en los dos andenes; cuando para el tren, suben unos y bajan otros
+  const d = Math.hypot(E.x - player.x, E.z - player.z);
+  E.esp = E.esp.filter(p => peds.indexOf(p) >= 0 && p.post && p.state === 'walk' && !p.angry && !(p.scared > 0));
+  if (d > 125) { for (const p of E.esp) { const i = peds.indexOf(p); if (i >= 0) removePed(i); } E.esp = []; E.pobT = 0; return; }
+  E.pobT -= dt;
+  if (E.pobT <= 0 && d > 22 && d < 95 && E.esp.length < 5) {
+    E.pobT = rand(5, 11);
+    const sx = Math.random() < 0.5 ? 1 : -1, al = rand(-13, 13), la = sx * rand(4.9, 6.6), x = E.x + E.tx * al + E.tz * la, z = E.z + E.tz * al - E.tx * la;
+    const p = makePed(randomRig(Math.random() < 0.08), x, z, E.tx, E.tz); p.post = { x, z, face: faceTo(-E.tz * sx, E.tx * sx) }; p.rig.g.rotation.y = p.post.face; p.tried = true; p.espTren = sx; E.esp.push(p);
+  }
+}
+function trenLlega(t, E) {   // paró en la estación: suben los que esperaban y bajan algunos
+  trenSonido(t, 'freno');
+  if (trenInvitado() || Math.hypot(E.x - player.x, E.z - player.z) > 95) return;
+  for (const p of E.esp) {
+    if (Math.random() < 0.2) continue;
+    const L = trenLocal(t, p.x, p.z, trenTmp2), sx = Math.sign(L.v) || 1; let V = VAGONES[1], m = 1e9; for (const W of VAGONES) if (Math.abs(W.pu - L.u) < m) { m = Math.abs(W.pu - L.u); V = W; }
+    const o = trenMundo(t, V.pu, sx * (TREN_W / 2 - 0.2), trenTmp); p.post = null; p.entrar = { x: o.x, z: o.z, nx: 0, nz: 0 }; p.speed = Math.max(p.speed, 1.5); t.suben.push(p);
+  }
+  E.esp = [];
+  for (let k = 0, n = Math.floor(rand(1, 4.5)); k < n; k++) {
+    const V = VAGONES[1 + Math.floor(Math.random() * 3)], sx = Math.random() < 0.5 ? 1 : -1, o = trenMundo(t, V.pu + rand(-0.5, 0.5), sx * (TREN_W / 2 + 0.75), trenTmp), dir = Math.random() < 0.5 ? 1 : -1;
+    const p = makePed(randomRig(Math.random() < 0.08), o.x, o.z, o.fx * dir, o.fz * dir); p.tried = Math.random() < 0.5; p.bajoTren = 3;
+  }
+  sfx('door');
+}
+function trenChoca(t) {   // el tren es sólido: corre a la gente y a los autos de las vías (y si viene andando, lastima)
+  const W2 = TREN_W / 2, L = trenTmp2, rapido = t.v > 2.5;
+  const fuera2 = (o, margen, lejos) => { trenLocal(t, o.x, o.z, L); if (L.d > lejos || Math.abs(L.v) > W2 + margen) return 0; const c = t.pos[L.q], sg = L.v >= 0 ? 1 : -1, k = sg * (W2 + margen) - L.v; o.x += c.fz * k; o.z -= c.fx * k; return sg; };
+  if (!player.car && !player.air && !player.tren && !player.down && !player.nivel && !player.pas && !player.pasA && state === 'play') {
+    const sg = fuera2(player, 0.42, 0.4);
+    if (sg && rapido && !(player.trenT > elapsed)) { player.trenT = elapsed + 1.2; hurtPlayer(t.v > 8 ? 2 : 1); shake = Math.max(shake, 0.5); pop('¡CUIDADO CON EL TREN!', player.x, 2.8, player.z, 'hit'); trenSonido(t, 'bocina'); }
+  }
+  for (const p of peds) { if (p.entrar || p.state === 'ko' || Math.abs(p.x - player.x) > 130) continue; fuera2(p, 0.4, 0.4); }
+  for (const c of cars) {
+    if (c.nivel || c.state === 'au' || c.wreck && !rapido) continue;
+    const x0 = c.x, z0 = c.z, sg = fuera2(c, 1.15, 2.4); if (!sg) continue;
+    if (rapido) { const q = t.pos[L.q]; c.vx += q.fz * sg * 3 + q.fx * 1.5; c.vz += -q.fx * sg * 3 + q.fz * 1.5; if (!(c.trenT > elapsed) && (c.driver || c === player.car)) { c.trenT = elapsed + 0.7; damageCar(c, 22, false); if (c === player.car) { shake = Math.max(shake, 0.7); sfx('crash'); } } }
+    else if (Math.hypot(c.x - x0, c.z - z0) > 1.2) { c.x = x0 + (c.x - x0) * 0.2; c.z = z0 + (c.z - z0) * 0.2; }   // parado, lo corre de a poco
+  }
 }
 function updateTren(dt) {
   if (!VIA.listo) return;
+  if (player.tren && (player.down || state !== 'play')) { if (player.down) trenSalir(false); }
+  for (const c of CRUCES) c.k = 0;
   for (const t of trenes) {
-    if (t.pausa > 0) { t.pausa -= dt; if (t.pausa > 0) continue; t.s = 2; t.v = 12; t.next = 0; t.wait = 0; t.en = null; t.g.visible = true; }
     const E = ESTACIONES[t.next];
-    if (t.wait > 0) { t.wait -= dt; if (t.wait <= 0) { t.en = null; t.next++; trenSonido(t, 'bocina'); } }
-    else {
-      let vt = VIA[Math.min(VIA.length - 1, Math.round(t.s / TREN_PASO))].vm;
-      if (E) { const d = E.para - t.s; vt = Math.min(vt, Math.sqrt(2 * 1.7 * Math.max(0, d)) + 0.35); if (d < 0.5) { t.v = 0; t.wait = 10; t.en = t.next; vt = 0; trenSonido(t, 'freno'); } }
-      t.v = Math.min(vt, t.v + 1.5 * dt); t.s += t.v * dt;
-      if (t.s >= VIA_L - 1) { t.pausa = 22; t.g.visible = false; if (player.tren === t) bajarTren(ESTACIONES[ESTACIONES.length - 1]); continue; }
+    if (t.wait > 0) {
+      t.wait -= dt;
+      if (t.wait <= 0) { t.en = null; t.next = (t.next + 1) % ESTACIONES.length; trenSonido(t, 'bocina'); for (const p of t.suben) if (p.entrar && peds.indexOf(p) >= 0) { const i = peds.indexOf(p); removePed(i); } t.suben = []; }
+    } else {
+      let vt = VIA[Math.floor(t.s / VIA_P) % VIA.length].vm;
+      const d = viaAdelante(t.s, E.para); vt = Math.min(vt, Math.sqrt(2 * 1.25 * Math.min(d, VIA_L / 2)) + 0.35);
+      for (const o of trenes) if (o !== t) { const g = viaAdelante(t.s, o.s - TREN_L); if (g < 60) vt = Math.min(vt, Math.max(0, (g - 8) * 0.4)); }
+      if (d < 0.5 || d > VIA_L - 2) { t.v = 0; t.wait = TREN_PARADA; t.en = t.next; vt = 0; trenLlega(t, E); }
+      t.v = Math.min(vt, t.v + 1.3 * dt); t.s = (t.s + t.v * dt) % VIA_L;
       t.clac -= dt * t.v; if (t.clac <= 0) { t.clac = 11; trenSonido(t, 'clac'); }
     }
     ponerTren(t);
+    const c0 = t.pos[1], dj = Math.hypot(c0.x - player.x, c0.z - player.z);
+    t.g.visible = dj < 210; if (dj < 150 && state === 'play') trenChoca(t);
+    if (player.tren === t) trenCaminantes(t, dt);
+    for (const c of CRUCES) { const a = viaAdelante(t.s, c.s); if (a < 34 + t.v * 3.2 && (t.wait <= 0 || a < 16) || a > VIA_L - TREN_L - 7) c.k = 1; }
   }
+  let campana = false;
+  for (const c of CRUCES) {
+    const d = Math.abs(c.x - player.x) + Math.abs(c.z - player.z); c.cerrada = c.k > 0; c.g.visible = d < 130; if (d > 130) { c.ang = c.cerrada ? 0 : 1.4; continue; }
+    c.ang = c.ang === undefined ? 1.4 : c.ang + clamp((c.cerrada ? 0 : 1.4) - c.ang, -dt * 1.6, dt * 1.6);
+    for (const b of c.brazos) b.rotation.z = c.ang;
+    c.luz.visible = c.cerrada && Math.floor(performance.now() / 380) % 2 === 0; if (c.cerrada && d < 45) campana = true;
+  }
+  if (campana && state === 'play' && ac && settings.sound) { trenes.campT = (trenes.campT || 0) - dt; if (trenes.campT <= 0) { trenes.campT = 0.42; tone('triangle', 1250, 1180, 0.16, 0.035); } }
+  for (const E of ESTACIONES) { const ex = player.x - E.x, ez = player.z - E.z; E.techo.visible = !(Math.abs(ex * E.tx + ez * E.tz) < 22 && Math.abs(ex * E.tz - ez * E.tx) < 11); }   // abajo del techo del andén, el techo no se dibuja
+  if (!trenInvitado() && state === 'play') for (const E of ESTACIONES) estacionGente(E, null, dt);
 }
 function trenSonido(t, que) {
   if (!ac || !settings.sound || state !== 'play') return;
-  const o = viaEn(t.s - TREN_VAGON, trenTmp), d = player.tren === t ? 0 : Math.hypot(o.x - player.x, o.z - player.z), vol = clamp(1 - d / 90, 0, 1);
+  const o = t.pos[1], d = player.tren === t ? 0 : Math.hypot(o.x - player.x, o.z - player.z), vol = clamp(1 - d / 90, 0, 1) * (player.tren === t ? 0.6 : 1);
   if (vol <= 0.02) return;
   if (que === 'bocina') { tone('square', 330, 320, 0.5, 0.05 * vol); tone('square', 415, 400, 0.5, 0.04 * vol); }
   else if (que === 'freno') noise(2600, 0.5, 0.05 * vol, 'bandpass');
   else { noise(220, 0.07, 0.11 * vol); noise(220, 0.07, 0.09 * vol, 'lowpass', 0.13); }
 }
 /* el jugador y el tren */
-const trenEspera = k => {   // segundos que faltan para que pare un tren en la estación k
-  let m = 1e9; const E = ESTACIONES[k];
-  for (const t of trenes) {
-    let e;
-    if (t.pausa > 0) e = t.pausa + E.para / 17 + 10 * k;
-    else if (t.next < k || (t.next === k && t.en === null)) e = (E.para - t.s) / 17 + 10 * (k - t.next) + (t.wait > 0 ? t.wait : 0);
-    else if (t.en === k) e = 0;
-    else e = (VIA_L - t.s) / 17 + 10 * (ESTACIONES.length - t.next) + 22 + E.para / 17 + 10 * k;
-    m = Math.min(m, e);
+function trenEspera(k) {   // segundos (más o menos) hasta que pare un tren en la estación k
+  let m = 1e9; const E = ESTACIONES[k], n = ESTACIONES.length;
+  for (const t of trenes) { if (t.en === k) return 0; const paradas = (k - t.next + n) % n; m = Math.min(m, viaAdelante(t.s, E.para) / 11 + (paradas + (t.wait > 0 ? 1 : 0)) * (TREN_PARADA + 6) + Math.max(0, t.wait)); }
+  return Math.max(1, Math.round(m));
+}
+function trenHint() {   // parado en un andén: cuánto falta
+  if (!VIA.listo || player.car || player.nivel) return '';
+  for (let k = 0; k < ESTACIONES.length; k++) {
+    const E = ESTACIONES[k], ex = player.x - E.x, ez = player.z - E.z; if (Math.abs(ex * E.tx + ez * E.tz) > 24 || Math.abs(ex * E.tz - ez * E.tx) > 8.5) continue;
+    const f = trenEspera(k); return 'ESTACIÓN ' + E.n + (f > 0 ? ' · EL TREN LLEGA EN ' + f + ' S' : ' · ¡SUBÍ, QUE SE VA!');
   }
-  return Math.max(0, Math.round(m));
-};
-function subirAnden(E) {
-  if (state !== 'play' || player.car || player.air || player.down) return;
+  return '';
+}
+function trenSubir(t, V, sg) {
+  if (state !== 'play' || player.car || player.air || player.down || player.tren) return;
   bajarTabla(true); player.attack = null; player.walking = false; player.vf = player.vs = 0; input.fwd = false;
-  player.anden = E; player.bajaEn = false; sfx('pick'); pop('ANDÉN DE ' + E.n, E.px, E.py + 2.6 - hgt(E.px, E.pz), E.pz, 'got');
+  player.tren = t; player.tu = V.pu; player.tv = sg * 1.25; player.tsent = null; player.nivel = 2; player.y = TREN_PISO; trenGente(t); trenTecho(t); sfx('door');
+  const o = trenMundo(t, player.tu, player.tv, trenTmp); pop('¡ARRIBA!', o.x, 2.4, o.z, 'got');
 }
-function bajarTren(E) {   // a la vereda, al pie de la escalera de esa estación
-  const r = player.rig; player.tren = null; player.anden = null; player.bajaEn = false; player.nivel = 0; player.y = 0;
-  player.x = E.ex; player.z = E.ez; clampWalk(player); r.g.visible = true; r.g.position.set(player.x, yDe(player), player.z); sfx('pick'); showZone('ESTACIÓN ' + E.n);
-}
-function trenJugador(dt) {   // parado en el andén o viajando: no camina
-  const r = player.rig; setTurnMode(false); player.vf = player.vs = 0; player.walking = false;
-  if (player.anden) {
-    const E = player.anden; player.x = E.px; player.z = E.pz; player.nivel = 2; player.y = E.py;
-    r.g.visible = true; r.g.position.set(E.px, E.py, E.pz); r.g.rotation.y = player.aim; walkPose(r, 0, 0); r.body.rotation.set(0, 0, 0);
-    const k = ESTACIONES.indexOf(E), t = trenes.find(q => q.en === k && q.wait > 0.6 && !q.pausa);
-    if (t && k < ESTACIONES.length - 1) { player.tren = t; player.anden = null; r.g.visible = false; sfx('pick'); pop('¡ARRIBA!', E.px, 3, E.pz, 'got'); return; }
-    setCtx('BAJAR DEL ANDÉN', () => bajarTren(E));
-    const f = trenEspera(k), tx = k === ESTACIONES.length - 1 ? 'ESTACIÓN ' + E.n + ' · FIN DEL RECORRIDO: ACÁ NO SE SUBE' : 'ESTACIÓN ' + E.n + (f > 0 ? ' · EL TREN LLEGA EN ' + f + ' S' : ' · ¡LLEGÓ EL TREN!');
-    if (hintEl.textContent !== tx) hintEl.textContent = tx; hintEl.hidden = false; return;
+function trenSalir(porPuerta, sg) {   // a la calle: por la puerta más cercana (del lado sg) o donde esté
+  const t = player.tren, r = player.rig; if (!t) return;
+  if (porPuerta) {
+    let V = VAGONES[0], m = 1e9; for (const W of VAGONES) if (Math.abs(W.pu - player.tu) < m) { m = Math.abs(W.pu - player.tu); V = W; }
+    const o = trenMundo(t, V.pu, sg * (TREN_W / 2 + 1.0), trenTmp); player.x = o.x; player.z = o.z; sfx('door');
   }
-  const t = player.tren, o = viaEn(t.s - TREN_VAGON, trenTmp);
-  player.x = o.x; player.z = o.z; player.nivel = 2; player.y = o.y; player.aim = Math.atan2(-o.tx, -o.tz); player.yaw = player.aim; r.g.visible = false;
-  const prox = ESTACIONES[t.next], ult = ESTACIONES.length - 1;
-  if (t.en !== null) {
-    const E = ESTACIONES[t.en];
-    if (player.bajaEn || t.en === ult) { bajarTren(E); if (t.en === ult) pop('FIN DEL RECORRIDO', player.x, 2.6, player.z, 'got'); return; }
-    setCtx('BAJAR EN ' + E.n, () => bajarTren(E));
-  } else setCtx(player.bajaEn ? 'SEGUIR DE LARGO' : 'BAJAR EN LA PRÓXIMA', () => { player.bajaEn = !player.bajaEn; sfx('clank'); });
-  const tx = t.en !== null ? 'ESTACIÓN ' + ESTACIONES[t.en].n : 'TREN · ' + Math.round(t.v * 3.6) + ' KM/H · PRÓXIMA: ' + (prox ? prox.n : '—') + (player.bajaEn ? ' (TE BAJÁS)' : '');
+  if (player.tsent) { player.tsent.ocupado = false; player.tsent = null; r.body.position.y = 0; }
+  player.tren = null; player.nivel = 0; player.y = 0; player.vf = player.vs = 0; trenTecho(null); r.g.visible = true;
+  if (porPuerta) { r.g.position.set(player.x, yDe(player), player.z); if (t.en !== null) showZone('ESTACIÓN ' + ESTACIONES[t.en].n); }
+}
+function trenJugador(dt) {   // adentro del tren: caminar por el pasillo, sentarse, pedir algo, bajar
+  const t = player.tren, r = player.rig, c = t.pos[VAGONES.indexOf(trenVagon(player.tu))];
+  player.attack = null; player.nivel = 2;
+  const S = player.tsent, [fx, fz] = fwd();
+  if (S) { player.tu = S.u; player.tv = S.v; player.vf = player.vs = 0; player.walking = false; }
+  else {
+    const run = moverPie(dt, true, 3.6, 3.4, 2.4), wx = fx * player.vf - fz * player.vs, wz = fz * player.vf + fx * player.vs;
+    const du = -(wx * c.fx + wz * c.fz) * dt, dv = (wx * c.fz - wz * c.fx) * dt;
+    let u = clamp(player.tu + du, TREN_UMIN, TREN_UMAX), v = player.tv + dv;
+    if (Math.abs(v) > trenAncho(u) + 0.02 && trenAncho(u) < trenAncho(player.tu)) { u = player.tu; v -= Math.sign(v) * 2.2 * dt; }   // no entra de costado: hay que alinearse con el pasillo
+    v = clamp(v, -trenAncho(u), trenAncho(u)); player.tu = u; player.tv = v;
+    posePie(r, dt, run, 3.4);
+  }
+  const o = trenMundo(t, player.tu, player.tv, trenTmp); player.x = o.x; player.z = o.z; player.y = o.y;
+  player.h = cardinal(player.aim); player.yaw = S ? faceTo(o.fx * S.mira, o.fz * S.mira) : angLerp(player.yaw, player.aim, Math.min(1, dt * 18));
+  if (S) { walkPose(r, 0, 0); r.body.rotation.set(0, 0, 0); r.body.position.y = -0.45 * (r.s || 1); r.legL.rotation.x = r.legR.rotation.x = 1.5; r.armL.rotation.x = r.armR.rotation.x = 0.4; }
+  if (player.invuln > 0) { player.invuln -= dt; r.g.visible = player.invuln <= 0 || Math.floor(player.invuln * 14) % 2 === 0; } else r.g.visible = true;
+  if (player.flashT > 0) { player.flashT -= dt; if (player.flashT <= 0) flash(r, false); }
+  r.g.rotation.y = player.yaw; r.g.position.set(o.x, o.y, o.z);
+  /* qué se puede hacer acá */
+  const parado = t.en !== null && t.wait > 0.4, V = trenVagon(player.tu); let cerca = 1e9; for (const W of VAGONES) cerca = Math.min(cerca, Math.abs(W.pu - player.tu));
+  if (S) setCtx('LEVANTARTE', () => { S.ocupado = false; player.tsent = null; r.body.position.y = 0; player.tv = clamp(S.v, -0.6, 0.6); sfx('clank'); });
+  else if (parado && cerca < 2.7) { const sg = Math.abs(player.tv) > 0.3 ? Math.sign(player.tv) : (fx * c.fz - fz * c.fx) >= 0 ? 1 : -1; setCtx('BAJAR DEL TREN · ' + ESTACIONES[t.en].n, () => trenSalir(true, sg)); }
+  else if (V.t === 'comedor' && Math.abs(player.tu - V.barra) < 1.5 && player.tv > -0.2) setCtx('PEDIR ALGO EN EL COMEDOR ($30)', () => {
+    if (player.money < 30) { pop('NO TE ALCANZA', player.x, 2.6, player.z, 'hit'); sfx('click'); return; }
+    addMoney(-30); if (player.hp < player.maxHp) { player.hp = Math.min(player.maxHp, player.hp + 2); drawHearts(); }
+    sfx('cash'); pop(pick(['CAFÉ CON MEDIALUNAS', 'UN TOSTADO Y UNA GASEOSA', 'MILANESA AL PASO', 'UN CORTADO']), player.x, 2.6, player.z, 'got');
+  });
+  else {
+    let lib = null, m = 1.0; for (const a of t.libres) { if (a.ocupado) continue; const d = Math.hypot(a.u - player.tu, (a.v - player.tv) * 0.6); if (d < m) { m = d; lib = a; } }
+    if (lib) setCtx('SENTARTE', () => { lib.ocupado = true; player.tsent = lib; player.vf = player.vs = 0; player.walking = false; input.fwd = false; sfx('clank'); }); else setCtx(null);
+  }
+  const prox = ESTACIONES[t.next], tx = parado ? 'ESTACIÓN ' + ESTACIONES[t.en].n + (cerca < 2.7 ? ' · PUERTAS ABIERTAS' : ' · PARA BAJAR ANDÁ A UNA PUERTA') : (V.t === 'loco' ? 'LOCOMOTORA' : V.t === 'comedor' ? 'VAGÓN COMEDOR' : 'TREN') + ' · ' + Math.round(t.v * 3.6) + ' KM/H · PRÓXIMA: ' + prox.n;
   if (hintEl.textContent !== tx) hintEl.textContent = tx; hintEl.hidden = false;
 }
-function ctxTren() {   // al pie de la escalera de una estación
-  for (const E of ESTACIONES) if (E.ex !== undefined && Math.abs(E.ex - player.x) < 2.6 && Math.abs(E.ez - player.z) < 2.6 && !player.nivel) return ['SUBIR AL ANDÉN · ' + E.n, () => subirAnden(E)];
+function ctxTren() {   // a pie, al lado de un tren parado en una estación
+  if (!VIA.listo || player.nivel) return null;
+  for (const t of trenes) {
+    if (t.en === null || t.wait < 0.5) continue;
+    const L = trenLocal(t, player.x, player.z, trenTmp); if (L.d > 0.5 || Math.abs(L.v) > TREN_W / 2 + 2.6) continue;
+    let V = null, m = 3.4; for (const W of VAGONES) if (Math.abs(W.pu - L.u) < m) { m = Math.abs(W.pu - L.u); V = W; }
+    if (V) { const sg = L.v >= 0 ? 1 : -1; return ['SUBIR AL TREN', () => trenSubir(t, V, sg)]; }
+  }
   return null;
 }
 function dibujarViaEn(g, X, Y, grande) {   // la vía y las estaciones en un mapa
@@ -10669,18 +10886,17 @@ function dibujarViaEn(g, X, Y, grande) {   // la vía y las estaciones en un map
   for (const [col, w, dash] of [['#1d1b2e', grande ? 5 : 4, []], ['#fff4e2', grande ? 2 : 1.6, [6, 5]]]) {
     g.strokeStyle = col; g.lineWidth = w; g.setLineDash(dash); g.beginPath();
     for (let i = 0; i < VIA.length; i += 4) { const p = VIA[i]; if (i) g.lineTo(X(p.x), Y(p.z)); else g.moveTo(X(p.x), Y(p.z)); }
-    g.stroke();
+    g.closePath(); g.stroke();
   }
   g.setLineDash([]);
   for (const E of ESTACIONES) { const x = X(E.x), y = Y(E.z), r = grande ? 7 : 6; g.fillStyle = '#fff4e2'; g.strokeStyle = '#1d1b2e'; g.lineWidth = 2; g.fillRect(x - r, y - r, r * 2, r * 2); g.strokeRect(x - r, y - r, r * 2, r * 2); g.fillStyle = '#c8442e'; g.font = '900 ' + (grande ? 12 : 10) + 'px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('T', x, y + 0.5); }
-  if (!grande) for (const t of trenes) if (!(t.pausa > 0)) for (let q = 0; q < 3; q++) { const o = viaEn(t.s - q * TREN_VAGON, trenTmp); g.fillStyle = '#c8442e'; g.beginPath(); g.arc(X(o.x), Y(o.z), 3, 0, PI * 2); g.fill(); }
+  if (!grande && VIA.listo) for (const t of trenes) for (const c of t.pos) { g.fillStyle = '#c8442e'; g.beginPath(); g.arc(X(c.x), Y(c.z), 3, 0, PI * 2); g.fill(); }
   g.restore();
 }
 function trenNet(a) {   // CBM: el invitado copia los trenes del anfitrión
-  a.forEach((d, k) => { const t = trenes[k]; if (!t || !Array.isArray(d)) return; const [s, v, w, nx, en, pa] = d; if (![s, v, w, nx, en, pa].every(q => typeof q === 'number' && isFinite(q))) return;
-    if (Math.abs(t.s - s) > 5 || (pa > 0) !== (t.pausa > 0)) { t.s = s; t.pausa = pa; t.g.visible = !(pa > 0); } t.v = v; t.wait = w; t.next = nx; t.en = en < 0 ? null : en; });
+  a.forEach((d, k) => { const t = trenes[k]; if (!t || !Array.isArray(d)) return; const [s, v, w, nx, en] = d; if (![s, v, w, nx, en].every(q => typeof q === 'number' && isFinite(q))) return;
+    const df = Math.min(viaAdelante(t.s, s), viaAdelante(s, t.s)); if (df > 6) t.s = ((s % VIA_L) + VIA_L) % VIA_L; t.v = v; t.wait = w; t.next = clamp(nx | 0, 0, ESTACIONES.length - 1); t.en = en < 0 ? null : clamp(en | 0, 0, ESTACIONES.length - 1); });
 }
-
 const aimEl = document.getElementById('aim'), aimV = new THREE.Vector3();
 function drawAim() {   // the crosshair sits where a shot (or a swing) straight ahead would land
   const show = (onFootNow() || (player.car && player.gun && state === 'play')) && !player.down;
@@ -10738,14 +10954,14 @@ function frame(now) {
   const drive = !!player.car, air = player.air;
   camYaw = angLerp(camYaw, drive || air ? player.yaw : player.aim, Math.min(1, dt * (air ? 3 : drive ? 4 : 16)));
   updateLook(dt);
-  const viewYaw = camYaw + camLook, cfx = -Math.sin(viewYaw), cfz = -Math.cos(viewYaw), back = air ? AIR[air.type].back : drive ? 9.5 : player.tren ? 30 : player.anden ? 4.6 : 7.2;
+  const viewYaw = camYaw + camLook, cfx = -Math.sin(viewYaw), cfz = -Math.cos(viewYaw), back = air ? AIR[air.type].back : drive ? 9.5 : player.tren ? 5.4 : 7.2;
   if (room) roomCamera();
   else if (air) {
     const ay = air.y + (AIR[air.type].lift || 0);
     camera.position.set(player.x - cfx * back + (Math.random() - 0.5) * shake, ay + (AIR[air.type].alto || 5.5), player.z - cfz * back);
     camera.lookAt(player.x + cfx * 10, ay + 1.5, player.z + cfz * 10);
   } else {
-    camera.position.set(player.x - cfx * back + (Math.random() - 0.5) * shake, (drive ? 5.8 : player.tren ? 9 : player.anden ? 2.7 : 5.2) + (Math.random() - 0.5) * shake, player.z - cfz * back);
+    camera.position.set(player.x - cfx * back + (Math.random() - 0.5) * shake, (drive ? 5.8 : player.tren ? 4.6 : 5.2) + (Math.random() - 0.5) * shake, player.z - cfz * back);
     const yp = yDe(player); camera.position.y += yp;
     camera.lookAt(player.x + cfx * 8, 1.1 + (player.nivel ? yp : hgt(player.x + cfx * 8, player.z + cfz * 8)), player.z + cfz * 8);
   }
