@@ -4680,7 +4680,9 @@ function updateCars(dt) {
         if (cr && cr.cerrada && (cr.esq ? ix.s < -10 : cr.alongZ !== alongZ || c.plan === -1)) { target = Math.min(target, Math.max(0, (-ix.s - (cr.esq ? 13.5 : 8.6)) * 1.6)); waiting = true; c.stopT = 0; }
         if (enV) for (const E of ESTACIONES) {   // tren parado (o llegando) en la estación: los autos esperan atrás del andén
           if (!E.ocup || (E.tx === 0) !== alongZ || Math.abs(alongZ ? c.x - E.x : c.z - E.z) > 8) continue;
-          const ah = (E.x - c.x) * fx + (E.z - c.z) * fz; if (ah > 22 && ah < 46) { target = Math.min(target, Math.max(0, (ah - 25.5) * 1.6)); waiting = true; c.stopT = 0; }
+          const ah = (E.x - c.x) * fx + (E.z - c.z) * fz;
+          if (ah > 30 && ah < 56) { target = Math.min(target, Math.max(0, (ah - 32.6) * 1.6)); waiting = true; c.stopT = 0; }   // espera antes de la esquina, sin tapar la calle que cruza
+          else if (ah > -22 && ah <= 30) target = Math.min(target, 3);   // el que ya estaba adentro pasa despacio por el andén
         }
         if (!c.turn && ix.s > -12 && ix.s < -5) {
           // give way to cars already crossing or turning in the intersection
