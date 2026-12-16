@@ -398,6 +398,7 @@ body.menu-open #hud,body.menu-open #controls,body.menu-open #hint,body.menu-open
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="modelos.js"></script>
 <script>
 (() => {
 const PI = Math.PI;
@@ -406,7 +407,7 @@ const pick = a => a[(Math.random() * a.length) | 0];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 const hash = (i, j) => (Math.imul(i, 73856093) ^ Math.imul(j, 19349663) ^ 0x5bd1e995) >>> 0;
-const settings = { police: true, persecucion: false, heli: false, gangs: true, races: true, traffic: true, sound: true, mouseSens: 1, sombras: false, detalle: false, horizonte: false, ciclo: false, nocheFija: false, dios: true };   // los tres de gráficos vienen apagados
+const settings = { police: true, persecucion: false, heli: false, gangs: true, races: true, traffic: true, sound: true, mouseSens: 1, sombras: false, detalle: false, horizonte: false, ciclo: false, nocheFija: false, dios: true, modelos: true };   // los tres de gráficos vienen apagados
 try { Object.assign(settings, JSON.parse(localStorage.getItem('calle-brava-n-settings') || '{}')); } catch (e) {}
 settings.races = true;
 const persigue = () => settings.police && settings.persecucion;   // la policía busca al jugador solo con la opción prendida
@@ -909,6 +910,7 @@ let reloj = 0, nocheK = 0, faseCiclo = 'dia', nocheHecha = !!settings.nocheFija;
 const esNoche = () => nocheK > 0.6;
 /* luces de la noche: un charco de luz debajo de cada farol y los faros de los autos (dos materiales compartidos que se apagan de día) */
 const luzPisoMat = new THREE.MeshBasicMaterial({ color: 0xffe2a0, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, visible: false });
+const brillos = [];   // materiales con reflejo (modelos de Blender): de noche reflejan menos
 const faroMat = (() => { const [c, g] = cv(32, 128), gr = g.createLinearGradient(0, 128, 0, 0); gr.addColorStop(0, 'rgba(255,240,190,1)'); gr.addColorStop(1, 'rgba(255,240,190,0)'); g.fillStyle = gr; g.beginPath(); g.moveTo(8, 128); g.lineTo(24, 128); g.lineTo(32, 0); g.lineTo(0, 0); g.fill(); const m = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, visible: false }); m.userData.cv = c; return m; })();
 const luzPisoGeo = new THREE.CircleGeometry(3.4, 18); luzPisoGeo.rotateX(-PI / 2);
 const faroGeo = new THREE.PlaneGeometry(1, 1); faroGeo.rotateX(-PI / 2);
@@ -919,7 +921,7 @@ const CIELO_DIA = new THREE.Color(SKY), CIELO_NOCHE = new THREE.Color(0x151a36),
 function aplicarCielo() {
   const k = nocheK; scene.background.copy(CIELO_DIA).lerp(CIELO_NOCHE, k); scene.fog.color.copy(scene.background);
   hemi.color.copy(HEMI_DIA).lerp(HEMI_NOCHE, k); if (k > 0 && !faroMat.map) { faroMat.map = texOf(faroMat.userData.cv); faroMat.needsUpdate = true; }
-  hemi.intensity = 0.95 - 0.42 * k; luzPisoMat.opacity = 0.34 * k; luzPisoMat.visible = k > 0.03; faroMat.opacity = 0.6 * k; faroMat.visible = k > 0.03; sun.color.copy(SOL_DIA).lerp(SOL_NOCHE, k); sun.intensity = 0.75 - 0.53 * k;
+  hemi.intensity = 0.95 - 0.42 * k; for (const m of brillos) m.reflectivity = m.userData.r * (1 - 0.75 * k); luzPisoMat.opacity = 0.34 * k; luzPisoMat.visible = k > 0.03; faroMat.opacity = 0.6 * k; faroMat.visible = k > 0.03; sun.color.copy(SOL_DIA).lerp(SOL_NOCHE, k); sun.intensity = 0.75 - 0.53 * k;
 }
 function updateCiclo(dt) {
   if (settings.nocheFija) { if (nocheK !== 1) { nocheK = 1; faseCiclo = 'noche'; aplicarCielo(); } return; }
@@ -5241,6 +5243,54 @@ const CAR_COLORS = [0xef5a3c, 0x2bb3a3, 0xffc93c, 0x5b6aa8, 0xf2efe6, 0x3a3a44, 
 const wheelGeo = new THREE.CylinderGeometry(0.36, 0.36, 0.3, 12);
 const glassMat = new THREE.MeshLambertMaterial({ color: 0x8fc0dc, transparent: true, opacity: 0.45, depthWrite: false });
 const headMat = basic(0xfff3c0), tailMat = basic(0xff4a3a);
+/* ---------- modelos hechos con Blender (nuevo/modelos.js; fuente en nuevo/blender/modelos.py) ---------- */
+const MODELOS = window.MODELOS || {};
+const envCielo = (() => {   // lo que reflejan la pintura, los vidrios y los cromados: un cielo pintado en canvas
+  const lado = (arr, ab) => { const [c, g] = cv(64, 64); if (arr) { g.fillStyle = '#ffe9d2'; g.fillRect(0, 0, 64, 64); } else if (ab) { g.fillStyle = '#3d3a44'; g.fillRect(0, 0, 64, 64); }
+    else { const gr = g.createLinearGradient(0, 0, 0, 64); gr.addColorStop(0, '#ffe9d2'); gr.addColorStop(0.42, '#ffcf9f'); gr.addColorStop(0.5, '#f7b98a'); gr.addColorStop(0.52, '#6a6470'); gr.addColorStop(1, '#3d3a44'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+      g.fillStyle = 'rgba(70,62,84,.55)'; for (let x = 0; x < 64; x += 9) g.fillRect(x, 31 - ((x * 7) % 11), 6, 2 + ((x * 7) % 11)); }
+    return c; };
+  const t = new THREE.CubeTexture([lado(), lado(), lado(true), lado(false, true), lado(), lado()]); t.needsUpdate = true; return t;
+})();
+const brillo = (color, o) => { const m = new THREE.MeshPhongMaterial(Object.assign({ color, envMap: envCielo, combine: THREE.MixOperation, specular: 0x777777, shininess: 70, reflectivity: 0.2 }, o)); m.userData.r = m.reflectivity; brillos.push(m); return m; };
+const MAT_MODELO = {
+  vidrio: brillo(0x1c2a3a, { transparent: true, opacity: 0.5, reflectivity: 0.55, specular: 0xffffff, shininess: 140, depthWrite: false }),
+  negro: new THREE.MeshLambertMaterial({ color: 0x17161c }), cromo: brillo(0xd6dade, { reflectivity: 0.8, shininess: 120 }),
+  faro: new THREE.MeshBasicMaterial({ color: 0xfff3c0 }), stop: new THREE.MeshBasicMaterial({ color: 0xff4a3a }),
+  interior: new THREE.MeshLambertMaterial({ color: 0x2b2831 }), goma: new THREE.MeshLambertMaterial({ color: 0x1c1b20 }),
+  llanta: brillo(0xb9bec6, { reflectivity: 0.5 }), tapizado: new THREE.MeshLambertMaterial({ color: 0x4d424b })
+};
+const pinturas = {};
+const pintura = col => pinturas[col] || (pinturas[col] = brillo(col));
+const geosModelo = new Map();
+function geoModelo(partes) {   // partes de modelos.js -> una geometría con un grupo por material
+  let G = geosModelo.get(partes); if (G) return G;
+  const bytes = s => { const b = atob(s), u = new Uint8Array(b.length); for (let k = 0; k < b.length; k++) u[k] = b.charCodeAt(k); return u.buffer; };
+  const pos = [], nor = [], idx = [], mats = [], geo = new THREE.BufferGeometry(); let base = 0;
+  for (const p of partes) {
+    const P_ = new Int16Array(bytes(p.pos)), N = new Int8Array(bytes(p.nor)), I = new Uint16Array(bytes(p.idx));
+    geo.addGroup(idx.length, I.length, mats.length); mats.push(p.mat);
+    for (let k = 0; k < P_.length; k++) { pos.push(P_[k] / 4096); nor.push(N[k] / 127); }
+    for (let k = 0; k < I.length; k++) idx.push(I[k] + base);
+    base += P_.length / 3;
+  }
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); geo.setIndex(idx);
+  geosModelo.set(partes, G = { geo, mats }); return G;
+}
+const mallaModelo = (partes, bm) => { const G = geoModelo(partes); return new THREE.Mesh(G.geo, G.mats.map(n => n === 'pintura' ? bm : MAT_MODELO[n])); };
+function autoModelo(g, M, col) {   // arma el auto con el modelo: carrocería + 4 ruedas que giran (g.userData.ruedas)
+  g.add(mallaModelo(M.malla, pintura(col)));
+  g.userData.ruedas = M.ruedas.map((p, k) => { const eje = new THREE.Group(), w = mallaModelo(M.rueda); eje.position.set(p[0], p[1], p[2]); if (p[0] < 0) w.rotation.y = PI; eje.add(w); g.add(eje); return { eje, w, del: p[2] < 0, lado: p[0] < 0 ? -1 : 1 }; });
+  g.userData.radio = M.radio;
+}
+function girarRuedas(c, dt) {   // ruedas que giran con la velocidad, las de adelante doblan, y la carrocería se hunde un poco al acelerar o frenar
+  const R = c.g.userData.ruedas, w = dt > 0 ? angDiff(c.thAnt === undefined ? c.th : c.thAnt, c.th) / dt : 0, ac = dt > 0 ? (c.speed - (c.spAnt || 0)) / dt : 0; c.thAnt = c.th; c.spAnt = c.speed;
+  const dobla = c.wreck ? 0 : clamp(w * 2.76 / Math.max(Math.abs(c.speed), 3), -0.55, 0.55) * (c.speed < 0 ? -1 : 1);
+  c.dobla = (c.dobla || 0) + (dobla - (c.dobla || 0)) * Math.min(1, dt * 8); c.giro = ((c.giro || 0) - c.speed * dt / c.g.userData.radio) % (PI * 2);
+  for (const r of R) { r.w.rotation.x = c.giro; if (r.del) r.eje.rotation.y = c.dobla; }
+  c.sus = (c.sus || 0) + (clamp(ac * 0.0045, -0.04, 0.04) - (c.sus || 0)) * Math.min(1, dt * 5); if (!c.aire) c.g.rotation.x += c.sus;
+}
+
 const cars = [];
 const LANE = 2.35, CURB = 5.15;   // centro del carril y del lugar de estacionar (14/12/2026: con la calzada de 10,8 m el estacionado ya no pisa el carril)
 const carF = c => [-Math.sin(c.th), -Math.cos(c.th)];
@@ -5445,6 +5495,10 @@ function buildCar(g, type, bm, skin) {
     for (const sx of [-1, 1]) add(0.6, 0.55, 0.15, seatM, sx * 0.42, 1.0, 0.85);
     add(1.9, 0.12, 1.1, seatM, 0, 0.88, 1.45);
     wheels(0.36, 0.95, -1.35, 1.35); lights(0.62, -2.11, 2.11);
+  } else if (type === 'comun' && MODELOS.comun && settings.modelos) {   // modelo hecho con Blender
+    const M = MODELOS.comun, pl = pick(plateMats); autoModelo(g, M, bm.color.getHex());
+    for (const q of M.patente) add(0.5, 0.16, 0.02, pl, q[0], q[1], q[2]);
+    return;
   } else {
     add(1.9, 0.6, 4.0, skin, 0, 0.6, 0); add(1.7, 0.85, 2.0, glassMat, 0, 1.32, 0.25); add(1.74, 0.08, 2.04, type === 'taxi' ? mat(0xffc93c) : bm, 0, 1.78, 0.25);
     if (type === 'taxi') { add(0.7, 0.24, 0.3, labelMat('TAXI', '#ffc93c', '#1d1b2e'), 0, 1.94, 0.1); add(1.92, 0.12, 4.02, mat(0xffc93c), 0, 0.84, 0); }
@@ -5868,7 +5922,7 @@ function updateCars(dt) {
       rollT += clamp(c.w * 0.25, -0.3, 0.3);
     } else rollT = clamp(-c.w * 0.05, -0.08, 0.08);
     c.roll += (rollT - c.roll) * Math.min(1, dt * 6);
-    c.g.position.set(c.x, c.aire ? c.yv : piso, c.z); c.g.rotation.set(cab, c.th + c.vis, c.roll);
+    c.g.position.set(c.x, c.aire ? c.yv : piso, c.z); c.g.rotation.set(cab, c.th + c.vis, c.roll); if (c.g.userData.ruedas) girarRuedas(c, dt);
     if (player.car === c) player.ySalto = c.aire ? c.yv - piso : 0;
     if (c.state !== 'player' && c.state !== 'race' && c.state !== 'escort' && c.state !== 'police' && !c.bombaM && !c.prestado && (Math.hypot(c.x - player.x, c.z - player.z) > 100 || c.borrar || (c.driver && fuera(c.x, c.z, 9)))) { scene.remove(c.g); cars.splice(i, 1); }
   }
@@ -11401,6 +11455,7 @@ const SETTINGS_UI = [
   ['gangs', 'Bandas', 'Los Rojos y Los Azules en sus esquinas'],
   ['traffic', 'Autos en la calle', 'Tráfico de autos y motos'],
   ['sound', 'Sonido', 'Golpes, motores y sirenas'],
+  ['modelos', 'Gráficos: autos con más detalle', 'Autos modelados con curvas, vidrios, interior y ruedas que giran. Apagalo si el juego anda lento (viene prendido)'],
   ['sombras', 'Gráficos: sombras', 'El sol proyecta sombras de edificios, árboles, autos y gente. Más pesado (viene apagado)'],
   ['detalle', 'Gráficos: edificios con detalle', 'Balcones, cornisas, terrazas con tanques y carteles, obras, cocheras, cines y casonas (viene apagado)'],
   ['nocheFija', 'De noche', 'Prendido: la ciudad queda de noche. Al apagarlo sigue de noche, pero el tiempo empieza a correr solo: amanece, se hace de día y vuelve a anochecer (viene apagado)'],
