@@ -4795,7 +4795,7 @@ function spawnCar(parked, tipo) {
   const x = alongZ ? center - dz * off : along, z = alongZ ? along : center + dx * off;
   if (parked && (inCross(x, z) || onHwy(x, z))) return;
   if (fuera(x, z, 4) || parked && enV) return;   // en las calles del tren no se estaciona
-  for (const o of cars) if (Math.hypot(o.x - x, o.z - z) < 8) return;
+  for (const o of cars) if (Math.hypot(o.x - x, o.z - z) < 6 + o.hl) return;
   if (zoneAt(x, z) === 'aeropuerto') return;
   if (parked && paradas.some(q => Math.hypot(q.x - x, q.z - z) < 11)) return;   // frente a una parada no se estaciona
   if (tipo === 'colectivo') { if (!onHwy(x, z)) busNuevo(x, z, dx, dz); return; }
@@ -4936,7 +4936,7 @@ function updateCars(dt) {
     } else if (c.state === 'au') {   // tránsito arriba de la autopista: derecho por su carril
       const want = AU.z + c.auDir * c.auOff, target = c.cruise * 1.5;
       c.th = angLerp(c.th, faceTo(c.auDir, 0), Math.min(1, dt * 3)); c.z += clamp(want - c.z, -1, 1) * 2 * dt;
-      let t = target; for (const o of cars) { if (o === c || !o.nivel) continue; const ah = (o.x - c.x) * c.auDir; if (ah > 0 && ah < 14 && Math.abs(o.z - c.z) < 2) t = Math.min(t, (ah - 6) * 1.5); }
+      let t = target; for (const o of cars) { if (o === c || !o.nivel) continue; const ah = (o.x - c.x) * c.auDir; if (ah > 0 && ah < 9.4 + c.hl + o.hl && Math.abs(o.z - c.z) < 2) t = Math.min(t, (ah - c.hl - o.hl - 1.4) * 1.5); }
       c.speed += clamp(t - c.speed, -12 * dt, c.spec.acc * dt);
       if (Math.abs(c.x) > AU.x1 - 30 && Math.hypot(c.x - player.x, c.z - player.z) > 30) c.borrar = true;
     } else if (c.state === 'sale') {   // sale del surtidor: derecho hasta la calle, deja pasar y dobla a la derecha
@@ -5000,9 +5000,10 @@ function updateCars(dt) {
           if (o === c) continue;
           const ox = o.x - c.x, oz = o.z - c.z, ah = ox * fx + oz * fz, sd = ox * rx + oz * rz;
           if (c.force > 0) { if (ah > 0 && ah < 3.2 && Math.abs(sd) < 1.8) target = 0; continue; }
-          if (ah > 0 && ah < 12 && Math.abs(sd) < 1.9) {
+          const gap = ah - c.hl - o.hl;   // lo que queda entre mi trompa y su cola (con el colectivo, medir de centro a centro lo hacía meterse adentro)
+          if (ah > 0 && gap < 7.4 && Math.abs(sd) < (o.hw + c.hw) * 0.8) {
             if (o.state === 'parked' && !o.driver && Math.abs(o.speed) < 0.5 && !c.turn && c.state === 'drive') { c.dodge = -1.7; c.dodgeT = 2.5; continue; }
-            target = Math.min(target, ah < 5.5 ? 0 : (ah - 5.5) * 1.6); if (o.semW && ah < 9) semW = true;
+            target = Math.min(target, gap < 0.9 ? 0 : (gap - 0.9) * 1.6); if (o.semW && gap < 4.4) semW = true;
           }
         }
         if (c.polite && c.force <= 0) {
@@ -5140,12 +5141,17 @@ function wallCollide(c) {
     if (c.state === 'player') shake = Math.max(shake, Math.min(0.4, hit * 0.03));
   }
 }
+const spineC = new Map();
+function carSpine(k, r) {   // puntos a lo largo del eje, separados menos que el radio: los vehículos largos (colectivo) no quedan huecos en el medio
+  const key = Math.round(k * 100) * 1000 + Math.round(r * 100); let s = spineC.get(key); if (s) return s;
+  const n = Math.max(1, Math.ceil(2 * k / r)); s = []; for (let q = 0; q <= n; q++) s.push(-k + 2 * k * q / n); spineC.set(key, s); return s;
+}
 function collideCars(a, b) {
-  if (Math.abs(a.x - b.x) > 7 || Math.abs(a.z - b.z) > 7 || (a.nivel || 0) !== (b.nivel || 0)) return;
+  const lim = a.hl + b.hl + 0.6; if (Math.abs(a.x - b.x) > lim || Math.abs(a.z - b.z) > lim || (a.nivel || 0) !== (b.nivel || 0)) return;
   const [afx, afz] = carF(a), [bfx, bfz] = carF(b);
   const ka = Math.max(0, a.hl - a.hw), kb = Math.max(0, b.hl - b.hw), ra = a.hw * 0.95, rb = b.hw * 0.95;
   let best = null;
-  for (const sa of [-ka, ka]) for (const sb of [-kb, kb]) {
+  for (const sa of carSpine(ka, ra)) for (const sb of carSpine(kb, rb)) {
     const pax = a.x + afx * sa, paz = a.z + afz * sa, pbx = b.x + bfx * sb, pbz = b.z + bfz * sb;
     const dx = pax - pbx, dz = paz - pbz, d = Math.hypot(dx, dz), pen = ra + rb - d;
     if (pen > 0 && d > 1e-4 && (!best || pen > best.pen)) best = { pen, nx: dx / d, nz: dz / d, cx: pbx + dx / d * rb, cz: pbz + dz / d * rb };
@@ -6231,7 +6237,9 @@ const smokeMats = [0x8a8890, 0x2b2830].map(c => new THREE.MeshBasicMaterial({ co
 const boomMat = new THREE.MeshBasicMaterial({ color: 0xffa23a, transparent: true, opacity: 0.9, depthWrite: false }), boomGeo = new THREE.SphereGeometry(1, 14, 10);
 const wreckMat = mat(0x262326), wreckFireMat = basic(0xff7a2a);
 const puffs = [], booms = [];
-function carMaxHp(spec) { return Math.round((spec.moto ? 35 : 30 + 70 * Math.sqrt(spec.m || 1)) * 1.3 * 1.8); }   // +30 % sobre la primera versión y +80 % más (14/12/2026)
+/* zafar de la policía (16/12/2026: más fácil): escondido ESCONDE_T segundos sin que te vean, la búsqueda empieza a bajar ESCONDE_BAJA por segundo (antes 8 s y 1,2) */
+const ESCONDE_T = 4, ESCONDE_BAJA = 2.6;
+function carMaxHp(spec) { return Math.round((spec.moto ? 35 : 30 + 70 * Math.sqrt(spec.m || 1)) * 1.3 * 1.8 * 1.5); }   // +30 % sobre la primera versión, +80 % (14/12/2026) y +50 % más (16/12/2026)
 function damageCar(c, n, byPlayer) {
   if (c && c.state === 'otro') return;
   if (c && c.net && !c.mio && netInv()) { if (byPlayer && !net.eco && n > 0) netEnviar({ t: 'dcar', id: c.net, n: Math.round(n * 10) / 10 }); return; }
@@ -7379,7 +7387,7 @@ function drawWanted() {
   wantedEl.hidden = wanted.level === 0 && !sus;
   [...wantedEl.querySelectorAll('i')].forEach((el, k) => el.classList.toggle('on', k < wanted.level));
   wantedEl.classList.toggle('seen', wanted.seen);
-  wantedTxt.textContent = sus ? 'SOSPECHOSO: QUE NO TE VEAN' : wanted.seen ? 'TE PERSIGUEN' : 'ESCONDIDO ' + Math.max(0, Math.ceil(8 - wanted.unseen)) + 's';
+  wantedTxt.textContent = sus ? 'SOSPECHOSO: QUE NO TE VEAN' : wanted.seen ? 'TE PERSIGUEN' : 'ESCONDIDO ' + Math.max(0, Math.ceil(ESCONDE_T - wanted.unseen)) + 's';
 }
 function soldierRig() {   // policía militar: verde oliva, casco y fusil
   const rig = makePerson({ shirt: 0x4a5a32, skin: pick(SKINS), pants: 0x3a4628, hair: 0x1e1a22, hat: 0x3a4a2a, shoe: 0x2b2b2b });
@@ -7399,7 +7407,7 @@ function spawnPoliceCar(military) {
   const c = makeCar(x, z, faceTo(dx, dz), 'police', military ? 'jeep' : 'policia', military ? 0x4a5a32 : undefined);
   c.police = true; c.speed = 8; c.deployT = 0; c.stuckT = 0;
   if (military) {
-    c.military = true; c.maxHp = c.hp = 432;
+    c.military = true; c.maxHp = c.hp = 648;
     const bar = new THREE.Group(), r = box(0.55, 0.2, 0.3, basic(0xff3030)), b = box(0.55, 0.2, 0.3, basic(0x3060ff)); r.position.x = -0.3; b.position.x = 0.3; bar.add(r, b); bar.position.y = 2.05; c.g.add(bar); c.g.userData.bar = [r, b];
     seat(c, soldierRig());
   } else { seat(c, copRig()); if (Math.random() < 0.5) sentarAcomp(c, copRig()); }   // a veces van de a dos
@@ -7479,7 +7487,7 @@ function updatePolice(dt) {
     for (const p of peds) if (p.cop && p.angry && !p.military && copOcupado(p)) p.angry = false;
     if (!seen) for (const p of peds) if (p.cop && p.state !== 'ko' && !copOcupado(p) && Math.hypot(p.x - player.x, p.z - player.z) < 30 && losClear(p.x, p.z, player.x, player.z)) { seen = true; break; }
     if (seen) wanted.unseen = 0; else wanted.unseen += dt;
-    if (wanted.unseen > 8) { wanted.heat = Math.max(0, wanted.heat - 1.2 * dt); setWantedLevel(); }
+    if (wanted.unseen > ESCONDE_T) { wanted.heat = Math.max(0, wanted.heat - ESCONDE_BAJA * dt); setWantedLevel(); }
     if (seen) { wanted.lx = player.x; wanted.lz = player.z; }
   }
   if (lv === 0) { wanted.lx = wanted.lz = null; for (const p of peds) if (p.cop) { p.angry = false; if (p.speed > 2) p.speed = 1.15; } }
