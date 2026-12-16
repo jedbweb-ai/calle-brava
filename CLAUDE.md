@@ -27,6 +27,13 @@ Juego 3D de calle en el navegador. Todo el juego vive en **un solo archivo: `ind
   **App instalable y celular acostado (7/12/2026, igual que en CB1):** `cbm/manifest.webmanifest` ("Calle Brava Multijugador", corto "CB Multi"), íconos propios en `cbm/` con la franja MULTIJUGADOR y `cbm/sw.js` (caché `calle-brava-m-v1`, también guarda `peerjs.min.js`). Mismo bloque de CSS acostado (con `#netBtn` en la segunda fila de la derecha), botón `#installBtn` y pantalla completa al tocar JUGAR.
   Límites acordados: correa de ~150 m entre los dos, locales juntos, conviene que el anfitrión sea la compu. No se pudo probar con dos dispositivos reales desde la nube (solo dos pestañas con `?local`): la conexión real por PeerJS la tiene que probar la persona; en algunas redes (datos móviles) puede no conectar porque no hay servidor TURN.
 
+## Carpeta de trabajo `nuevo/` (16/12/2026)
+
+La persona pidió una copia de todo el juego para encarar un trabajo muy grande sin tocar el original. **El juego de la raíz (`index.html`, `cbm/`, `planos/`) queda como copia de seguridad, congelado en el commit 3f62640: no tocarlo hasta que la persona diga de pasar lo nuevo.** El trabajo grande va en `nuevo/`:
+`nuevo/index.html` (CB1), `nuevo/cbm/` (multijugador, con su `peerjs.min.js`) y `nuevo/planos/`, cada uno con su manifiesto, íconos y `sw.js`. Online (cuando se publique en `main`): https://jedbweb-ai.github.io/calle-brava/nuevo/ y `…/nuevo/cbm/`.
+Para que no se mezcle con el original en el mismo navegador tiene claves propias de `localStorage` (`calle-brava-n-settings`, `calle-brava-n-best`; multijugador `calle-brava-nm-settings`, `calle-brava-nm-best`), cachés propios (`calle-brava-n-v1`, `calle-brava-nm-v1`) y nombres propios ("Calle Brava (versión nueva)", corto "CB Nueva"; "CB Multi N"). Es lo único que cambia respecto del original.
+Mientras se trabaje ahí, la regla "todo cambio de CB1 va también a CBM" vale adentro de `nuevo/` (`nuevo/index.html` → `nuevo/cbm/index.html`). Todavía no se sabe cuál es el trabajo grande (la persona lo va a explicar).
+
 ## Reglas fijas
 
 - **Todo cambio de Calle Brava 1 se aplica también a CBM** (`cbm/index.html`), en la misma tanda y probado en los dos (pedido del 7/12/2026). Lo que es solo del multijugador va solo en CBM.
