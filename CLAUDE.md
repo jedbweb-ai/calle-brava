@@ -30,9 +30,9 @@ Juego 3D de calle en el navegador. Todo el juego vive en **un solo archivo: `ind
 ## Carpeta de trabajo `nuevo/` (16/12/2026)
 
 La persona pidió una copia de todo el juego para encarar un trabajo muy grande sin tocar el original. **El juego de la raíz (`index.html`, `cbm/`, `planos/`) queda como copia de seguridad, congelado en el commit 3f62640: no tocarlo hasta que la persona diga de pasar lo nuevo.** El trabajo grande va en `nuevo/`:
-`nuevo/index.html` (CB1), `nuevo/cbm/` (multijugador, con su `peerjs.min.js`) y `nuevo/planos/`, cada uno con su manifiesto, íconos y `sw.js`. Online (cuando se publique en `main`): https://jedbweb-ai.github.io/calle-brava/nuevo/ y `…/nuevo/cbm/`.
-Para que no se mezcle con el original en el mismo navegador tiene claves propias de `localStorage` (`calle-brava-n-settings`, `calle-brava-n-best`; multijugador `calle-brava-nm-settings`, `calle-brava-nm-best`), cachés propios (`calle-brava-n-v1`, `calle-brava-nm-v1`) y nombres propios ("Calle Brava (versión nueva)", corto "CB Nueva"; "CB Multi N"). Es lo único que cambia respecto del original.
-Mientras se trabaje ahí, la regla "todo cambio de CB1 va también a CBM" vale adentro de `nuevo/` (`nuevo/index.html` → `nuevo/cbm/index.html`). Todavía no se sabe cuál es el trabajo grande (la persona lo va a explicar).
+`nuevo/index.html` (CB1) y `nuevo/planos/`, con su manifiesto, íconos y `sw.js`. **Link nuevo: https://jedbweb-ai.github.io/calle-brava/nuevo/** (publicado en `main` el 16/12/2026).
+Para que no se mezcle con el original en el mismo navegador tiene claves propias de `localStorage` (`calle-brava-n-settings`, `calle-brava-n-best`), caché propio (`calle-brava-n-v1`) y nombre propio ("Calle Brava (versión nueva)", corto "CB Nueva"). Es lo único que cambia respecto del original.
+**En `nuevo/` no hay multijugador y no se trabaja en él** (pedido de la persona: "vamos a trabajar solo en este"): se sacó la copia `nuevo/cbm/`; el multijugador sigue siendo el de `cbm/`, congelado como el resto. **La regla "todo cambio de CB1 va también a CBM" no vale para lo que se haga en `nuevo/`.** Copia del juego de antes también en la rama `respaldo-16-12-2026`. Todavía no se sabe cuál es el trabajo grande (la persona lo va a explicar).
 
 ## Reglas fijas
 
