@@ -6893,6 +6893,7 @@ function damageCar(c, n, byPlayer) {
   if (c && c.state === 'otro') return;
   if (c && c.net && !c.mio && netInv()) { if (byPlayer && !net.eco && n > 0) netEnviar({ t: 'dcar', id: c.net, n: Math.round(n * 10) / 10 }); return; }
   if (!c || c.wreck || !(n > 0)) return;
+  if (c === player.car || c === player.bus || c === player.pas || c.state === 'otro' || c.jug) return;   // el auto donde va un jugador no se rompe
   c.hp -= n; if (byPlayer) c.byPlayer = true;
   if (c.hp <= 0) explodeCar(c);
 }

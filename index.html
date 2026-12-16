@@ -6856,6 +6856,7 @@ const ESCONDE_T = 4, ESCONDE_BAJA = 2.6;
 function carMaxHp(spec) { return Math.round((spec.moto ? 35 : 30 + 70 * Math.sqrt(spec.m || 1)) * 1.3 * 1.8 * 1.5); }   // +30 % sobre la primera versión, +80 % (14/12/2026) y +50 % más (16/12/2026)
 function damageCar(c, n, byPlayer) {
   if (!c || c.wreck || !(n > 0)) return;
+  if (c === player.car || c === player.bus || c === player.pas || c.state === 'otro' || c.jug) return;   // el auto donde va un jugador no se rompe
   c.hp -= n; if (byPlayer) c.byPlayer = true;
   if (c.hp <= 0) explodeCar(c);
 }
