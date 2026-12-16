@@ -3800,12 +3800,22 @@ function futbolApagar(C) {
   C.J = []; C.B = null; C.on = false;
 }
 const futMio = C => player.futbol && player.futbol.C === C;
-function futbolReubicar(C) {   // saque del medio: cada uno a su lugar y la pelota para el que saca
-  for (const F of C.J) { F.u = F.home[0]; F.v = F.home[1]; F.vu = F.vv = 0; F.noT = 0; F.decT = rand(0.8, 1.4); }
-  const B = C.B; B.u = 14; B.v = 14; B.y = 0.22; B.vu = B.vv = B.vy = 0; B.tiro++; B.red = false; B.own = null; B.tiroDe = -1;
-  if (futMio(C)) { player.x = C.x0 + 14; player.z = C.z0 + 17.5; player.vf = player.vs = 0; player.aim = faceTo(0, -1); }
-  const sac = C.J.find(F => F.e === C.saque && !F.arq && !F.oculto);   // el que saca arranca al lado de la pelota
-  if (sac) { sac.u = 14 + (C.saque ? 0.3 : -0.3); sac.v = 14 - futAtaca(C.saque) * 0.6; }
+function futbolReubicar(C) {   // solo al armar la cancha: cada uno aparece en su lugar
+  for (const F of C.J) { const [u, v] = futSaqueLugar(C, F); F.u = u; F.v = v; F.vu = F.vv = 0; }
+  futbolAlMedio(C);
+}
+function futbolAlMedio(C) {   // la pelota vuelve al medio (los jugadores van caminando a su lugar, no se teletransportan)
+  const B = C.B; B.u = 14; B.v = 14; B.y = 0.22; B.vu = B.vv = B.vy = 0; B.tiro++; B.red = false; B.own = null; B.tiroDe = -1; B.para = null;
+  for (const F of C.J) { F.noT = 0; F.decT = rand(0.8, 1.4); }
+}
+const futSacador = C => C.J.find(F => F.e === C.saque && !F.arq && !F.oculto);
+function futSaqueLugar(C, F) {   // dónde se para cada uno para el saque del medio
+  if (F === futSacador(C)) return [14 + (C.saque ? 0.3 : -0.3), 14 - futAtaca(C.saque) * 0.6];
+  return F.home;
+}
+function futbolSaque(C) {   // termina la pausa: el que saca arranca con la pelota
+  const B = C.B; if (B.red || Math.hypot(B.u - 14, B.v - 14) > 0.5) futbolAlMedio(C);
+  const s = futSacador(C); if (s && Math.hypot(s.u - B.u, s.v - B.v) < 1.8) { B.own = s; s.decT = rand(0.6, 1); }
 }
 function futbolSuelta(C, de, du, dv, vel, vy, tiro, vos) {   // patear: la pelota sale del pie
   const B = C.B, n = Math.hypot(du, dv) || 1; B.own = null; B.vu = du / n * vel; B.vv = dv / n * vel; B.vy = vy; B.vos = !!vos;
@@ -3822,15 +3832,19 @@ function futbolPase(C, F, o) {   // pase al compañero, un poco adelante de dond
   const d = Math.hypot(lu - B.u, lv - B.v); futbolSuelta(C, F, lu - B.u, lv - B.v, clamp(d * 0.95 + 4, 6.5, 13), 0.15, false, F.yo); F.kickT = 0.3; B.para = o; B.pase = (B.pase || 0) + 1;
 }
 function futbolGol(C, eq) {
-  C.sc[eq]++; C.pausa = 2.4; C.saque = 1 - eq;
+  C.sc[eq]++; C.pausa = 4; C.golT = 1.4; C.saque = 1 - eq;
   const cerca = Math.hypot(C.x - player.x, C.z - player.z) < 45, P0 = futMio(C);
   if (cerca) { pop(P0 ? (eq === 0 ? '¡GOOOL! ' + C.sc[0] + ' A ' + C.sc[1] : '¡GOL DE LOS ROJOS! ' + C.sc[0] + ' A ' + C.sc[1]) : '¡GOOOOL!', C.x0 + 14, 3.2, C.z0 + (eq === 0 ? 3 : 25), 'got'); sfx('pick'); }
-  if (P0 && C.sc[eq] >= 2) { C.fin = eq; C.pausa = 3; return; }
+  if (P0 && C.sc[eq] >= 2) { C.fin = eq; C.pausa = 3; C.golT = 0; return; }
   if (!P0 && C.sc[eq] >= 2) C.sc = [0, 0];
 }
 function futbolSim(C, dt) {
   const B = C.B, P0 = futMio(C) ? player.futbol : null;
-  if (C.pausa > 0) { C.pausa -= dt; if (C.pausa <= 0) { if (C.fin != null) { futbolFin(C); return; } futbolReubicar(C); } }
+  if (C.pausa > 0) {   // pausa: festejo del gol, la pelota al medio y todos caminan a su lugar
+    C.pausa -= dt;
+    if (C.golT > 0) { C.golT -= dt; if (C.golT <= 0 && C.fin == null) futbolAlMedio(C); }
+    if (C.pausa <= 0) { if (C.fin != null) { futbolFin(C); return; } futbolSaque(C); }
+  }
   const juegan = C.pausa <= 0;
   // vos, como uno más de los celestes
   if (P0) { const pu = player.x - C.x0, pv = player.z - C.z0; YO.vu = (pu - YO.u) / Math.max(dt, 0.001); YO.vv = (pv - YO.v) / Math.max(dt, 0.001); if (Math.hypot(YO.vu, YO.vv) > 20) YO.vu = YO.vv = 0; YO.u = pu; YO.v = pv; YO.noT = Math.max(0, YO.noT - dt); }
@@ -3872,7 +3886,7 @@ function futbolSim(C, dt) {
     if (eqP !== e) { let dc = 1e9; for (const F of mios) { const d = Math.hypot(F.u - B.u, F.v - B.v); if (d < dc) { dc = d; cazador = F; } } }
     for (const F of C.J.filter(F => F.e === e && !F.oculto)) {
       let tu, tv, vmax;
-      if (!juegan) { tu = F.home[0]; tv = F.home[1]; vmax = 3.5; }
+      if (!juegan) { [tu, tv] = C.golT > 0 ? [F.u, F.v] : futSaqueLugar(C, F); vmax = 5.5; }
       else if (F.arq) {
         const cerca = Math.abs(B.v - F.home[1]) < 5.5 && !dueno;
         tu = cerca ? B.u : clamp(14 + (B.u - 14) * 0.45, 11.8, 16.2); tv = cerca ? B.v : F.home[1] - futAtaca(1 - e) * 0; vmax = 4.6;
@@ -3965,7 +3979,7 @@ function futbolEmpezar(C) {
   const yoF = C.J.find(F => F.e === 0 && !F.arq && F.home[0] > 14); yoF.oculto = true; yoF.r.g.visible = false;
   player.futbol = { C, cd: 0, kickT: 0, tiros: 0 };
   futbolCamiseta(true);
-  C.sc = [0, 0]; C.fin = null; C.pausa = 2; C.saque = 0; YO.noT = 0; futbolReubicar(C); YO.u = player.x - C.x0; YO.v = player.z - C.z0;
+  C.sc = [0, 0]; C.fin = null; C.pausa = 3; C.golT = 0; C.saque = 0; YO.noT = 0; futbolAlMedio(C); YO.u = player.x - C.x0; YO.v = player.z - C.z0;
   futbolArmas(false); updateShootBtn(); pLab.textContent = 'PATEAR';
   pop('¡A JUGAR! VOS Y UN COMPAÑERO CONTRA DOS · GANA EL QUE METE 2', player.x, 3.2, player.z, 'got'); sfx('go');
 }
@@ -3981,7 +3995,7 @@ function futbolFin(C) {
   const gano = C.fin === 0, s = C.sc[0] + ' A ' + C.sc[1];
   if (gano) { addMoney(100); pop('¡GANASTE ' + s + '! +$100', player.x, 3.4, player.z, 'got'); sfx('cash'); }
   else pop('PERDISTE ' + s + '... LA REVANCHA CON F', player.x, 3.4, player.z, 'talk');
-  C.fin = null; futbolDejar(true); futbolReubicar(C); C.pausa = 1.5;
+  C.fin = null; futbolDejar(true); futbolAlMedio(C); C.pausa = 2.5; C.golT = 0;
 }
 function futbolPatear(pase) {   // PIÑA = patear fuerte hacia donde mirás · PATADA = pase al compañero
   const P0 = player.futbol; if (!P0 || P0.cd > 0 || player.down) return;
@@ -4011,6 +4025,7 @@ function updateFutbol(dt) {
   if (pLab.textContent !== 'PATEAR') pLab.textContent = 'PATEAR';
   const B = C.B, tengo = B.own === YO;
   const t = C.fin != null ? (C.fin === 0 ? '¡GANASTE!' : 'PERDISTE...') + ' · CELESTES ' + C.sc[0] + ' – ' + C.sc[1] + ' ROJOS'
+    : C.pausa > 0 ? 'CELESTES ' + C.sc[0] + ' – ' + C.sc[1] + ' ROJOS · ' + (C.golT > 0 ? '¡GOL!' : 'SAQUE DEL MEDIO ' + (C.saque === 0 ? '(SACAN USTEDES)' : '(SACAN ELLOS)') + ' EN ' + Math.ceil(C.pausa))
     : 'CELESTES ' + C.sc[0] + ' – ' + C.sc[1] + ' ROJOS · ' + (tengo ? 'TENÉS LA PELOTA: ' + (DESKTOP ? 'CLIC PATEA · DERECHO PASA' : 'PATEAR O PASE') : B.own && B.own.e === 0 ? 'LA TIENE TU COMPAÑERO: PICÁ AL ARCO' : B.own ? 'LA TIENEN ELLOS: ¡SACÁSELA!' : 'ANDÁ A BUSCAR LA PELOTA');
   if (hintEl.textContent !== t) hintEl.textContent = t; hintEl.hidden = false;
 }
