@@ -3815,7 +3815,11 @@ function futSaqueLugar(C, F) {   // dónde se para cada uno para el saque del me
 }
 function futbolSaque(C) {   // termina la pausa: el que saca arranca con la pelota
   const B = C.B; if (B.red || Math.hypot(B.u - 14, B.v - 14) > 0.5) futbolAlMedio(C);
-  const s = futSacador(C); if (s && Math.hypot(s.u - B.u, s.v - B.v) < 1.8) { B.own = s; s.decT = rand(0.6, 1); }
+  const s = futSacador(C); if (!s || Math.hypot(s.u - B.u, s.v - B.v) >= 1.8) return;
+  B.own = s; s.decT = rand(0.6, 1);
+  // el que saca la toca para atrás: a vos si es tu compañero, si no al otro de su equipo
+  const o = s.e === 0 && futMio(C) && player.futbol ? YO : C.J.find(F => F !== s && F.e === s.e && !F.arq && !F.oculto);
+  if (o) { futbolPase(C, s, o); for (const F of C.J) if (F.e !== s.e) F.corta = B.pase; }   // el saque no se corta
 }
 function futbolSuelta(C, de, du, dv, vel, vy, tiro, vos) {   // patear: la pelota sale del pie
   const B = C.B, n = Math.hypot(du, dv) || 1; B.own = null; B.vu = du / n * vel; B.vv = dv / n * vel; B.vy = vy; B.vos = !!vos;
