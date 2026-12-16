@@ -3631,7 +3631,8 @@ function animObras(dt) {   // la pluma de la grúa torre y los obreros trabajand
     }
   }
 }
-function maqSubir(c) {   // te subiste a una máquina de la obra: algún obrero protesta
+function maqSubir(c) {   // te subiste a una máquina de la obra: nadie se alarma (recién reaccionan cuando hacés lío: autos colgados, choques, tiros)
+  return;
   const O = c.obra; if (!O) return;
   const p = O.peds.filter(p => peds.indexOf(p) >= 0 && p.state === 'walk').sort((a, b) => Math.hypot(a.x - c.x, a.z - c.z) - Math.hypot(b.x - c.x, b.z - c.z))[0];
   if (p && Math.hypot(p.x - c.x, p.z - c.z) < 25) setTimeout(() => pop(pick(OBRA_MAQ), p.x, 2.9, p.z, 'talk'), 600);
@@ -3711,11 +3712,11 @@ function maquinaUpd(c, dt) {   // anima la garra o la pala (y el círculo en el 
     if (G.e === 'baja') {
       const o = G.obj, [fx, fz] = carF(c);
       if (!o || cars.indexOf(o) < 0 || o.colgado || Math.hypot(o.x - c.x - fx * GARRA_D, o.z - c.z - fz * GARRA_D) > 3.6) { G.e = 'libre'; G.obj = null; if (c === player.car) pop('SE ESCAPÓ', c.x, 3, c.z); }
-      else { const top = (o.g.position.y - c.g.position.y) + altoAuto(o) + 0.1; G.y = Math.max(top, G.y - 4.5 * dt); G.abre = Math.min(1, G.abre + dt * 3); if (G.y <= top + 0.01) { colgar(o, c, 'garra'); G.e = 'sube'; } }
-    } else if (G.e === 'sube') { G.abre = Math.max(0, G.abre - dt * 4); G.y = Math.min(GARRA_LLEVA, G.y + 2.2 * dt); if (G.y >= GARRA_LLEVA) G.e = 'lleva'; }
+      else { const top = (o.g.position.y - c.g.position.y) + altoAuto(o) + 0.1; G.y = Math.max(top, G.y - 8 * dt); G.abre = Math.min(1, G.abre + dt * 3); if (G.y <= top + 0.01) { colgar(o, c, 'garra'); G.e = 'sube'; } }
+    } else if (G.e === 'sube') { G.abre = Math.max(0, G.abre - dt * 4); G.y = Math.min(GARRA_LLEVA, G.y + 4.5 * dt); if (G.y >= GARRA_LLEVA) G.e = 'lleva'; }
     else if (G.e === 'lleva') { G.abre = 0; if (!G.obj || !G.obj.colgado) { G.e = 'libre'; G.obj = null; } }
     else { G.abre = Math.min(0.7, G.abre + dt * 2); G.y += (GARRA_REPOSO - G.y) * Math.min(1, dt * 2); }
-    if (G.obj && G.obj.colgado) c.speed = clamp(c.speed, -3, 7);
+    if (G.obj && G.obj.colgado) c.speed = clamp(c.speed, -5, 15);
     if (U.garra) {
       U.garra.position.y = G.y; const L = Math.max(0.2, GARRA_Y - G.y - 0.25); U.cable.scale.y = L; U.cable.position.y = G.y + 0.25 + L / 2;
       U.dedos.forEach((d, k) => { d.rotation.x = (k < 2 ? 1 : -1) * (0.12 + G.abre * 0.55); });
@@ -3726,9 +3727,9 @@ function maquinaUpd(c, dt) {   // anima la garra o la pala (y el círculo en el 
       garraAro.material.color.setHex(garraBlanco(c) ? 0x5fd068 : 0xffc93c);
     }
   } else if (c.type === 'topadora') {
-    const Pl = c.pala; Pl.a += clamp(Pl.quiere - Pl.a, -dt * 1.1, dt * 0.8);
+    const Pl = c.pala; Pl.a += clamp(Pl.quiere - Pl.a, -dt * 2.2, dt * 1.8);
     if (Pl.obj && !Pl.obj.colgado) Pl.obj = null;
-    if (Pl.obj) c.speed = clamp(c.speed, -3, 5);
+    if (Pl.obj) c.speed = clamp(c.speed, -5, 12);
     if (U.pala) { U.pala.position.y = Pl.a * 1.6; U.pala.rotation.x = -Pl.a * 0.3; }
   }
 }
@@ -3749,14 +3750,18 @@ function maqHint(c) {
   return c.pala.obj ? 'TOPADORA · LLEVÁS UN AUTO EN LA PALA' : 'TOPADORA · EMPUJÁ AUTOS Y VOLTEÁ POSTES' + (DESKTOP ? ' · F: PALA' : '');
 }
 /* ============ fútbol en las canchitas de Villa Obrera ============
-   Cada cancha (canchas, la registra buildSpecial 'cancha') tiene un picadito de 3 contra 3 (celestes atacan al norte, rojos al sur)
-   que se arma al acercarte (< 70 m) y se borra al alejarte. Adentro de la cancha, a pie: JUGAR PARTIDO (ctxFutbol → futbolEmpezar):
-   reemplazás a un celeste, no hay armas, PIÑA (clic izq., J) = patear fuerte hacia donde mirás, PATADA (clic der., K) = pase al compañero;
-   pegado a la pelota la llevás. Gana el primero que mete 2 (futbolFin). Coordenadas u, v = locales del lote (0..28). */
+   Cada cancha (canchas, la registra buildSpecial 'cancha') tiene un picadito: en cada equipo un arquero y dos de campo
+   (celestes atacan al norte = v chica, rojos al sur). Se arma al acercarte (< 70 m) y se borra al alejarte (> 95 m).
+   La pelota se lleva al pie: B.own = el que la tiene (un jugador de C.J o YO = vos); suelta, rueda con física simple.
+   El que la tiene avanza al arco, pasa a un compañero y, cerca del arco, patea a un palo; el arquero ataja o no (una vez por tiro).
+   Adentro de la cancha, a pie: JUGAR PARTIDO (ctxFutbol → futbolEmpezar): reemplazás a un celeste de campo (quedan vos y un compañero
+   contra dos rojos, cada uno con su arquero), no hay armas, PIÑA (clic izq., J) = PATEAR hacia donde mirás, PATADA (clic der., K) = PASE
+   al compañero. Gana el primero que mete 2 (futbolFin). Mientras jugás nadie te dispara ni te pega (hurtPlayer, shooterLogic, copWitness). */
 const canchas = [];
-const FUT_COL = [[0x7cc8f0, 0xf2c230], [0xd8433b, 0x3fae5a]];   // [camiseta, arquero] de celestes y rojos
-const FUT_HOME = [[[9.5, 18.5], [18.5, 16.5], [14, 25.3]], [[9.5, 9.5], [18.5, 11.5], [14, 2.7]]];
+const FUT_COL = [[0x7cc8f0, 0x2f5fb0], [0xd8433b, 0x3fae5a]];   // [camiseta, arquero] de celestes y rojos
+const FUT_HOME = [[[9.5, 18.5], [18.5, 16.5], [14, 25.6]], [[9.5, 9.5], [18.5, 11.5], [14, 2.4]]];
 const FUT_GRITOS = ['¡PASALA!', '¡ACÁ, ACÁ!', '¡DALE QUE VA!', '¡TIRÁ!', '¡LARGALA!', '¡QUÉ JUGADOR! xD', '¡MARCALO!', '¡VAMOS, VAMOS!', '¡ESA ERA GOL!', '¡CUIDADO ATRÁS!'];
+const YO = { yo: true, e: 0, u: 0, v: 0, vu: 0, vv: 0, noT: 0 };
 let pelotaMat = null;
 const futAtaca = e => e === 0 ? -1 : 1, futArco = e => e === 0 ? 1.2 : 26.8;
 function futbolArmar(C) {
@@ -3764,11 +3769,11 @@ function futbolArmar(C) {
   C.J = [];
   for (let e = 0; e < 2; e++) for (let k = 0; k < 3; k++) {
     const r = makePerson({ shirt: FUT_COL[e][k === 2 ? 1 : 0], skin: pick(SKINS), pants: e ? 0x1e1a22 : 0xffffff, hair: pick(HAIRS), shorts: true, shoe: 0x1e1a22 });
-    const [u, v] = FUT_HOME[e][k]; C.J.push({ r, e, arq: k === 2, u, v, home: [u, v], cd: rand(0, 1), ph: rand(0, 6), kickT: 0, vel: 0 });
+    const [u, v] = FUT_HOME[e][k]; C.J.push({ r, e, arq: k === 2, u, v, vu: 0, vv: 0, home: [u, v], noT: 0, decT: rand(0.8, 1.6), ph: rand(0, 6), kickT: 0, vel: 0 });
   }
   const m = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 8), pelotaMat), sh = new THREE.Mesh(shadowGeo, shadowMat);
   sh.rotation.x = -PI / 2; sh.scale.setScalar(0.5); scene.add(m); scene.add(sh);
-  C.B = { m, sh, u: 14, v: 14, y: 0.22, vu: 0, vv: 0, vy: 0, ult: 0, tiro: 0, vos: false };
+  C.B = { m, sh, u: 14, v: 14, y: 0.22, vu: 0, vv: 0, vy: 0, own: null, tiro: 0, tiroDe: -1, vos: false, red: false, quieta: 0 };
   C.on = true; C.sc = [0, 0]; C.pausa = 1.2; C.saque = Math.random() < 0.5 ? 0 : 1; C.gritoT = rand(2, 4);
   futbolReubicar(C);
 }
@@ -3778,97 +3783,155 @@ function futbolApagar(C) {
   if (C.B) { scene.remove(C.B.m); scene.remove(C.B.sh); }
   C.J = []; C.B = null; C.on = false;
 }
-function futbolReubicar(C) {   // saque del medio: cada uno a su lugar
-  for (const F of C.J) { F.u = F.home[0]; F.v = F.home[1]; F.cd = 0.4; }
-  const B = C.B; B.u = 14; B.v = 14; B.y = 0.22; B.vu = B.vv = B.vy = 0; B.tiro++; B.red = false;
-  if (player.futbol && player.futbol.C === C) { player.x = C.x0 + 14; player.z = C.z0 + 17.5; player.vf = player.vs = 0; player.aim = faceTo(0, -1); }
+const futMio = C => player.futbol && player.futbol.C === C;
+function futbolReubicar(C) {   // saque del medio: cada uno a su lugar y la pelota para el que saca
+  for (const F of C.J) { F.u = F.home[0]; F.v = F.home[1]; F.vu = F.vv = 0; F.noT = 0; F.decT = rand(0.8, 1.4); }
+  const B = C.B; B.u = 14; B.v = 14; B.y = 0.22; B.vu = B.vv = B.vy = 0; B.tiro++; B.red = false; B.own = null; B.tiroDe = -1;
+  if (futMio(C)) { player.x = C.x0 + 14; player.z = C.z0 + 17.5; player.vf = player.vs = 0; player.aim = faceTo(0, -1); }
+  const sac = C.J.find(F => F.e === C.saque && !F.arq && !F.oculto);   // el que saca arranca al lado de la pelota
+  if (sac) { sac.u = 14 + (C.saque ? 0.3 : -0.3); sac.v = 14 - futAtaca(C.saque) * 0.6; }
 }
-function futbolPatea(C, eq, du, dv, vel, vy, tiro, vos) {
-  const B = C.B, n = Math.hypot(du, dv) || 1; B.vu = du / n * vel; B.vv = dv / n * vel; B.vy = vy; B.ult = eq; B.vos = !!vos;
-  if (tiro) B.tiro++; B.tiroDe = tiro ? eq : -1;
+function futbolSuelta(C, de, du, dv, vel, vy, tiro, vos) {   // patear: la pelota sale del pie
+  const B = C.B, n = Math.hypot(du, dv) || 1; B.own = null; B.vu = du / n * vel; B.vv = dv / n * vel; B.vy = vy; B.vos = !!vos;
+  if (de) de.noT = 0.35;
+  if (tiro) { B.tiro++; B.tiroDe = de ? de.e : 0; } else B.tiroDe = -1;
   if (Math.hypot(C.x - player.x, C.z - player.z) < 40) sfx('kick');
+}
+function futbolTiro(C, F) {   // patea a un palo del arco de enfrente
+  const gV = futArco(F.e), tu = Math.random() < 0.5 ? rand(11.9, 13) : rand(15, 16.1);
+  futbolSuelta(C, F, tu - C.B.u, gV - C.B.v, rand(15, 18.5), rand(0.3, 2), true, F.yo); F.kickT = 0.3;
+}
+function futbolPase(C, F, o) {   // pase al compañero, un poco adelante de donde va
+  const B = C.B, dir = futAtaca(F.e), lu = o.u + o.vu * 0.45, lv = o.v + o.vv * 0.45 + (o.yo ? 0 : dir * 0.8);
+  const d = Math.hypot(lu - B.u, lv - B.v); futbolSuelta(C, F, lu - B.u, lv - B.v, clamp(d * 0.95 + 4, 6.5, 13), 0.15, false, F.yo); F.kickT = 0.3; B.para = o; B.pase = (B.pase || 0) + 1;
 }
 function futbolGol(C, eq) {
   C.sc[eq]++; C.pausa = 2.4; C.saque = 1 - eq;
-  const cerca = Math.hypot(C.x - player.x, C.z - player.z) < 45, P0 = player.futbol && player.futbol.C === C;
+  const cerca = Math.hypot(C.x - player.x, C.z - player.z) < 45, P0 = futMio(C);
   if (cerca) { pop(P0 ? (eq === 0 ? '¡GOOOL! ' + C.sc[0] + ' A ' + C.sc[1] : '¡GOL DE LOS ROJOS! ' + C.sc[0] + ' A ' + C.sc[1]) : '¡GOOOOL!', C.x0 + 14, 3.2, C.z0 + (eq === 0 ? 3 : 25), 'got'); sfx('pick'); }
   if (P0 && C.sc[eq] >= 2) { C.fin = eq; C.pausa = 3; return; }
   if (!P0 && C.sc[eq] >= 2) C.sc = [0, 0];
 }
 function futbolSim(C, dt) {
-  const B = C.B, P0 = player.futbol && player.futbol.C === C ? player.futbol : null;
-  if (C.pausa > 0) {
-    C.pausa -= dt;
-    if (C.pausa <= 0) { if (C.fin != null) { futbolFin(C); return; } futbolReubicar(C); }
-  }
-  // la pelota
-  B.u += B.vu * dt; B.v += B.vv * dt;
-  if (B.y > 0.23 || B.vy > 0) { B.vy -= 14 * dt; B.y += B.vy * dt; if (B.y < 0.22) { B.y = 0.22; B.vy = Math.abs(B.vy) > 1.5 ? -B.vy * 0.42 : 0; } }
-  const fr = Math.exp(-(B.y > 0.3 ? 0.15 : 1.05) * dt); B.vu *= fr; B.vv *= fr;
-  if (B.u < 2.2) { B.u = 2.2; B.vu = Math.abs(B.vu) * 0.55; } else if (B.u > 25.8) { B.u = 25.8; B.vu = -Math.abs(B.vu) * 0.55; }
-  const boca = B.u > 11.3 && B.u < 16.7 && B.y < 2.3;
-  if (!B.red) for (const e of [0, 1]) {   // línea de fondo: gol si entra por el arco, si no rebota
-    const fuera = e === 0 ? B.v < 1.9 : B.v > 26.1;
-    if (!fuera) continue;
-    if (boca && C.pausa <= 0) { futbolGol(C, e); B.red = true; B.vu *= 0.2; B.vv = 0; B.v = e === 0 ? 1.3 : 26.7; }
-    else { B.v = e === 0 ? 2.1 : 25.9; B.vv = (e === 0 ? 1 : -1) * Math.abs(B.vv) * 0.55; }
-  }
-  B.u = clamp(B.u, 0.6, 27.4); B.v = clamp(B.v, 0.6, 27.4);
-  B.m.position.set(C.x0 + B.u, B.y + 0.05, C.z0 + B.v); B.m.rotation.x += B.vv * dt / 0.22; B.m.rotation.z -= B.vu * dt / 0.22;
-  B.sh.position.set(C.x0 + B.u, 0.13, C.z0 + B.v);
-  // el jugador cuenta como un celeste
-  const yo = P0 ? { u: player.x - C.x0, v: player.z - C.z0, e: 0, vos: true } : null;
+  const B = C.B, P0 = futMio(C) ? player.futbol : null;
+  if (C.pausa > 0) { C.pausa -= dt; if (C.pausa <= 0) { if (C.fin != null) { futbolFin(C); return; } futbolReubicar(C); } }
   const juegan = C.pausa <= 0;
+  // vos, como uno más de los celestes
+  if (P0) { const pu = player.x - C.x0, pv = player.z - C.z0; YO.vu = (pu - YO.u) / Math.max(dt, 0.001); YO.vv = (pv - YO.v) / Math.max(dt, 0.001); if (Math.hypot(YO.vu, YO.vv) > 20) YO.vu = YO.vv = 0; YO.u = pu; YO.v = pv; YO.noT = Math.max(0, YO.noT - dt); }
+  const campo = e => { const L = C.J.filter(F => F.e === e && !F.arq && !F.oculto); if (P0 && e === 0) L.push(YO); return L; };
+  const arq = e => C.J.find(F => F.e === e && F.arq);
+  const todos = [...campo(0), ...campo(1), arq(0), arq(1)];
+  for (const F of C.J) { F.noT = Math.max(0, F.noT - dt); F.kickT = Math.max(0, F.kickT - dt); }
+  if (B.own && (B.own.oculto || (B.own.yo && !P0))) B.own = null;
+  // ¿quién agarra la pelota suelta?
+  const bs = Math.hypot(B.vu, B.vv);
+  if (juegan && !B.own && B.y < 0.8 && !B.red) {
+    let mejor = null, md = 1e9;
+    for (const F of todos) {
+      if (F.noT > 0) continue;
+      const d = Math.hypot(F.u - B.u, F.v - B.v), R = F.yo ? 1.05 : F.arq ? 1.15 : 0.8;
+      if (d > R || d >= md) continue;
+      if (F.arq && B.tiroDe >= 0 && B.tiroDe !== F.e && bs > 8) {   // viene un tiro: ataja o no (una vez por tiro)
+        if (F.atajo === B.tiro) continue; F.atajo = B.tiro;
+        const p = clamp(0.8 - Math.abs(B.u - F.u) * 0.3, 0.2, 0.75) * (B.vos ? 0.6 : 1);
+        if (Math.random() > p) continue;
+        if (Math.hypot(C.x - player.x, C.z - player.z) < 40) pop('¡ATAJÓ!', C.x0 + F.u, 2.8, C.z0 + F.v, 'talk');
+      } else if (!F.arq && bs > 13 && B.para !== F) continue;   // los tiros fuertes no se paran con el pie
+      else if (B.para && B.para !== F && B.para.e !== F.e) { if (F.corta === B.pase) continue; F.corta = B.pase; if (Math.random() > 0.3) continue; }   // un pase lo cortan a veces
+      md = d; mejor = F;
+    }
+    if (mejor) { B.own = mejor; B.para = null; B.tiroDe = -1; mejor.decT = mejor.arq ? rand(0.5, 0.9) : rand(0.7, 1.5); }
+  }
+  // quite: un rival pegado al que la tiene se la saca
+  if (juegan && B.own && !B.own.arq) {
+    const o = B.own;
+    for (const F of campo(1 - o.e)) { if (F.yo || F.noT > 0) continue; if (Math.hypot(F.u - o.u, F.v - o.v) < 0.85 && Math.random() < dt * (o.yo ? 0.8 : 1.3)) { B.own = F; o.noT = 0.7; F.decT = rand(0.5, 1); if (Math.hypot(C.x - player.x, C.z - player.z) < 40) pop(pick(['¡TOMÁ!', '¡ES MÍA!', '¡AFUERA!']), C.x0 + F.u, 2.8, C.z0 + F.v, 'talk'); break; } }
+    if (P0 && B.own === o && !o.yo && o.e === 1 && YO.noT <= 0 && Math.hypot(YO.u - o.u, YO.v - o.v) < 0.95 && Math.random() < dt * 2.2) { B.own = YO; o.noT = 0.7; }   // vos también podés sacársela
+  }
+  // a dónde va cada uno
+  const dueno = B.own, eqP = dueno ? dueno.e : -1;
   for (let e = 0; e < 2; e++) {
-    const eq = C.J.filter(F => F.e === e && !F.arq && !F.oculto);
-    let cazador = null, dc = 1e9;
-    for (const F of eq) { const d = Math.hypot(F.u - B.u, F.v - B.v); if (d < dc) { dc = d; cazador = F; } }
-    if (yo && e === 0 && Math.hypot(yo.u - B.u, yo.v - B.v) < dc) cazador = null;   // la pelota la va a buscar el jugador
-    for (const F of C.J.filter(F => F.e === e)) {
-      if (F.oculto) continue;
-      F.cd -= dt; F.kickT = Math.max(0, F.kickT - dt);
+    const dir = futAtaca(e), mios = campo(e), suyos = campo(1 - e), myGoal = futArco(1 - e);
+    let cazador = null;
+    if (eqP !== e) { let dc = 1e9; for (const F of mios) { const d = Math.hypot(F.u - B.u, F.v - B.v); if (d < dc) { dc = d; cazador = F; } } }
+    for (const F of C.J.filter(F => F.e === e && !F.oculto)) {
       let tu, tv, vmax;
-      const dir = futAtaca(e);
       if (!juegan) { tu = F.home[0]; tv = F.home[1]; vmax = 3.5; }
-      else if (F.arq) { tu = clamp(B.u, 11.8, 16.2); tv = F.home[1] + (Math.abs(B.v - F.home[1]) < 7 ? dir * 0.8 : 0); vmax = 4.6; }
-      else if (F === cazador) { tu = B.u; tv = B.v - dir * 0.45; vmax = 5.1; }
-      else { tu = F.home[0]; tv = clamp(B.v + dir * 4 + (F.home[1] - 14) * 0.3, 4, 24); vmax = 3.6; }
+      else if (F.arq) {
+        const cerca = Math.abs(B.v - F.home[1]) < 5.5 && !dueno;
+        tu = cerca ? B.u : clamp(14 + (B.u - 14) * 0.45, 11.8, 16.2); tv = cerca ? B.v : F.home[1] - futAtaca(1 - e) * 0; vmax = 4.6;
+        if (dueno === F) { tu = F.u; tv = F.v; }
+      } else if (dueno === F) {   // la lleva: va al arco, un poco hacia el medio
+        tu = F.u + (14 - F.u) * 0.35 + Math.sin(elapsed * 0.9 + F.ph) * 1.2; tv = F.v + dir * 4; vmax = 4.1;
+      } else if (eqP === e) {   // su equipo la tiene: se abre para recibir, adelante y del otro lado
+        const o = dueno; tu = clamp(14 + (14 - o.u) * 0.8 + (F.home[0] - 14) * 0.3, 4, 24); tv = clamp(o.v + dir * 6, 4.5, 23.5); vmax = 4.3;
+        if (B.para === F) { tu = B.u; tv = B.v; vmax = 5; }
+      } else if (F === cazador) { tu = B.u; tv = B.v; vmax = dueno ? 4.7 : 5.2; }   // presiona o va a buscarla
+      else {   // marca: entre la pelota y su arco
+        tu = clamp(14 + (B.u - 14) * 0.5 + (F.home[0] - 14) * 0.4, 4, 24); tv = myGoal + (B.v - myGoal) * 0.55; vmax = 3.8;
+      }
       const du = tu - F.u, dv = tv - F.v, d = Math.hypot(du, dv), paso = Math.min(d, vmax * dt);
-      if (d > 0.05) { F.u += du / d * paso; F.v += dv / d * paso; }
-      F.vel = d > 0.15 ? paso / dt : 0;
-      // patear
-      const db = Math.hypot(F.u - B.u, F.v - B.v);
-      if (juegan && F.cd <= 0 && B.y < 0.9) {
-        if (F.arq && db < 1.25) {
-          if (B.tiroDe != null && B.tiroDe !== e && B.tiro !== F.atajo && Math.hypot(B.vu, B.vv) > 7) {   // viene un tiro: ataja o no (una sola vez por tiro)
-            F.atajo = B.tiro;
-            if (Math.random() < (B.vos ? 0.4 : 0.55)) { futbolPatea(C, e, rand(-6, 6), dir * 11, 12, 3.5, false); F.cd = 0.8; F.kickT = 0.35; if (Math.hypot(C.x - player.x, C.z - player.z) < 40) pop('¡ATAJÓ!', C.x0 + F.u, 2.8, C.z0 + F.v, 'talk'); }
-          } else if (Math.hypot(B.vu, B.vv) < 7) { futbolPatea(C, e, rand(-5, 5), dir * 10, 11, 2.5, false); F.cd = 0.8; F.kickT = 0.35; }
-        } else if (!F.arq && db < 0.85) {
-          const gV = futArco(e), dg = Math.abs(F.v - gV), comp = C.J.filter(o => o.e === e && o !== F && !o.oculto && !o.arq);
-          if (yo && e === 0) comp.push(yo);
-          if (dg < 11.5) futbolPatea(C, e, rand(11.9, 16.1) - F.u, gV - F.v, rand(12.5, 16.5), rand(0.4, 3.2), true);
-          else if (comp.length && Math.random() < 0.45) { const o = pick(comp), lead = o.vos ? 0 : dir * 1.5, dd = Math.hypot(o.u - F.u, o.v + lead - F.v); futbolPatea(C, e, o.u - F.u, o.v + lead - F.v, clamp(dd * 1.15 + 3, 6, 14), 0.3, false); }
-          else futbolPatea(C, e, rand(-0.5, 0.5) + (14 - F.u) * 0.08, dir, rand(5.5, 7), 0, false);
-          F.cd = rand(0.5, 0.9); F.kickT = 0.3;
+      F.vu = d > 0.05 ? du / d * paso / dt : 0; F.vv = d > 0.05 ? dv / d * paso / dt : 0;
+      F.u += F.vu * dt; F.v += F.vv * dt;
+      for (const o of todos) if (o !== F && !o.yo) { const su = F.u - o.u, sv = F.v - o.v, sd = Math.hypot(su, sv); if (sd > 0.01 && sd < 0.75) { F.u += su / sd * (0.75 - sd) * 0.5; F.v += sv / sd * (0.75 - sd) * 0.5; } }
+      if (P0) { const su = F.u - YO.u, sv = F.v - YO.v, sd = Math.hypot(su, sv); if (sd > 0.01 && sd < 0.7) { F.u += su / sd * (0.7 - sd); F.v += sv / sd * (0.7 - sd); } }
+      F.u = clamp(F.u, 2.4, 25.6); F.v = clamp(F.v, 1.8, 26.2);
+      F.vel = Math.hypot(F.vu, F.vv);
+      // decide el que la tiene
+      if (juegan && dueno === F) {
+        F.decT -= dt;
+        const dg = Math.abs(F.v - futArco(e)), comp = mios.filter(o => o !== F), apretado = suyos.some(o => Math.hypot(o.u - F.u, o.v - F.v) < 1.8);
+        if (F.arq) { if (F.decT <= 0) { const o = comp.sort((a, b) => Math.abs(b.v - F.v) - Math.abs(a.v - F.v))[0]; if (o) futbolPase(C, F, o); else futbolSuelta(C, F, rand(-4, 4), dir * 10, 13, 3, false); } }
+        else if (dg < 9.5 && F.decT <= 0.4) futbolTiro(C, F);
+        else if (F.decT <= 0) {
+          const adelantado = comp.filter(o => (o.v - F.v) * dir > 1.5), yoLibre = comp.find(o => o.yo);
+          const o = yoLibre && Math.random() < 0.7 ? yoLibre : adelantado.length ? pick(adelantado) : comp.length && (apretado || Math.random() < 0.35) ? pick(comp) : null;
+          if (o) futbolPase(C, F, o); F.decT = rand(1, 2);
         }
       }
-      // pose y lugar
-      const r = F.r; F.ph += dt * 2.4 * Math.max(F.vel, 2.5);
-      walkPose(r, F.ph, F.vel > 0.3 ? Math.min(0.85, 0.35 + F.vel * 0.1) : 0.05); r.body.rotation.set(0, 0, 0);
-      if (F.kickT > 0) { const k = Math.sin((1 - F.kickT / 0.3) * PI); r.legR.rotation.set(-1.3 * k, 0, 0); r.legL.rotation.set(0.25 * k, 0, 0); }
-      if (F.arq && db < 4 && F.vel < 0.3) { r.armL.rotation.set(0, 0, -0.8); r.armR.rotation.set(0, 0, 0.8); r.body.position.y = -0.08; } else r.body.position.y = 0;
-      const lu = B.u - F.u, lv = B.v - F.v; r.g.rotation.y = faceTo(F.vel > 0.3 && !(F === cazador && db < 2) ? du : lu, F.vel > 0.3 && !(F === cazador && db < 2) ? dv : lv);
-      r.g.position.set(C.x0 + F.u, 0.1, C.z0 + F.v);
     }
   }
-  // gritos de la tribuna (que no hay) y de los que juegan
+  // la pelota: al pie del que la tiene, o suelta rodando
+  if (B.own) {
+    const o = B.own; let fu = o.vu, fv = o.vv, n = Math.hypot(fu, fv);
+    if (o.yo) { if (n < 0.6) { const [ax, az] = fwd(); fu = ax; fv = az; n = 1; } }
+    else if (n < 0.3) { fu = 0; fv = futAtaca(o.e); n = 1; }
+    B.u = clamp(o.u + fu / n * 0.55, 2.3, 25.7); B.v = clamp(o.v + fv / n * 0.55, 1.6, 26.4); B.vu = o.vu; B.vv = o.vv; B.y = 0.22; B.vy = 0;
+  } else {
+    B.u += B.vu * dt; B.v += B.vv * dt;
+    if (B.y > 0.23 || B.vy > 0) { B.vy -= 14 * dt; B.y += B.vy * dt; if (B.y < 0.22) { B.y = 0.22; B.vy = Math.abs(B.vy) > 1.5 ? -B.vy * 0.42 : 0; } }
+    const fr = Math.exp(-(B.y > 0.3 ? 0.15 : 0.9) * dt); B.vu *= fr; B.vv *= fr;
+    if (B.u < 2.2) { B.u = 2.2; B.vu = Math.abs(B.vu) * 0.55; } else if (B.u > 25.8) { B.u = 25.8; B.vu = -Math.abs(B.vu) * 0.55; }
+    const boca = B.u > 11.3 && B.u < 16.7 && B.y < 2.3;
+    if (!B.red) for (const e of [0, 1]) {   // línea de fondo: gol si entra por el arco, si no rebota
+      if (!(e === 0 ? B.v < 1.9 : B.v > 26.1)) continue;
+      if (boca && juegan) { futbolGol(C, e); B.red = true; B.vu *= 0.2; B.vv = 0; B.v = e === 0 ? 1.3 : 26.7; }
+      else { B.v = e === 0 ? 2.1 : 25.9; B.vv = (e === 0 ? 1 : -1) * Math.abs(B.vv) * 0.55; }
+    }
+    B.u = clamp(B.u, 0.6, 27.4); B.v = clamp(B.v, 0.6, 27.4);
+    B.quieta = Math.hypot(B.vu, B.vv) < 0.3 ? B.quieta + dt : 0;
+    if (B.quieta > 6 && juegan) { B.quieta = 0; B.u = 14; B.v = 14; }   // por si queda en un rincón donde no llega nadie
+  }
+  B.m.position.set(C.x0 + B.u, B.y + 0.05, C.z0 + B.v); B.m.rotation.x += B.vv * dt / 0.22; B.m.rotation.z -= B.vu * dt / 0.22;
+  B.sh.position.set(C.x0 + B.u, 0.13, C.z0 + B.v);
+  // poses
+  for (const F of C.J) {
+    if (F.oculto) continue;
+    const r = F.r; F.ph += dt * 2.4 * Math.max(F.vel, 2.5);
+    walkPose(r, F.ph, F.vel > 0.3 ? Math.min(0.85, 0.35 + F.vel * 0.1) : 0.05); r.body.rotation.set(0, 0, 0); r.body.position.y = 0;
+    if (F.kickT > 0) { const k = Math.sin((1 - F.kickT / 0.3) * PI); r.legR.rotation.set(-1.3 * k, 0, 0); r.legL.rotation.set(0.25 * k, 0, 0); }
+    const db = Math.hypot(B.u - F.u, B.v - F.v);
+    if (F.arq && B.own === F) { r.armL.rotation.set(1.4, 0, 0); r.armR.rotation.set(1.4, 0, 0); }
+    else if (F.arq && db < 5 && F.vel < 0.5) { r.armL.rotation.set(0, 0, -0.8); r.armR.rotation.set(0, 0, 0.8); r.body.position.y = -0.08; }
+    const mira = F.vel > 0.4 ? [F.vu, F.vv] : [B.u - F.u, B.v - F.v]; r.g.rotation.y = faceTo(mira[0], mira[1]);
+    r.g.position.set(C.x0 + F.u, 0.1, C.z0 + F.v);
+  }
   C.gritoT -= dt;
   if (C.gritoT <= 0) { C.gritoT = rand(3.5, 7); const F = pick(C.J.filter(F => !F.oculto)); if (F && Math.hypot(C.x - player.x, C.z - player.z) < 38 && state === 'play') pop(pick(FUT_GRITOS), C.x0 + F.u, 2.9, C.z0 + F.v, 'talk'); }
 }
 function enCancha(C, x, z, m = 0) { return x > C.x0 + 2 - m && x < C.x0 + 26 + m && z > C.z0 + 2 - m && z < C.z0 + 26 + m; }
 function ctxFutbol() {
-  if (player.futbol) return [player.futbol.C.fin != null ? '...' : 'DEJAR EL PARTIDO', () => futbolDejar()];
+  if (player.futbol) return ['DEJAR EL PARTIDO', () => futbolDejar()];
   if (player.car || player.air || player.nivel || player.sk || player.down || player.juego || state !== 'play') return null;
   for (const C of canchas) if (C.on && enCancha(C, player.x, player.z)) return ['JUGAR PARTIDO', () => futbolEmpezar(C)];
   return null;
@@ -3882,18 +3945,19 @@ function futbolCamiseta(on) {   // mientras jugás tenés la camiseta celeste de
 function futbolEmpezar(C) {
   if (state !== 'play' || player.futbol || !C.on) return;
   bajarTabla(true); player.attack = null; player.walking = false; input.fwd = false; shootHeld = false;
-  for (const F of C.J) F.oculto = false;
+  for (const F of C.J) { F.oculto = false; F.r.g.visible = true; }
   const yoF = C.J.find(F => F.e === 0 && !F.arq && F.home[0] > 14); yoF.oculto = true; yoF.r.g.visible = false;
   player.futbol = { C, cd: 0, kickT: 0, tiros: 0 };
   futbolCamiseta(true);
-  C.sc = [0, 0]; C.fin = null; C.pausa = 2; C.saque = 0; futbolReubicar(C);
+  C.sc = [0, 0]; C.fin = null; C.pausa = 2; C.saque = 0; YO.noT = 0; futbolReubicar(C); YO.u = player.x - C.x0; YO.v = player.z - C.z0;
   futbolArmas(false); updateShootBtn(); pLab.textContent = 'PATEAR';
-  pop('¡A JUGAR! EL PRIMERO QUE METE 2 GANA', player.x, 3.2, player.z, 'got'); sfx('go');
+  pop('¡A JUGAR! VOS Y UN COMPAÑERO CONTRA DOS · GANA EL QUE METE 2', player.x, 3.2, player.z, 'got'); sfx('go');
 }
 function futbolDejar(silencio) {
   const P0 = player.futbol; if (!P0) return; const C = P0.C;
   futbolCamiseta(false); player.futbol = null; futbolArmas(true); updateShootBtn(); updateAttackBtn();
   for (const F of C.J) if (F.oculto) { F.oculto = false; F.r.g.visible = true; }
+  if (C.B && C.B.own === YO) C.B.own = null;
   C.sc = [0, 0]; C.fin = null;
   if (!silencio) pop('ME VOY, MUCHACHOS', player.x, 3, player.z, 'talk');
 }
@@ -3903,21 +3967,20 @@ function futbolFin(C) {
   else pop('PERDISTE ' + s + '... LA REVANCHA CON F', player.x, 3.4, player.z, 'talk');
   C.fin = null; futbolDejar(true); futbolReubicar(C); C.pausa = 1.5;
 }
-function futbolPatear(pase) {   // PIÑA = patear fuerte hacia donde mirás · PATADA = pase al compañero más cercano
+function futbolPatear(pase) {   // PIÑA = patear fuerte hacia donde mirás · PATADA = pase al compañero
   const P0 = player.futbol; if (!P0 || P0.cd > 0 || player.down) return;
-  const C = P0.C, B = C.B, pu = player.x - C.x0, pv = player.z - C.z0, db = Math.hypot(B.u - pu, B.v - pv);
-  P0.cd = 0.35; P0.kickT = 0.32;
-  if (db > 1.7 || B.y > 1.3 || C.pausa > 0) { sfx('whiff'); return; }
-  if (!pase) { const [fx, fz] = fwd(); futbolPatea(C, 0, fx, fz, 19, 2.4, true, true); P0.tiros++; return; }
-  const comp = C.J.filter(F => F.e === 0 && !F.oculto && !F.arq), o = comp[0] || C.J.find(F => F.e === 0 && F.arq);
-  const lead = -1.2, du = o.u - B.u, dv = o.v + lead - B.v, d = Math.hypot(du, dv);
-  futbolPatea(C, 0, du, dv, clamp(d * 1.15 + 3.5, 7, 15), 0.3, false, true);
+  const C = P0.C, B = C.B; P0.cd = 0.3; P0.kickT = 0.32;
+  const cerca = B.own === YO || (!B.own && Math.hypot(B.u - YO.u, B.v - YO.v) < 1.5 && B.y < 1.3);
+  if (!cerca || C.pausa > 0) { sfx('whiff'); return; }
+  if (!pase) { const [fx, fz] = fwd(); futbolSuelta(C, YO, fx, fz, 19, 1.6, true, true); P0.tiros++; return; }
+  const o = C.J.find(F => F.e === 0 && !F.arq && !F.oculto);
+  futbolPase(C, YO, o);
   pop(pick(['¡TOMÁ!', '¡AHÍ VA!', '¡TUYA!']), player.x, 3, player.z, 'talk');
 }
 function updateFutbol(dt) {
   for (const C of canchas) {
     const d = Math.hypot(C.x - player.x, C.z - player.z);
-    if (C.on && d > 95 && !(player.futbol && player.futbol.C === C)) futbolApagar(C);
+    if (C.on && d > 95 && !futMio(C)) futbolApagar(C);
     else if (!C.on && d < 70) futbolArmar(C);
     if (C.on) futbolSim(C, dt);
   }
@@ -3929,15 +3992,10 @@ function updateFutbol(dt) {
   r.g.position.x = player.x; r.g.position.z = player.z;
   futbolArmas(false); P0.cd -= dt; P0.kickT = Math.max(0, P0.kickT - dt); player.attack = null;
   if (P0.kickT > 0) { const k = Math.sin((1 - P0.kickT / 0.32) * PI); r.legR.rotation.set(-1.4 * k, 0, 0); r.legL.rotation.set(0.25 * k, 0, 0); }
-  // llevar la pelota pegada al pie
-  const B = C.B, pu = player.x - C.x0, pv = player.z - C.z0, db = Math.hypot(B.u - pu, B.v - pv), v = Math.hypot(player.vf, player.vs);
-  if (C.pausa <= 0 && db < 0.8 && B.y < 0.5 && v > 0.8) {
-    const [fx, fz] = fwd(), [rx, rz] = right(), wu = fx * player.vf + rx * player.vs, wv = fz * player.vf + rz * player.vs, w = Math.hypot(wu, wv) || 1;
-    B.u = pu + wu / w * 0.62; B.v = pv + wv / w * 0.62; B.vu = wu * 1.08; B.vv = wv * 1.08; B.ult = 0;
-  }
   if (pLab.textContent !== 'PATEAR') pLab.textContent = 'PATEAR';
+  const B = C.B, tengo = B.own === YO;
   const t = C.fin != null ? (C.fin === 0 ? '¡GANASTE!' : 'PERDISTE...') + ' · CELESTES ' + C.sc[0] + ' – ' + C.sc[1] + ' ROJOS'
-    : 'PARTIDO · CELESTES ' + C.sc[0] + ' – ' + C.sc[1] + ' ROJOS · ' + (DESKTOP ? 'CLIC: PATEAR · DERECHO: PASE' : 'PATEAR · PASE') + ' · GANA EL QUE METE 2';
+    : 'CELESTES ' + C.sc[0] + ' – ' + C.sc[1] + ' ROJOS · ' + (tengo ? 'TENÉS LA PELOTA: ' + (DESKTOP ? 'CLIC PATEA · DERECHO PASA' : 'PATEAR O PASE') : B.own && B.own.e === 0 ? 'LA TIENE TU COMPAÑERO: PICÁ AL ARCO' : B.own ? 'LA TIENEN ELLOS: ¡SACÁSELA!' : 'ANDÁ A BUSCAR LA PELOTA');
   if (hintEl.textContent !== t) hintEl.textContent = t; hintEl.hidden = false;
 }
 function buildSpecial(g, x0, z0, kind, rng) {   // every one faces south (+z)
@@ -5062,8 +5120,8 @@ Object.assign(CAR_TYPES, {
   moto:    { name: 'Moto',           w: 9, max: 17, acc: 10, steer: 2.8, cruise: [8, 11],  hl: 1.15, hw: 0.55, moto: true, seat: { y: 0.12, z: 0.3, s: 0.9 } },
   motoDep: { name: 'Moto deportiva', w: 6, max: 25, acc: 15, steer: 3.0, cruise: [11, 14], hl: 1.2,  hw: 0.55, moto: true, seat: { y: 0.16, z: 0.25, s: 0.9 } }
 });
-CAR_TYPES.grua = { name: 'Grúa con garra', w: 0, max: 11, acc: 4, steer: 1.7, cruise: [6, 8], hl: 3.65, hw: 1.3, maq: true, seat: { x: -0.5, y: 0.72, z: -2.55, s: 0.9 }, colors: [0xffc93c, 0xe07a2a] };
-CAR_TYPES.topadora = { name: 'Topadora', w: 0, max: 7.5, acc: 3.5, steer: 1.5, cruise: [4, 5], hl: 2.95, hw: 1.65, maq: true, pivote: true, seat: { x: 0, y: 1.1, z: 0.9, s: 0.9 }, colors: [0xffc93c] };
+CAR_TYPES.grua = { name: 'Grúa con garra', w: 0, max: 21, acc: 8, steer: 1.9, cruise: [6, 8], hl: 3.65, hw: 1.3, maq: true, seat: { x: -0.5, y: 0.72, z: -2.55, s: 0.9 }, colors: [0xffc93c, 0xe07a2a] };
+CAR_TYPES.topadora = { name: 'Topadora', w: 0, max: 16, acc: 8, steer: 2.0, cruise: [4, 5], hl: 2.95, hw: 1.65, maq: true, pivote: true, seat: { x: 0, y: 1.1, z: 0.9, s: 0.9 }, colors: [0xffc93c] };
 CAR_TYPES.ambulancia = { name: 'Ambulancia', w: 2, max: 17, acc: 8, steer: 2.1, cruise: [8, 10], hl: 2.7, hw: 1.2, seat: { y: 0.2, z: -1.4, s: 0.9 }, colors: [0xf4f1ea] };
 const MASS = { grua: 3.5, topadora: 7, ambulancia: 1.6, taxi: 1, colectivo: 3, policia: 1.2, comun: 1, viejo: 0.85, camioneta: 1.6, jeep: 1.4, deportivo: 1, descapotable: 0.95, superauto: 1, moto: 0.35, motoDep: 0.4 };
 for (const k in MASS) CAR_TYPES[k].m = MASS[k];
@@ -6262,7 +6320,7 @@ function curaDios(dt) {   // modo Dios: un segundo después del golpe la vida vu
   if (player.curaT <= 0 && settings.dios && player.hp < player.maxHp) { player.hp = player.maxHp; drawHearts(); sfx('pick'); pop('♥ CURADO', room ? room.px : player.x, 2.3, room ? room.pz : player.z, 'cash'); }
 }
 function hurtPlayer(dmg) {
-  if (player.invuln > 0 || !active() || player.car || player.air || player.tren || player.bus) return;   // adentro del tren no entra nada de afuera
+  if (player.invuln > 0 || !active() || player.car || player.air || player.tren || player.bus || player.futbol) return;   // jugando al fútbol tampoco; adentro del tren no entra nada de afuera
   player.hp = Math.max(settings.dios ? 1 : 0, player.hp - dmg);
   if (settings.dios) player.curaT = 1;
   player.invuln = 0.9; player.flashT = 0.15; flash(player.rig, true);
@@ -7689,7 +7747,7 @@ function shooterLogic(p, dt, dist, tx, tz) {
   const r = p.rig;
   if (p.gang) {
     const G = GANGS[p.gang];
-    if (G.aggro <= 0 || player.down || dist > 50) {
+    if (G.aggro <= 0 || player.down || dist > 50 || player.futbol) {   // jugando un partido te dejan tranquilo
       if (!p.home) return false;   // los que andan de ronda caminan como cualquiera
       const hx = p.home.x - p.x, hz = p.home.z - p.z, hd = Math.hypot(hx, hz);
       r.armR.rotation.x = 0.3;
@@ -7704,7 +7762,7 @@ function shooterLogic(p, dt, dist, tx, tz) {
   p.x += ux * mv * sp * dt; p.z += uz * mv * sp * dt;
   if (mv) { p.phase += dt * 6; walkPose(r, p.phase, 0.5); } else walkPose(r, 0, 0);
   r.g.rotation.y = faceTo(ux, uz);
-  if (p.cd <= 0 && dist < 24 && !player.down && mismaAltura(p, player) && losClear(p.x, p.z, player.x, player.z)) { npcShoot(p, ux, uz); p.cd = p.military ? rand(0.22, 0.45) : p.rig.metra ? (Math.random() < 0.7 ? rand(0.16, 0.24) : rand(1.2, 2)) : rand(1.3, 2.4) * (p.cop ? 0.85 : 1); p.shootT = 0.3; }
+  if (p.cd <= 0 && dist < 24 && !player.down && !player.futbol && mismaAltura(p, player) && losClear(p.x, p.z, player.x, player.z)) { npcShoot(p, ux, uz); p.cd = p.military ? rand(0.22, 0.45) : p.rig.metra ? (Math.random() < 0.7 ? rand(0.16, 0.24) : rand(1.2, 2)) : rand(1.3, 2.4) * (p.cop ? 0.85 : 1); p.shootT = 0.3; }
   if (p.shootT > 0) { p.shootT -= dt; r.armR.rotation.x = PI / 2; } else r.armR.rotation.x = 0.7;
   clampWalk(p);
   return true;
@@ -7865,6 +7923,7 @@ const wantedEl = document.getElementById('wanted'), wantedTxt = document.getElem
 /* Crimes only raise the alarm when an officer sees them (or you are already being chased).
    Unseen ones pile up as suspicion that fades; a patrol that spots you soon after will recognise you. */
 function copWitness() {
+  if (player.futbol) return null;   // jugando un partido no te ven
   for (const p of peds) if (p.cop && p.state !== 'ko' && !copOcupado(p) && Math.hypot(p.x - player.x, p.z - player.z) < 30 && losClear(p.x, p.z, player.x, player.z)) return p;
   for (const c of cars) if (c.police && c.driver && c.state !== 'player' && c.state !== 'respond' && Math.hypot(c.x - player.x, c.z - player.z) < 42 && losClear(c.x, c.z, player.x, player.z)) return c;
   return heli && heli.sees ? heli : null;
@@ -11577,7 +11636,7 @@ function updatePeds(dt) {
               p.angry = true; p.cd = 0.2;
               pop(pick(['¿QUÉ MIRÁS?', '¡CORRETE!', '¡DAME PASO!']), p.x, 2.7 * r.s, p.z, 'talk');
             }
-          } else if (p.cd <= 0 && dist < 1.5) { p.state = 'atk'; p.t = 0; p.hitDone = false; }
+          } else if (p.cd <= 0 && dist < 1.5 && !player.futbol) { p.state = 'atk'; p.t = 0; p.hitDone = false; }
         } else {
           if (!espera) p.phase += dt * p.speed * (scared ? 9 : 4.2);
           walkPose(r, p.phase, espera ? 0 : scared ? 0.9 : 0.55);
