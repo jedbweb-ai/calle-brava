@@ -3977,10 +3977,10 @@ function futbolSim(C, dt) {
   if (B.own && (B.own.oculto || (B.own.yo && !P0))) B.own = null;
   // ¿quién agarra la pelota suelta?
   const bs = Math.hypot(B.vu, B.vv);
-  if (juegan && !B.own && B.y < 0.8 && !B.red) {
+  if (juegan && !B.own && B.y < 2.3 && !B.red) {
     let mejor = null, md = 1e9;
     for (const F of todos) {
-      if (F.noT > 0) continue;
+      if (F.noT > 0 || (!F.arq && B.y > 0.8)) continue;   // alta solo la agarra el arquero, con las manos
       const d = Math.hypot(F.u - B.u, F.v - B.v), R = F.yo ? 1.05 : F.arq ? 1.15 : 0.8;
       if (d > R || d >= md) continue;
       if (F.arq && B.tiroDe >= 0 && B.tiroDe !== F.e && bs > 8) {   // viene un tiro: ataja o no (una vez por tiro)
@@ -3992,7 +3992,7 @@ function futbolSim(C, dt) {
       else if (B.para && B.para !== F && B.para.e !== F.e) { if (F.corta === B.pase) continue; F.corta = B.pase; if (Math.random() > 0.3) continue; }   // un pase lo cortan a veces
       md = d; mejor = F;
     }
-    if (mejor) { B.own = mejor; B.para = null; B.tiroDe = -1; mejor.decT = mejor.arq ? rand(0.5, 0.9) : rand(0.7, 1.5); }
+    if (mejor) { B.own = mejor; B.para = null; B.tiroDe = -1; mejor.decT = mejor.arq ? rand(1.6, 2.2) : rand(0.7, 1.5); if (mejor.arq) mejor.espera = 0; }   // el arquero la agarra con las manos y espera que los suyos se acomoden
   }
   // quite: un rival pegado al que la tiene se la saca
   if (juegan && B.own && !B.own.arq) {
@@ -4005,7 +4005,8 @@ function futbolSim(C, dt) {
   for (let e = 0; e < 2; e++) {
     const dir = futAtaca(e), mios = campo(e), suyos = campo(1 - e), myGoal = futArco(1 - e);
     let cazador = null;
-    if (eqP !== e) { let dc = 1e9; for (const F of mios) { const d = Math.hypot(F.u - B.u, F.v - B.v); if (d < dc) { dc = d; cazador = F; } } }
+    const enMano = dueno && dueno.arq;   // el arquero la tiene en las manos
+    if (eqP !== e && !enMano) { let dc = 1e9; for (const F of mios) { const d = Math.hypot(F.u - B.u, F.v - B.v); if (d < dc) { dc = d; cazador = F; } } }
     for (const F of C.J.filter(F => F.e === e && !F.oculto)) {
       let tu, tv, vmax;
       if (!juegan) { [tu, tv] = C.golT > 0 ? [F.u, F.v] : futSaqueLugar(C, F); vmax = 5.5; }
@@ -4015,6 +4016,8 @@ function futbolSim(C, dt) {
         if (dueno === F) { tu = F.u; tv = F.v; }
       } else if (dueno === F) {   // la lleva: va al arco, un poco hacia el medio
         tu = F.u + (14 - F.u) * 0.35 + Math.sin(elapsed * 0.9 + F.ph) * 1.2; tv = F.v + dir * 4; vmax = 4.1;
+      } else if (eqP === e && enMano) {   // su arquero la tiene en la mano: vuelven a su mitad, abiertos, a recibir
+        tu = F.home[0] < 14 ? 7.5 : 20.5; tv = 14 - dir * 5.5; vmax = 5;
       } else if (eqP === e) {   // su equipo la tiene: se abre para recibir, adelante y del otro lado
         const o = dueno; tu = clamp(14 + (14 - o.u) * 0.8 + (F.home[0] - 14) * 0.3, 4, 24); tv = clamp(o.v + dir * 6, 4.5, 23.5); vmax = 4.3;
         if (B.para === F) { tu = B.u; tv = B.v; vmax = 5; }
@@ -4033,7 +4036,14 @@ function futbolSim(C, dt) {
       if (juegan && dueno === F) {
         F.decT -= dt;
         const dg = Math.abs(F.v - futArco(e)), comp = mios.filter(o => o !== F), apretado = suyos.some(o => Math.hypot(o.u - F.u, o.v - F.v) < 1.8);
-        if (F.arq) { if (F.decT <= 0) { const o = comp.sort((a, b) => Math.abs(b.v - F.v) - Math.abs(a.v - F.v))[0]; if (o) futbolPase(C, F, o); else futbolSuelta(C, F, rand(-4, 4), dir * 10, 13, 3, false); } }
+        if (F.arq) {   // con la pelota en la mano: cuando los suyos llegaron a su mitad, se la tira a uno
+          F.espera += dt; const listos = comp.filter(o => (o.v - 14) * dir < -2.5);
+          if (F.decT <= 0 && (listos.length || F.espera > 5)) {
+            const yo = listos.find(o => o.yo), L = listos.length ? listos : comp, o = yo && Math.random() < 0.6 ? yo : L.length ? pick(L) : null;
+            if (o) { futbolPase(C, F, o); for (const R of C.J) if (R.e !== e) R.corta = B.pase; if (Math.hypot(C.x - player.x, C.z - player.z) < 40) pop(o.yo ? '¡TOMÁ, ES TUYA!' : '¡AHÍ VA!', C.x0 + F.u, 2.8, C.z0 + F.v, 'talk'); }
+            else futbolSuelta(C, F, rand(-4, 4), dir * 10, 13, 3, false);
+          }
+        }
         else if (dg < 9.5 && F.decT <= 0.4) futbolTiro(C, F);
         else if (F.decT <= 0) {
           const adelantado = comp.filter(o => (o.v - F.v) * dir > 1.5), yoLibre = comp.find(o => o.yo);
@@ -4048,7 +4058,7 @@ function futbolSim(C, dt) {
     const o = B.own; let fu = o.vu, fv = o.vv, n = Math.hypot(fu, fv);
     if (o.yo) { if (n < 0.6) { const [ax, az] = fwd(); fu = ax; fv = az; n = 1; } }
     else if (n < 0.3) { fu = 0; fv = futAtaca(o.e); n = 1; }
-    B.u = clamp(o.u + fu / n * 0.55, 2.3, 25.7); B.v = clamp(o.v + fv / n * 0.55, 1.6, 26.4); B.vu = o.vu; B.vv = o.vv; B.y = 0.22; B.vy = 0;
+    const ad = o.arq ? 0.38 : 0.55; B.u = clamp(o.u + fu / n * ad, 2.3, 25.7); B.v = clamp(o.v + fv / n * ad, 1.6, 26.4); B.vu = o.vu; B.vv = o.vv; B.y = o.arq ? 1.05 : 0.22; B.vy = 0;
   } else {
     B.u += B.vu * dt; B.v += B.vv * dt;
     if (B.y > 0.23 || B.vy > 0) { B.vy -= 14 * dt; B.y += B.vy * dt; if (B.y < 0.22) { B.y = 0.22; B.vy = Math.abs(B.vy) > 1.5 ? -B.vy * 0.42 : 0; } }
@@ -4148,7 +4158,7 @@ function updateFutbol(dt) {
   const B = C.B, tengo = B.own === YO;
   const t = C.fin != null ? (C.fin === 0 ? '¡GANASTE!' : 'PERDISTE...') + ' · CELESTES ' + C.sc[0] + ' – ' + C.sc[1] + ' ROJOS'
     : C.pausa > 0 ? 'CELESTES ' + C.sc[0] + ' – ' + C.sc[1] + ' ROJOS · ' + (C.golT > 0 ? '¡GOL!' : 'SAQUE DEL MEDIO ' + (C.saque === 0 ? '(SACAN USTEDES)' : '(SACAN ELLOS)') + ' EN ' + Math.ceil(C.pausa))
-    : 'CELESTES ' + C.sc[0] + ' – ' + C.sc[1] + ' ROJOS · ' + (tengo ? 'TENÉS LA PELOTA: ' + (DESKTOP ? 'CLIC PATEA · DERECHO PASA' : 'PATEAR O PASE') : B.own && B.own.e === 0 ? 'LA TIENE TU COMPAÑERO: PICÁ AL ARCO' : B.own ? 'LA TIENEN ELLOS: ¡SACÁSELA!' : 'ANDÁ A BUSCAR LA PELOTA');
+    : 'CELESTES ' + C.sc[0] + ' – ' + C.sc[1] + ' ROJOS · ' + (tengo ? 'TENÉS LA PELOTA: ' + (DESKTOP ? 'CLIC PATEA · DERECHO PASA' : 'PATEAR O PASE') : B.own && B.own.arq && B.own.e === 0 ? 'LA TIENE TU ARQUERO: VOLVÉ A TU MITAD Y TE LA PASA' : B.own && B.own.e === 0 ? 'LA TIENE TU COMPAÑERO: PICÁ AL ARCO' : B.own ? 'LA TIENEN ELLOS: ¡SACÁSELA!' : 'ANDÁ A BUSCAR LA PELOTA');
   if (hintEl.textContent !== t) hintEl.textContent = t; hintEl.hidden = false;
 }
 function buildSpecial(g, x0, z0, kind, rng) {   // every one faces south (+z)
