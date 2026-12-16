@@ -336,7 +336,7 @@ body.menu-open #hud,body.menu-open #controls,body.menu-open #hint,body.menu-open
     <h2>La ciudad</h2>
     <div class="mapwrap"><canvas id="bigMap" width="800" height="640" aria-label="Mapa completo de la ciudad"></canvas>
       <div class="mapzoom"><button id="mapIn" aria-label="Acercar">+</button><button id="mapOut" aria-label="Alejar">−</button></div></div>
-    <span class="sub">Flecha rosa: vos · Naranja: autopistas · Azul: comisarías · Círculos: territorio de bandas · $ verde: negocios para robar · Cuadradito crema: casas y edificios para entrar · Toldo rojo: feria · T: estación de tren · $ grande: bancos · H hospital · M municipalidad · S supermercado · N nafta · ✚ iglesia · F cancha · Rueda, pellizco o + / − para acercar; arrastrá para moverte</span>
+    <span class="sub">Flecha rosa: vos · Naranja: autopistas · Azul: comisarías · Círculos: territorio de bandas · $ verde: negocios para robar · Cuadradito crema: casas y edificios para entrar · Toldo rojo: feria · T: estación de tren · $ grande: bancos · H hospital · M municipalidad · S supermercado · N nafta · ✚ iglesia · F cancha · O obra en construcción (grúa y topadora) · Rueda, pellizco o + / − para acercar; arrastrá para moverte</span>
     <button id="mapClose" class="big">VOLVER</button>
   </div>
 </div>
@@ -717,6 +717,7 @@ const zoneAt = (x, z) => zoneOf(Math.floor(x / P), Math.floor(z / P));
 const SPECIALS = { obrero: ['cancha', 'cancha', 'muni', 'super'], centro: ['iglesia', 'hospital', 'muni', 'super', 'nafta'], barrio: ['muni', 'nafta', 'super'], torres: ['hospital', 'nafta'], paseo: ['iglesia'] };
 function specialOf(i, j) {
   const fixed = BANKS[i + ',' + j] || HOSPITALS[i + ',' + j] || (i === 0 && j === -7 ? 'muniG' : null) || (i === RESTO_LOMA.i && j === RESTO_LOMA.j ? 'restoLoma' : null); if (fixed) return fixed;   // la Municipalidad central, frente a la plaza grande
+  if (obraEn(i, j)) return 'obra';   // obras en construcción con máquinas (16/12/2026)
   const list = SPECIALS[zoneOf(i, j)]; if (!list || stationAt(i, j) || (i === 0 && j === -1)) return null;
   if (zoneOf(i, j) === 'obrero' && hash(i * 3 + 1, j * 5 + 2) % 5 === 0) return 'cancha';   // varias canchitas en Villa Obrera
   const h = hash(i * 11 + 5, j * 17 + 3); return h % 6 === 0 ? list[(h >> 5) % list.length] : null;
@@ -784,6 +785,7 @@ function lotObs(bi, bj) {
   if (k === 'restoLoma') return [r(-0.3, 0.3, 0, 28), r(27.7, 28.3, 0, 28), r(0, 28, -0.3, 0.3), r(0, 10, 27.6, 28.3), r(18, 28, 27.6, 28.3), r(6, 22, 2.2, 3.6), r(12.6, 15.4, 12.6, 15.4)];   // barandas (salvo la escalinata), la barra y la fuente
   if (k === 'cancha') return [r(10.6, 17.4, 0.6, 1.8), r(10.6, 17.4, 26.2, 27.4), post(1, 1), post(27, 1), post(1, 27), post(27, 27)];   // arcos y torres de luz
   if (k === 'super') return [r(1, 27, 1, 13.3)];
+  if (k === 'obra') return OBRA_OBS.map(b => r(b[0], b[1], b[2], b[3]));
   if (k === 'iglesia') return [r(8, 20, 2, 21), r(11.5, 16.5, 21, 26), post(4, 22), post(24, 22)];
   if (k === 'hospital') return [r(2, 26, 2, 18), post(10, 21, 0.25), post(18, 21, 0.25), post(3, 23), post(25, 23)];
   if (k === 'muni') return [r(2, 26, 2, 12), post(14, 21, 0.2), ...[6, 10.5, 17.5, 22].map(x => post(x, 13.4, 0.35))];
@@ -3512,8 +3514,242 @@ function buildRestoLoma(g, x0, z0) {
   }
   terrazas.push(T); return T;
 }
+/* ---------- obras en construcción y máquinas (16/12/2026) ----------
+   Algunas cuadras son una obra (especial 'obra', obraEn): predio de tierra con cerco de chapa y portón al sur, esqueleto de hormigón con andamio,
+   grúa torre que gira, obrador, arena, ladrillos y obreros con casco (updateObras, animObras). Adentro hay 1 o 2 máquinas para manejar (tipos 'grua' y 'topadora', c.maq):
+   la GRÚA CON GARRA agarra un auto que esté debajo de la garra (círculo en el piso, garraBlanco → garraAgarrar), lo lleva colgando (c.colgado, colgadoUpd)
+   y lo suelta (garraSoltar → soltarColgado): cae, se rompe y aplasta lo que haya abajo (caidaAuto, desde saltoAuto).
+   La TOPADORA empuja autos (pesa mucho), voltea postes y árboles a cualquier velocidad y con la pala levanta el auto que tenga adelante (palaToggle) y al bajarla lo tira. */
+const OBRA_INI = { i: 1, j: -1 };   // una al lado del arranque
+function obraEn(i, j) {
+  const z = zoneOf(i, j);
+  if (z !== 'centro' && z !== 'paseo' && z !== 'torres' && z !== 'barrio') return false;
+  if (stationAt(i, j) || (i === 0 && (j === -1 || j === -2)) || hwySide(i, j, 3)) return false;
+  return (i === OBRA_INI.i && j === OBRA_INI.j) || hash(i * 19 + 4, j * 23 + 9) % 12 === 0;
+}
+const obras = [];
+/* obstáculos de la obra, en coordenadas del lote (0..28; la entrada es el portón del sur, entre 9,4 y 18,6) */
+const OBRA_OBS = [[0, 28, 0.15, 0.45], [0.15, 0.45, 0, 28], [27.55, 27.85, 0, 28], [0, 9.1, 27.55, 27.85], [18.9, 28, 27.55, 27.85], [9.1, 9.4, 23, 27.7], [18.6, 18.9, 23, 27.7],
+  [2.2, 25.8, 1.2, 12.3], [1, 7, 13.1, 15.7], [2.1, 5.9, 20.1, 23.9], [12.6, 15.6, 13.3, 14.5], [8.3, 9.7, 13.4, 14.8], [10.5, 11.9, 13.7, 14.7], [23.8, 25.2, 13.3, 14.7], [20, 23, 24.6, 25.8], [1.2, 3.8, 24.2, 27.4]];
+let tierraM = null, chapaO = null;
+function obraMats() {
+  if (tierraM) return;
+  { const [c, g] = cv(256, 256); g.fillStyle = '#9a7a56'; g.fillRect(0, 0, 256, 256); blotch(g, 256, 256, 0.35, 1);
+    for (let k = 0; k < 900; k++) { g.fillStyle = Math.random() < 0.5 ? 'rgba(60,40,24,.25)' : 'rgba(210,180,140,.22)'; g.fillRect(Math.random() * 256, Math.random() * 256, 2 + Math.random() * 3, 2 + Math.random() * 3); }
+    g.fillStyle = 'rgba(50,34,20,.22)'; for (const x of [60, 88, 168, 196]) for (let y = 0; y < 256; y += 6) g.fillRect(x + Math.sin(y * 0.05) * 6, y, 14, 3);   // huellas de las máquinas
+    tierraM = lam(c, 0xffffff, 3, 3); }
+  { const [c, g] = cv(64, 64); g.fillStyle = '#8f98a2'; g.fillRect(0, 0, 64, 64); for (let x = 0; x < 64; x += 8) { g.fillStyle = 'rgba(0,0,0,.22)'; g.fillRect(x + 6, 0, 2, 64); g.fillStyle = 'rgba(255,255,255,.22)'; g.fillRect(x, 0, 2, 64); } g.fillStyle = 'rgba(120,70,40,.25)'; g.fillRect(0, 50, 64, 14);
+    chapaO = lam(c, 0xffffff, 3, 1); }
+}
+function armarObra(g, x0, z0, i, j) {
+  obraMats();
+  const sg = new THREE.Group(), rnd = mulberry(hash(i * 7 + 2, j * 11 + 5));
+  const put = (m, u, y, v, ry) => { m.position.set(x0 + u, y, z0 + v); if (ry) m.rotation.y = ry; sg.add(m); return m; };
+  const hor = lam(concreteCv, 0xb8b4ac, 1), hierro = mat(0x2b2838), am = mat(0xffc93c), ladr = mat(0xb5533a), madera = mat(0xa87044), azul = mat(0x2f6fb0), naranja = mat(0xe07a2a), blanco = mat(0xd8d4cc);
+  put(tbox(28, 0.1, 28, tierraM, 1), 14, 0.05, 14);
+  /* cerco de chapa con portón (las dos hojas abiertas hacia adentro) */
+  put(tbox(28, 2.4, 0.12, chapaO, 2), 14, 1.2, 0.3); put(tbox(0.12, 2.4, 28, chapaO, 2), 0.3, 1.2, 14); put(tbox(0.12, 2.4, 28, chapaO, 2), 27.7, 1.2, 14);
+  put(tbox(9, 2.4, 0.12, chapaO, 2), 4.5, 1.2, 27.7); put(tbox(9, 2.4, 0.12, chapaO, 2), 23.5, 1.2, 27.7);
+  for (const u of [9.25, 18.75]) { put(box(0.3, 2.8, 0.3, hierro), u, 1.4, 27.7); put(box(0.08, 2.2, 4.6, chapaO), u, 1.2, 25.3); }
+  put(box(5, 1.0, 0.08, labelMat('OBRA EN CONSTRUCCIÓN', '#ffc93c', '#1d1b2e')), 4.5, 1.6, 27.79);
+  put(box(4.6, 0.8, 0.08, labelMat('USO OBLIGATORIO DE CASCO', '#2f6fb0', '#ffffff')), 23.5, 1.5, 27.79);
+  for (const u of [20.2, 26.8]) put(box(0.18, 5.2, 0.18, hierro), u, 2.6, 27.9);
+  put(box(7.4, 2.2, 0.12, labelMat('CONSTRUCTORA DEL BARRIO · 12 PISOS', '#1d1b2e', '#ffc93c')), 23.5, 4.0, 27.97);
+  /* el esqueleto: losas, columnas con hierros, algo de ladrillo y un andamio con media sombra adelante */
+  const n = 3 + (rnd() < 0.5 ? 1 : 0), ex0 = 2.6, ex1 = 25.4, ez0 = 1.6, ez1 = 10.6, cw = ex1 - ex0, cd = ez1 - ez0, ezc = (ez0 + ez1) / 2, H = n * 3.2;
+  put(box(cw, 0.2, cd, hor), 14, 0.15, ezc);
+  for (let k = 1; k <= n; k++) put(box(cw, 0.28, cd, hor), 14, k * 3.2, ezc);
+  for (const u of [ex0 + 0.25, 8.3, 14, 19.7, ex1 - 0.25]) for (const v of [ez0 + 0.25, 6.1, ez1 - 0.25]) {
+    put(box(0.4, H + 1.2, 0.4, hor), u, (H + 1.2) / 2, v); for (const q of [-0.12, 0.12]) put(box(0.03, 1, 0.03, hierro), u + q, H + 1.7, v);
+  }
+  const tramos = [[ex0 + 0.5, 8.1], [8.5, 13.8], [14.2, 19.5], [19.9, ex1 - 0.5]];
+  for (let k = 0; k < 2; k++) for (const [a, b] of tramos) if (rnd() < 0.75 - k * 0.25) { const h = 2.9 * (k ? 0.4 + rnd() * 0.6 : 1); put(box(b - a, h, 0.22, ladr), (a + b) / 2, k * 3.2 + 0.25 + h / 2, ez0 + 0.3); }
+  for (let k = 0; k < 2; k++) if (rnd() < 0.7) put(box(0.22, 2.9, cd - 1, ladr), ex0 + 0.3, k * 3.2 + 1.7, ezc);
+  for (let u = 3; u <= 25; u += 2.75) for (const v of [11.1, 12.1]) put(box(0.07, H + 1, 0.07, hierro), u, (H + 1) / 2, v);
+  for (let k = 1; k <= n; k++) { put(box(22.2, 0.08, 1.0, madera), 14, k * 3.2 - 0.1, 11.6); for (const v of [11.1, 12.1]) put(box(22.2, 0.06, 0.06, hierro), 14, k * 3.2 + 0.9, v); }
+  put(box(cw * 0.55, H - 3.2, 0.05, mallaObraMat), 9.5, 3.2 + (H - 3.2) / 2, 12.2);
+  put(box(1.4, 0.06, 4, madera), 24.4, 1.6, 9.6).rotation.x = -0.75;   // rampa de tablones al primer piso (decorado)
+  /* obrador, arena, ladrillos, hormigonera, cemento, caños, volquete */
+  put(box(6, 2.6, 2.6, azul), 4, 1.3, 14.4); put(box(0.9, 2.0, 0.06, mat(0x1d1b2e)), 5.6, 1.0, 15.73); put(box(1.4, 0.8, 0.06, glassMat), 2.8, 1.6, 15.73);
+  put(box(3, 0.5, 0.06, labelMat('OBRADOR', '#ffffff', '#2f6fb0')), 4, 2.4, 15.74);
+  { const ar = new THREE.Mesh(new THREE.ConeGeometry(2.1, 1.7, 10), sandPath); put(ar, 4, 0.85, 22); }
+  for (const u of [13.4, 14.8]) { put(box(1.3, 0.14, 1.1, madera), u, 0.07, 13.9); put(box(1.2, 0.9, 1.0, ladr), u, 0.6, 13.9); }
+  { put(box(0.12, 0.9, 0.12, hierro), 8.6, 0.45, 14.1); put(box(0.12, 0.9, 0.12, hierro), 9.4, 0.45, 14.1); const dr = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.7, 1.1, 10), naranja); dr.rotation.x = 0.6; put(dr, 9, 1.25, 14.1); }
+  for (let k = 0; k < 3; k++) put(box(1.3 - k * 0.2, 0.2, 0.9 - k * 0.1, blanco), 11.2, 0.1 + k * 0.2, 14.2);
+  for (let k = 0; k < 4; k++) put(box(3, 0.22, 0.22, k % 2 ? hierro : mat(0x6c6a78)), 21.5, 0.12 + (k >> 1) * 0.24, 24.9 + (k % 2) * 0.5);
+  put(box(2.4, 1.1, 3.2, naranja), 2.5, 0.65, 25.8); put(box(2.2, 0.3, 3.0, mat(0x7a6a5a)), 2.5, 1.12, 25.8);
+  put(box(0.5, 0.35, 0.9, naranja), 15.5, 0.35, 20.5).rotation.y = 0.4;   // carretilla
+  /* la grúa torre: la pluma gira despacio con un pallet de ladrillos colgando */
+  const mh = H + 9; put(box(1.2, mh, 1.2, am), 24.5, mh / 2, 14); for (let y = 2; y < mh; y += 2.4) put(box(1.24, 0.1, 1.24, hierro), 24.5, y, 14);
+  fusionarGrupo(sg); g.add(sg);
+  const jib = new THREE.Group(); jib.position.set(x0 + 24.5, mh, z0 + 14); jib.rotation.y = rnd() * 6.28; g.add(jib);
+  const jb = (m, x, y, z) => { m.position.set(x, y, z); jib.add(m); return m; };
+  jb(box(22, 0.7, 0.7, am), 5, 0.35, 0); jb(box(2, 1.6, 1.4, am), -5.5, 0.6, 0); jb(box(1.6, 1.2, 1.2, mat(0x6c6a78)), -4.2, -0.4, 0); jb(box(1.3, 1.3, 1.3, glassMat), 0.9, -0.5, 0.95);
+  jb(box(0.15, 3.2, 0.15, am), 0, 2.2, 0); const r = 11; jb(box(0.04, mh - 4.2, 0.04, hierro), r, -(mh - 4.2) / 2, 0);
+  jb(box(1.3, 0.14, 1.1, madera), r, -(mh - 4.2) - 0.1, 0); jb(box(1.2, 0.8, 1.0, ladr), r, -(mh - 4.2) - 0.6, 0);
+  /* lugares de las máquinas (frente al portón) y la gente */
+  const S = (t, u, v) => ({ t, x: x0 + u, z: z0 + v, c: null }), h2 = hash(i * 5 + 1, j * 7 + 3);
+  const slots = h2 % 3 === 0 ? [(h2 >> 4) & 1 ? S('grua', 17, 22.3) : S('topadora', 11.6, 22)] : [S('grua', 17, 22.3), S('topadora', 11.6, 22)];   // miran al edificio: la cámara queda del lado de la calle y se sale marcha atrás por el portón
+  obras.push({ k: yardKey(x0, z0), x: x0 + 14, z: z0 + 14, x0, z0, jib, jv: 0.08 + rnd() * 0.06, slots, pob: false, peds: [], hablaT: 3 });
+}
+const mallaObraMat = new THREE.MeshLambertMaterial({ color: 0x2f8a4a, transparent: true, opacity: 0.55 });
+const OBRA_FRASES = ['¡DALE QUE SE VIENE LA LOSA!', 'ESTE ANDAMIO ME DA UN JULEPE...', '¿QUIÉN SE LLEVÓ MI MARTILLO?', 'A LAS DOCE CORTAMOS PARA EL ASADO', '¡OJO CON ESA GRÚA!', 'PASAME LA CUCHARA', '¡MÁS MEZCLA, CHE!', 'ESTO VA A TENER DOCE PISOS, PAPÁ', 'EL INGENIERO NO VINO HOY...', 'FALTAN BOLSAS DE CEMENTO'];
+const OBRA_MAQ = ['¡EY! ¡ESA MÁQUINA ES DE LA OBRA!', '¡BAJATE DE AHÍ, LOCO!', '¿Y ESTE QUIÉN ES? ¡NO TOQUES NADA!', '¡CUIDADO QUE NO TENÉS CARNET PARA ESO!'];
+function obreroRig() { return makePerson({ shirt: pick([0xe07a2a, 0x2f6fb0, 0x6c6a78, 0x3f8c6a]), skin: pick(SKINS), pants: pick([0x2a2633, 0x3a4a6a]), hair: pick(HAIRS), hat: 0xffc93c }); }
+function updateObras(dt) {
+  for (const O of obras) {
+    const d = Math.hypot(O.x - player.x, O.z - player.z);
+    if (d < 95) for (const S of O.slots) {   // las máquinas: si no están (se descargaron lejos), vuelven a su lugar
+      if (S.c && cars.indexOf(S.c) >= 0) continue;
+      if (S.c && Math.hypot(S.x - player.x, S.z - player.z) < 45) continue;
+      if (cars.some(o => Math.hypot(o.x - S.x, o.z - S.z) < 5)) continue;
+      S.c = makeCar(S.x, S.z, faceTo(0, -1), 'parked', S.t); S.c.obra = O;
+    }
+    if (d > 85) { O.pob = false; continue; }
+    if (!O.pob) {
+      if (d > 70) continue;
+      O.pob = true; O.peds = [];
+      const L = [[6, 13, faceTo(0, -1), 'martillo'], [16.5, 12.9, faceTo(0, -1), 'martillo'], [9, 15.4, faceTo(0, -1), 'pala'], [6.2, 19.4, faceTo(-0.3, 1), 'pala'], [7.8, 16.6, faceTo(1, 0.4), 'mira']];
+      for (const [u, v, f, que] of L.sort(() => Math.random() - 0.5).slice(0, 3 + ((Math.random() * 2) | 0))) {
+        const x = O.x0 + u, z = O.z0 + v, p = makePed(obreroRig(), x, z, 0, 1); p.post = { x, z, face: f }; p.rig.g.rotation.y = f; p.tried = true; p.chat = true; p.obrero = que; p.cash = Math.round(rand(15, 40)); O.peds.push(p);
+      }
+    }
+    O.hablaT -= dt;
+    if (O.hablaT <= 0 && d < 34 && state === 'play') { O.hablaT = rand(4, 7); const p = pick(O.peds.filter(p => p.state === 'walk' && !p.angry && !(p.scared > 0) && peds.indexOf(p) >= 0)); if (p) pop(pick(OBRA_FRASES), p.x, 2.9, p.z, 'talk'); }
+  }
+}
+function animObras(dt) {   // la pluma de la grúa torre y los obreros trabajando (después de updatePeds, que les pone la pose de parado)
+  for (const O of obras) {
+    O.jib.rotation.y += dt * O.jv;
+    for (const p of O.peds) {
+      if (p.state !== 'walk' || p.angry || p.scared > 0 || !p.post || Math.hypot(p.x - p.post.x, p.z - p.post.z) > 0.6) continue;
+      const r = p.rig, t = elapsed * (p.obrero === 'martillo' ? 7 : 3) + p.phase;
+      if (p.obrero === 'martillo') { r.armR.rotation.set(1.9 + Math.sin(t) * 0.6, 0, 0); r.armL.rotation.set(1.2, 0, 0.2); }
+      else if (p.obrero === 'pala') { const s = Math.sin(t); r.body.rotation.x = 0.25 + s * 0.2; r.armL.rotation.set(1.1 + s * 0.4, 0, 0.1); r.armR.rotation.set(1.1 + s * 0.4, 0, -0.1); }
+      else { r.armL.rotation.set(1.3, 0, 0.3); r.armR.rotation.set(1.3, 0, -0.3); }
+    }
+  }
+}
+function maqSubir(c) {   // te subiste a una máquina de la obra: algún obrero protesta
+  const O = c.obra; if (!O) return;
+  const p = O.peds.filter(p => peds.indexOf(p) >= 0 && p.state === 'walk').sort((a, b) => Math.hypot(a.x - c.x, a.z - c.z) - Math.hypot(b.x - c.x, b.z - c.z))[0];
+  if (p && Math.hypot(p.x - c.x, p.z - c.z) < 25) setTimeout(() => pop(pick(OBRA_MAQ), p.x, 2.9, p.z, 'talk'), 600);
+}
+/* --- las máquinas --- */
+const GARRA_D = 7.4, GARRA_Y = 5.4, GARRA_REPOSO = 3.6, GARRA_LLEVA = 4.7;
+const COLGADO_GRITOS = ['¡BAJAME DE ACÁ!', '¡AUXILIO!', '¡MI AUTO! ¡MI AUTO!', '¡NOOO! ¡SOLTAME!', '¡ESTÁS LOCO, LOCO!', '¡LLAMEN A LA POLICÍA!'];
+const altoAuto = o => ({ camioneta: 2.1, ambulancia: 2.4, jeep: 2.2, moto: 1.3, motoDep: 1.4 }[o.type] || 1.8);
+function garraBlanco(c) {   // el auto que está debajo de la garra (o casi)
+  const [fx, fz] = carF(c), px = c.x + fx * GARRA_D, pz = c.z + fz * GARRA_D; let best = null, bd = 2.9;
+  for (const o of cars) {
+    if (o === c || o.colgado || o.maq || o.hl > 3 || o.nivel || o.state === 'player' || o.net || o.aire) continue;
+    const d = Math.hypot(o.x - px, o.z - pz); if (d < bd && Math.abs(o.speed) < 4) { bd = d; best = o; }
+  }
+  return best;
+}
+function colgar(o, m, modo) {
+  o.colgado = { m, modo, rel: o.th - m.th, t: 0, habla: 0.6, alto: altoAuto(o) };
+  o.state = 'colgado'; o.speed = o.vx = o.vz = o.w = 0; o.aire = false; o.cae = false; o.turn = null;
+  if (o.driver) { addHeat(o.police ? 3 : 1, o.police); alarm(o.x, o.z, 18, false); }
+  sfx('clank');
+}
+function soltarColgado(o, vx = 0, vz = 0) {
+  if (!o.colgado) return; o.colgado = null;
+  o.aire = true; o.vy = 0; o.aireT = 0; o.cae = true; o.vx = vx; o.vz = vz; o.speed = 0; o.enRampa = false;
+  o.state = o.driver ? 'halt' : 'parked'; o.t = 2.5; o.angryExit = !!o.driver;
+}
+function caidaAuto(c, golpe) {   // un auto que soltaste llega al piso: se rompe y aplasta lo que haya abajo
+  const dm = 25 + golpe * golpe * 1.1, R = c.hl + 0.4;
+  sfx('crash'); burst(c.x, 0.6, c.z, 0x8a8a8a, 12, 3); pop(golpe > 9 ? '¡PLAF!' : '¡PUM!', c.x, 2.6, c.z);
+  if (Math.hypot(c.x - player.x, c.z - player.z) < 30) shake = Math.max(shake, 0.35);
+  for (const o of cars) {
+    if (o === c || o.colgado || o.nivel || Math.hypot(o.x - c.x, o.z - c.z) > R + o.hw) continue;
+    damageCar(o, dm * 1.4, true); pop('¡LO APLASTÓ!', o.x, 2.4, o.z, 'cash');
+  }
+  for (const p of peds) if (p.state !== 'ko' && Math.hypot(p.x - c.x, p.z - c.z) < R) { const d = Math.hypot(p.x - c.x, p.z - c.z) || 1; knockOut(p, 5, (p.x - c.x) / d, (p.z - c.z) / d, true); }
+  if (!player.car && !player.nivel && !player.down && Math.hypot(player.x - c.x, player.z - c.z) < R) hurtPlayer(3);
+  damageCar(c, dm, true); alarm(c.x, c.z, 20, false);
+}
+function colgadoUpd(o, dt) {   // el auto colgado sigue a la garra (o va arriba de la pala)
+  const C = o.colgado, m = C.m;
+  if (cars.indexOf(m) < 0 || m.wreck) { soltarColgado(o); if (m.garra) m.garra.e = 'libre'; if (m.pala) m.pala.obj = null; return; }
+  const [fx, fz] = carF(m); C.t += dt; o.th = m.th + C.rel;
+  let ax, az, y, cab = 0;
+  if (C.modo === 'garra') { ax = m.x + fx * GARRA_D; az = m.z + fz * GARRA_D; y = m.g.position.y + m.garra.y - C.alto; }
+  else { const ext = Math.abs(Math.cos(C.rel)) * o.hl + Math.abs(Math.sin(C.rel)) * o.hw, dd = m.hl + 0.15 + ext; ax = m.x + fx * dd; az = m.z + fz * dd; y = m.g.position.y + 0.12 + m.pala.a * 1.75; cab = -0.12 * m.pala.a; }
+  o.x = ax; o.z = az; o.yv = y; o.speed = o.vx = o.vz = o.w = 0;
+  const bam = C.modo === 'garra' ? 1 : 0.3;
+  o.g.position.set(ax, y, az); o.g.rotation.set(cab + Math.sin(C.t * 2.3) * 0.05 * bam, o.th, Math.sin(C.t * 1.7) * 0.06 * bam);
+  carSmoke(o, dt);
+  if (o.driver && (C.habla -= dt) <= 0) { C.habla = rand(1.6, 2.8); pop(pick(COLGADO_GRITOS), ax, y + 2.6, az, 'talk'); }
+}
+function garraAgarrar(c, o) { const G = c.garra; if (!G || G.e !== 'libre') return; G.e = 'baja'; G.obj = o; sfx('clank'); }
+function garraSoltar(c) {
+  const G = c.garra; if (!G || G.e !== 'lleva' || !G.obj) return;
+  const [fx, fz] = carF(c); soltarColgado(G.obj, fx * c.speed * 0.8, fz * c.speed * 0.8); G.obj = null; G.e = 'libre'; sfx('clank');
+}
+function palaBlanco(c) {   // el auto que está pegado adelante de la pala
+  const [fx, fz] = carF(c), rx = -fz, rz = fx; let best = null, ba = 99;
+  for (const o of cars) {
+    if (o === c || o.colgado || o.maq || o.hl > 3 || o.nivel || o.state === 'player' || o.net || o.aire) continue;
+    const ox = o.x - c.x, oz = o.z - c.z, ah = ox * fx + oz * fz, sd = ox * rx + oz * rz;
+    if (ah > c.hl - 0.5 && ah < c.hl + o.hl + 1.4 && Math.abs(sd) < 2.3 && ah < ba) { ba = ah; best = o; }
+  }
+  return best;
+}
+function palaToggle(c) {
+  const Pl = c.pala; if (!Pl) return;
+  if (!Pl.quiere) { Pl.quiere = 1; const o = palaBlanco(c); if (o) { colgar(o, c, 'pala'); Pl.obj = o; } sfx('clank'); }
+  else { Pl.quiere = 0; if (Pl.obj) { const [fx, fz] = carF(c); soltarColgado(Pl.obj, fx * (3 + Math.max(0, c.speed)), fz * (3 + Math.max(0, c.speed))); Pl.obj = null; } sfx('clank'); }
+}
+let garraAro = null;
+function maquinaUpd(c, dt) {   // anima la garra o la pala (y el círculo en el piso cuando manejás la grúa)
+  const U = c.g.userData;
+  if (c.type === 'grua') {
+    const G = c.garra;
+    if (G.e === 'baja') {
+      const o = G.obj, [fx, fz] = carF(c);
+      if (!o || cars.indexOf(o) < 0 || o.colgado || Math.hypot(o.x - c.x - fx * GARRA_D, o.z - c.z - fz * GARRA_D) > 3.6) { G.e = 'libre'; G.obj = null; if (c === player.car) pop('SE ESCAPÓ', c.x, 3, c.z); }
+      else { const top = (o.g.position.y - c.g.position.y) + altoAuto(o) + 0.1; G.y = Math.max(top, G.y - 4.5 * dt); G.abre = Math.min(1, G.abre + dt * 3); if (G.y <= top + 0.01) { colgar(o, c, 'garra'); G.e = 'sube'; } }
+    } else if (G.e === 'sube') { G.abre = Math.max(0, G.abre - dt * 4); G.y = Math.min(GARRA_LLEVA, G.y + 2.2 * dt); if (G.y >= GARRA_LLEVA) G.e = 'lleva'; }
+    else if (G.e === 'lleva') { G.abre = 0; if (!G.obj || !G.obj.colgado) { G.e = 'libre'; G.obj = null; } }
+    else { G.abre = Math.min(0.7, G.abre + dt * 2); G.y += (GARRA_REPOSO - G.y) * Math.min(1, dt * 2); }
+    if (G.obj && G.obj.colgado) c.speed = clamp(c.speed, -3, 7);
+    if (U.garra) {
+      U.garra.position.y = G.y; const L = Math.max(0.2, GARRA_Y - G.y - 0.25); U.cable.scale.y = L; U.cable.position.y = G.y + 0.25 + L / 2;
+      U.dedos.forEach((d, k) => { d.rotation.x = (k < 2 ? 1 : -1) * (0.12 + G.abre * 0.55); });
+    }
+    if (c === player.car) {
+      if (!garraAro) { garraAro = new THREE.Mesh(new THREE.RingGeometry(2.2, 2.6, 28), new THREE.MeshBasicMaterial({ color: 0xffc93c, transparent: true, opacity: 0.8, depthWrite: false })); garraAro.rotation.x = -PI / 2; garraAro.renderOrder = 3; scene.add(garraAro); }
+      const [fx, fz] = carF(c), px = c.x + fx * GARRA_D, pz = c.z + fz * GARRA_D; garraAro.visible = G.e === 'libre'; garraAro.position.set(px, hgt(px, pz) + 0.2, pz);
+      garraAro.material.color.setHex(garraBlanco(c) ? 0x5fd068 : 0xffc93c);
+    }
+  } else if (c.type === 'topadora') {
+    const Pl = c.pala; Pl.a += clamp(Pl.quiere - Pl.a, -dt * 1.1, dt * 0.8);
+    if (Pl.obj && !Pl.obj.colgado) Pl.obj = null;
+    if (Pl.obj) c.speed = clamp(c.speed, -3, 5);
+    if (U.pala) { U.pala.position.y = Pl.a * 1.6; U.pala.rotation.x = -Pl.a * 0.3; }
+  }
+}
+function ctxMaquina(c) {   // el botón de acción mientras manejás una máquina (F en la compu)
+  if (c.type === 'grua') {
+    const G = c.garra; if (G.e === 'lleva') return ['SOLTAR EL AUTO', () => garraSoltar(c)];
+    if (G.e !== 'libre') return null;
+    const o = garraBlanco(c); return o ? ['AGARRAR ' + (o.wreck ? 'EL AUTO QUEMADO' : o.spec.moto ? 'LA ' + o.spec.name.toUpperCase() : 'EL ' + o.spec.name.toUpperCase()) + ' CON LA GARRA', () => garraAgarrar(c, o)] : null;
+  }
+  if (c.type === 'topadora') {
+    const Pl = c.pala; if (Pl.quiere) return [Pl.obj ? 'BAJAR LA PALA Y TIRAR EL AUTO' : 'BAJAR LA PALA', () => palaToggle(c)];
+    const o = palaBlanco(c); return [o ? 'LEVANTAR ' + (o.spec.moto ? 'LA ' : 'EL ') + o.spec.name.toUpperCase() + ' CON LA PALA' : 'LEVANTAR LA PALA', () => palaToggle(c)];
+  }
+  return null;
+}
+function maqHint(c) {
+  if (c.type === 'grua') return c.garra.e === 'lleva' ? 'GRÚA · LLEVÁS UN AUTO COLGANDO' + (DESKTOP ? ' · F: SOLTARLO' : '') : 'GRÚA · PONÉ EL CÍRCULO SOBRE UN AUTO' + (DESKTOP ? ' Y TOCÁ F' : ' Y AGARRALO');
+  return c.pala.obj ? 'TOPADORA · LLEVÁS UN AUTO EN LA PALA' : 'TOPADORA · EMPUJÁ AUTOS Y VOLTEÁ POSTES' + (DESKTOP ? ' · F: PALA' : '');
+}
 function buildSpecial(g, x0, z0, kind, rng) {   // every one faces south (+z)
   if (kind === 'restoLoma') return buildRestoLoma(g, x0, z0);
+  if (kind === 'obra') return armarObra(g, x0, z0, Math.round((x0 - HALF) / P), Math.round((z0 - HALF) / P));
   const put = (m, x, y, z) => { m.position.set(x0 + x, y, z0 + z); g.add(m); return m; };
   if (kind === 'iglesia') {
     put(tbox(28, 0.1, 28, lawnMat, 4), 14, 0.05, 14); put(tbox(6, 0.12, 10, stoneMat, 4), 14, 0.07, 23);
@@ -4010,6 +4246,7 @@ function quitarCuadra(k, b) {
       if (b.sem) semaforos.splice(semaforos.indexOf(b.sem), 1);
       for (let q = paradas.length - 1; q >= 0; q--) if (paradas[q].k === k) paradas.splice(q, 1);
       for (let q = patios.length - 1; q >= 0; q--) if (patios[q].k === k) patios.splice(q, 1);
+      for (let q = obras.length - 1; q >= 0; q--) if (obras[q].k === k) obras.splice(q, 1);
       if (b.feria) { const L = b.feria.rec ? recitales : b.feria.vida ? plazasV : ferias; L.splice(L.indexOf(b.feria), 1); }
       for (const pr of b.props) pr.state = 'gone';
       streetProps = streetProps.filter(pr => pr.state !== 'gone');
@@ -4448,7 +4685,7 @@ const autoTomado = c => !!c.duenio && peds.indexOf(c.duenio) >= 0 && (c.duenio.s
 function autoLibreCerca(x, z, r, nafta) {
   let best = null, bd = r;
   for (const c of cars) {
-    if (c.state !== 'parked' || c.driver || c.wreck || c.police || c.prestado || c.station || c.banda || c.type === 'ambulancia' || c.net || autoTomado(c) || (nafta && !c.nafta)) continue;
+    if (c.state !== 'parked' || c.driver || c.wreck || c.maq || c.police || c.prestado || c.station || c.banda || c.type === 'ambulancia' || c.net || autoTomado(c) || (nafta && !c.nafta)) continue;
     const d = Math.hypot(c.x - x, c.z - z); if (d < bd && Math.hypot(c.x - player.x, c.z - player.z) > 9) { bd = d; best = c; }
   }
   return best;
@@ -4630,8 +4867,10 @@ Object.assign(CAR_TYPES, {
   moto:    { name: 'Moto',           w: 9, max: 17, acc: 10, steer: 2.8, cruise: [8, 11],  hl: 1.15, hw: 0.55, moto: true, seat: { y: 0.12, z: 0.3, s: 0.9 } },
   motoDep: { name: 'Moto deportiva', w: 6, max: 25, acc: 15, steer: 3.0, cruise: [11, 14], hl: 1.2,  hw: 0.55, moto: true, seat: { y: 0.16, z: 0.25, s: 0.9 } }
 });
+CAR_TYPES.grua = { name: 'Grúa con garra', w: 0, max: 11, acc: 4, steer: 1.7, cruise: [6, 8], hl: 3.65, hw: 1.3, maq: true, seat: { x: -0.5, y: 0.72, z: -2.55, s: 0.9 }, colors: [0xffc93c, 0xe07a2a] };
+CAR_TYPES.topadora = { name: 'Topadora', w: 0, max: 7.5, acc: 3.5, steer: 1.5, cruise: [4, 5], hl: 2.95, hw: 1.65, maq: true, pivote: true, seat: { x: 0, y: 1.1, z: 0.9, s: 0.9 }, colors: [0xffc93c] };
 CAR_TYPES.ambulancia = { name: 'Ambulancia', w: 2, max: 17, acc: 8, steer: 2.1, cruise: [8, 10], hl: 2.7, hw: 1.2, seat: { y: 0.2, z: -1.4, s: 0.9 }, colors: [0xf4f1ea] };
-const MASS = { ambulancia: 1.6, taxi: 1, colectivo: 3, policia: 1.2, comun: 1, viejo: 0.85, camioneta: 1.6, jeep: 1.4, deportivo: 1, descapotable: 0.95, superauto: 1, moto: 0.35, motoDep: 0.4 };
+const MASS = { grua: 3.5, topadora: 7, ambulancia: 1.6, taxi: 1, colectivo: 3, policia: 1.2, comun: 1, viejo: 0.85, camioneta: 1.6, jeep: 1.4, deportivo: 1, descapotable: 0.95, superauto: 1, moto: 0.35, motoDep: 0.4 };
 for (const k in MASS) CAR_TYPES[k].m = MASS[k];
 const ZONE_CARS = {
   colina: { superauto: 25, deportivo: 25, descapotable: 20, jeep: 15, comun: 15, motoDep: 15 },
@@ -4723,6 +4962,41 @@ function buildCar(g, type, bm, skin) {
     for (const pz of [-3.7, 1.25]) { const p = new THREE.Group(); for (const dz of [-0.33, 0.33]) { const m = box(0.06, 1.85, 0.6, glassMat); m.position.set(0, 0, dz); p.add(m); const k = box(0.08, 1.9, 0.07, crema); k.position.set(0, 0, dz * 2); p.add(k); } const k = box(0.08, 0.1, 1.3, crema); k.position.y = 0.95; p.add(k); p.position.set(xl, F + 0.95, pz); g.add(p); puertas.push(p); }
     g.userData.top = top; g.userData.puertas = puertas; g.userData.asientos = asientos;
     wheels(0.5, 1.22, -3.1, 3.0); lights(0.85, -h - 0.11, h + 0.11, 0.95);
+  } else if (type === 'grua') {   // grúa con garra (16/12/2026): camión con brazo hacia adelante y una garra colgando (userData.garra, cable, dedos)
+    const gris = mat(0x6c6a78), naranja = basic(0xff8a2a);
+    add(2.3, 0.45, 7.0, dark, 0, 0.8, 0.1);
+    for (const z of [-2.5, 1.4, 2.7]) for (const sx of [-1, 1]) { const w = new THREE.Mesh(wheelGeo, wheelMats); w.scale.set(0.55 / 0.36, 1.3, 0.55 / 0.36); w.rotation.z = PI / 2; w.position.set(sx * 1.12, 0.55, z); g.add(w); }
+    add(2.4, 1.7, 1.9, bm, 0, 1.95, -2.6); add(2.1, 0.8, 0.06, glassMat, 0, 2.35, -3.56); for (const sx of [-1, 1]) add(0.06, 0.7, 1.0, glassMat, sx * 1.21, 2.35, -2.7);
+    add(2.4, 0.2, 0.2, dark, 0, 0.75, -3.62); add(0.6, 0.2, 0.3, naranja, 0, 2.9, -2.3);
+    add(2.4, 0.3, 4.6, bm, 0, 1.15, 1.2); add(1.4, 0.9, 1.4, gris, 0, 1.75, -0.85); add(2.0, 0.8, 0.8, dark, 0, 1.7, 3.2);
+    for (const sx of [-1, 1]) for (const z of [-1.3, 3.0]) { add(0.6, 0.25, 0.4, gris, sx * 1.45, 0.95, z); add(0.25, 0.75, 0.25, gris, sx * 1.75, 0.45, z); }
+    for (const sx of [-1, 1]) add(0.03, 0.45, 1.6, labelMat('GRÚAS DEL SUR', '#1d1b2e', '#ffc93c'), sx * 1.22, 1.15, 1.6);
+    const boom = new THREE.Group(), L = Math.hypot(GARRA_Y - 2.3, GARRA_D - 0.85); boom.position.set(0, 2.3, -0.85); boom.rotation.x = Math.atan2(GARRA_Y - 2.3, GARRA_D - 0.85); g.add(boom);
+    const bb = (w, h, d, m, y, z) => { const b = box(w, h, d, m); b.position.set(0, y, z); boom.add(b); return b; };
+    bb(0.6, 0.6, L * 0.62, bm, 0, -L * 0.31); bb(0.42, 0.42, L * 0.45, gris, 0, -L * 0.76); bb(0.7, 0.55, 0.7, dark, 0, -L);
+    const pis = box(0.16, 0.16, 2.6, chrome); pis.position.set(0, 1.55, -1.6); pis.rotation.x = 0.75; g.add(pis);
+    const garra = new THREE.Group(), dedos = []; garra.position.set(0, GARRA_REPOSO, -GARRA_D); g.add(garra);
+    { const h = box(0.9, 0.4, 0.9, dark); h.position.y = 0.95; garra.add(h); const h2 = box(0.5, 0.3, 0.5, bm); h2.position.y = 1.25; garra.add(h2); }
+    for (let k = 0; k < 4; k++) {
+      const d = new THREE.Group(); d.position.set(k % 2 ? 0.28 : -0.28, 0.8, k < 2 ? -0.36 : 0.36); garra.add(d); dedos.push(d);
+      const f = box(0.14, 0.95, 0.2, chrome); f.position.y = -0.45; d.add(f); const t = box(0.14, 0.14, 0.3, chrome); t.position.set(0, -0.9, k < 2 ? 0.12 : -0.12); d.add(t);
+    }
+    const cable = box(0.06, 1, 0.06, dark); cable.position.z = -GARRA_D; g.add(cable);
+    g.userData.garra = garra; g.userData.cable = cable; g.userData.dedos = dedos;
+    lights(1.2, -3.62, 3.62, 0.85);
+  } else if (type === 'topadora') {   // topadora (16/12/2026): orugas, cabina abierta y la pala adelante (userData.pala sube y baja)
+    const gris = mat(0x6c6a78);
+    for (const sx of [-1, 1]) { add(0.7, 0.9, 4.3, dark, sx * 1.25, 0.45, 0.25); for (const z of [-1.4, 0.25, 1.9]) add(0.74, 0.4, 0.4, gris, sx * 1.25, 0.45, z); add(0.74, 0.08, 4.2, mat(0x3a3642), sx * 1.25, 0.92, 0.25); }
+    add(1.9, 1.0, 3.4, bm, 0, 1.35, 0.55); add(1.7, 0.8, 1.5, bm, 0, 1.25, -1.5); add(0.16, 1.0, 0.16, dark, 0.55, 2.1, -1.5);
+    for (const sx of [-1, 1]) for (const z of [0.05, 1.75]) add(0.1, 1.35, 0.1, dark, sx * 0.88, 2.5, z);
+    add(2.0, 0.12, 1.95, bm, 0, 3.22, 0.9); for (const sx of [-1, 1]) add(0.05, 1.0, 1.6, glassMat, sx * 0.88, 2.4, 0.9); add(1.7, 1.0, 0.05, glassMat, 0, 2.4, 0.05); add(1.7, 1.0, 0.05, glassMat, 0, 2.4, 1.75);
+    add(0.2, 0.9, 0.2, dark, 0, 0.6, 2.55); add(0.8, 0.2, 0.6, dark, 0, 1.0, 2.5);
+    const pala = new THREE.Group(); pala.position.set(0, 0, -2.75); g.add(pala);
+    const pp = (w, h, d, m, x, y, z, rx) => { const b = box(w, h, d, m); b.position.set(x, y, z); if (rx) b.rotation.x = rx; pala.add(b); return b; };
+    pp(3.3, 1.25, 0.28, bm, 0, 0.7, 0); pp(3.3, 0.14, 0.42, chrome, 0, 0.08, -0.05); pp(3.3, 0.12, 0.45, bm, 0, 1.3, 0.1);
+    for (const sx of [-1, 1]) { pp(0.22, 0.3, 2.0, dark, sx * 1.05, 0.55, 1.05); pp(0.14, 0.14, 1.4, chrome, sx * 0.5, 1.15, 0.8, -0.5); }
+    g.userData.pala = pala;
+    lights(1.45, -2.26, 2.26, 0.6);
   } else if (type === 'viejo') {
     add(1.7, 0.65, 3.4, skin, 0, 0.62, 0); add(1.5, 0.8, 1.8, glassMat, 0, 1.33, 0.15); add(1.54, 0.1, 1.84, bm, 0, 1.78, 0.15);
     add(1.8, 0.14, 0.14, chrome, 0, 0.42, -1.75); add(1.8, 0.14, 0.14, chrome, 0, 0.42, 1.75);
@@ -4778,6 +5052,7 @@ function makeCar(x, z, th, st, type, color) {
     polite: Math.random() < 0.5, stopT: 0, force: 0, t: 0, honkT: 0, angryExit: false,
     rev: 0, dodge: 0, dodgeT: 0, turn: null, planKey: null, plan: 0, latV: 0, vis: 0, tries: 0, forceNext: false, vx: 0, vz: 0, w: 0, roll: 0 };
   if (g.userData.asientos) c.asientos = g.userData.asientos.map(a => ({ x: a.x, z: a.z, ocupado: null }));
+  if (spec.maq) { c.maq = true; if (type === 'grua') c.garra = { e: 'libre', y: GARRA_REPOSO, abre: 0.7, obj: null }; else c.pala = { a: 0, quiere: 0, obj: null }; }
   sombrear(g, false); c.faro = faro; cars.push(c); return c;
 }
 function seat(c, rig) {
@@ -4795,7 +5070,7 @@ function seat(c, rig) {
   rig.shadow.visible = false;
 }
 /* acompañantes: según el auto viajan de a 2 o de a 4 (el chofer cuenta) */
-const CAPACIDAD = { comun: 4, viejo: 4, taxi: 4, jeep: 4, colectivo: 14, camioneta: 2, policia: 2, ambulancia: 2, deportivo: 2, descapotable: 2, superauto: 2, moto: 2, motoDep: 2 };
+const CAPACIDAD = { grua: 2, topadora: 1, comun: 4, viejo: 4, taxi: 4, jeep: 4, colectivo: 14, camioneta: 2, policia: 2, ambulancia: 2, deportivo: 2, descapotable: 2, superauto: 2, moto: 2, motoDep: 2 };
 function sentarAcomp(c, rig) {   // 1: al lado del chofer (en moto, atrás), 2 y 3: asiento de atrás
   c.acomp = c.acomp || []; const k = c.acomp.length + 1; if (!c.driver || k >= (CAPACIDAD[c.type] || 2)) return false;
   if (c.asientos) {   // colectivo: a un asiento libre cualquiera
@@ -4936,6 +5211,7 @@ function enterCar(c) {
   pLab.textContent = 'FRENO'; bP.classList.remove('armed'); pBar.hidden = true; kLab.textContent = 'BAJAR';
   carHintT = 4; pop('¡' + c.spec.name.toUpperCase() + '!', c.x, 2.6, c.z, 'got');
   if ((c.type === 'taxi' || c.type === 'ambulancia') && !job) setTimeout(() => offerJob(c), 900);
+  if (c.maq) maqSubir(c);
   if (prestado && !c.prestado && !mision && !job) setTimeout(() => { if (player.car === c) ofrecerMision({ tipo: 'policia', car: c }); }, 900);
   setCtx(null); updateShootBtn(); sfx('door');
 }
@@ -4944,7 +5220,7 @@ function exitCar() {
   if (race && race.phase !== 'done') endRace(false, 'Te bajaste del auto en plena picada.');
   if (challenge) declineRace();
   const out = unseat(c);
-  c.state = 'parked'; player.car = null; player.gas = false; input.brake = false; bF.classList.remove('on'); player.ySalto = 0;
+  c.state = 'parked'; player.car = null; player.gas = false; if (garraAro) garraAro.visible = false; input.brake = false; bF.classList.remove('on'); player.ySalto = 0;
   player.nivel = c.nivel || 0; player.y = c.y; player.rampa = c.rampa || null; player.x = out.x; player.z = out.z; clampWalk(player); nivelEntidad(player, 0.4);
   player.h = cardinal(c.th); player.yaw = player.aim = c.th; player.rig.g.rotation.y = c.th;
   updateAttackBtn(); updateShootBtn(); kLab.textContent = 'PATADA'; carHintT = 0; sfx('door');
@@ -4973,7 +5249,8 @@ function saltoAuto(c, piso, dt) {
   if (c.yv <= piso) {   // aterrizó
     const golpe = -c.vy; c.aire = false; c.yv = piso; c.vy = 0;
     if (golpe > 7) { sfx('crash'); burst(c.x, 0.4, c.z, 0x8a8a8a, 6, 2.5); if (c.state === 'player') shake = Math.max(shake, Math.min(0.5, golpe * 0.03)); }
-    if (golpe > 16) damageCar(c, (golpe - 16) * 3, c.state === 'player');
+    if (c.cae) { c.cae = false; caidaAuto(c, golpe); }   // lo soltó una grúa o una pala
+    else if (golpe > 16) damageCar(c, (golpe - 16) * 3, c.state === 'player');
     if (c.state === 'player' && c.aireT > 0.5 && state === 'play') {   // los saltos pagan
       const mega = c.aireT > 1.3, plata = Math.round(c.aireT * 35 * (mega ? 2 : 1));
       addMoney(plata); sfx('cash'); pop((mega ? '¡MEGASALTO! ' : '¡SALTO! ') + c.aireT.toFixed(1).replace('.', ',') + ' S +$' + plata, c.x, 3.2, c.z, 'cash');
@@ -4983,6 +5260,7 @@ function saltoAuto(c, piso, dt) {
 function updateCars(dt) {
   for (let i = cars.length - 1; i >= 0; i--) {
     const c = cars[i];
+    if (c.colgado) continue;   // colgando de una grúa o arriba de una pala: lo mueve la máquina (colgadoUpd)
     const [fx, fz] = carF(c), rx = -fz, rz = fx;
     c.latV = 0;
     if (c.state === 'player') {
@@ -4991,7 +5269,7 @@ function updateCars(dt) {
       else if (player.gas) c.speed = Math.min(c.spec.max * (enArena(c.x, c.z) ? 0.55 : 1), c.speed + (c.speed < 0 ? 14 : c.spec.acc) * dt);
       if (enArena(c.x, c.z) && c.speed > c.spec.max * 0.55) c.speed -= 10 * dt;   // sand drags
       else c.speed -= Math.sign(c.speed) * Math.min(Math.abs(c.speed), 3 * dt);
-      c.th -= (input.r - input.l) * c.spec.steer * dt * clamp(c.speed / 5, -1, 1);
+      c.th -= (input.r - input.l) * c.spec.steer * dt * (c.spec.pivote && Math.abs(c.speed) < 1 ? 0.7 : clamp(c.speed / 5, -1, 1));   // la topadora gira en el lugar (orugas)
     } else if (c.state === 'police') {
       policeDrive(c, dt);
     } else if (c.state === 'respond') {
@@ -5118,9 +5396,9 @@ function updateCars(dt) {
         if (pr.state !== 'up' || Math.abs(pr.x - c.x) > 3 || Math.abs(pr.z - c.z) > 3) continue;
         const ox = pr.x - c.x, oz = pr.z - c.z, ah = ox * fx + oz * fz, sd = ox * rx + oz * rz;
         if (Math.abs(ah) < c.hl && Math.abs(sd) < c.hw) {
-          if (Math.abs(c.speed) > 2.5 || c.state === 'race') {
+          if (Math.abs(c.speed) > 2.5 || c.state === 'race' || c.type === 'topadora') {
             knockProp(pr, fx * sg, fz * sg, c.state === 'player');
-            c.speed *= 0.55; sfx('crash'); pop('¡CRASH!', pr.x, 2.6, pr.z); damageCar(c, 6, c.state === 'player');
+            sfx('crash'); pop('¡CRASH!', pr.x, 2.6, pr.z); if (c.type !== 'topadora') { c.speed *= 0.55; damageCar(c, 6, c.state === 'player'); }   // la topadora los voltea sin frenar
             if (c.state === 'player') shake = 0.3;
           } else {   // slow bump: slide off the trunk/pole instead of sticking
             const d = Math.hypot(c.x - pr.x, c.z - pr.z) || 1;
@@ -5155,7 +5433,7 @@ function updateCars(dt) {
     }
     { const n = nivelEntidad(c, c.hw); if (n) { const hit = bounceOff(c, n[0], n[1], c.x - n[0] * c.hw, c.z - n[1] * c.hw, 0.25); if (hit > 4) { sfx('crash'); if (c.state === 'player') shake = Math.max(shake, Math.min(0.4, hit * 0.03)); } if (hit > 5) damageCar(c, (hit - 5) * 2, c.state === 'player'); } }
     if (player.car === c) { player.nivel = c.nivel; player.y = c.y; }
-    carSmoke(c, dt);
+    carSmoke(c, dt); if (c.maq) maquinaUpd(c, dt);
     const visT = c.state === 'player' ? 0 : clamp(-c.latV * 0.12, -0.35, 0.35) * (c.speed < 0 ? -1 : 1);
     c.vis += (visT - c.vis) * Math.min(1, dt * 8);
     wallCollide(c);
@@ -5178,6 +5456,7 @@ function updateCars(dt) {
     if (player.car === c) player.ySalto = c.aire ? c.yv - piso : 0;
     if (c.state !== 'player' && c.state !== 'race' && c.state !== 'escort' && c.state !== 'police' && !c.bombaM && !c.prestado && (Math.hypot(c.x - player.x, c.z - player.z) > 100 || c.borrar || (c.driver && fuera(c.x, c.z, 9)))) { scene.remove(c.g); cars.splice(i, 1); }
   }
+  for (const c of cars) if (c.colgado) colgadoUpd(c, dt);
   for (let a = 0; a < cars.length; a++) for (let b = a + 1; b < cars.length; b++) collideCars(cars[a], cars[b]);
 }
 /* Collisions exchange momentum: the push along the contact normal is shared by mass,
@@ -5215,6 +5494,7 @@ function carSpine(k, r) {   // puntos a lo largo del eje, separados menos que el
   const n = Math.max(1, Math.ceil(2 * k / r)); s = []; for (let q = 0; q <= n; q++) s.push(-k + 2 * k * q / n); spineC.set(key, s); return s;
 }
 function collideCars(a, b) {
+  if (a.colgado || b.colgado) return;
   const lim = a.hl + b.hl + 0.6; if (Math.abs(a.x - b.x) > lim || Math.abs(a.z - b.z) > lim || (a.nivel || 0) !== (b.nivel || 0)) return;
   const [afx, afz] = carF(a), [bfx, bfz] = carF(b);
   const ka = Math.max(0, a.hl - a.hw), kb = Math.max(0, b.hl - b.hw), ra = a.hw * 0.95, rb = b.hw * 0.95;
@@ -5452,7 +5732,7 @@ function busTiro(c, b, nx, nz) {   // un tiro tuyo adentro del colectivo: le pue
 }
 function pushOutOfCars(o) {
   for (const c of cars) {
-    if (c === player.car) continue;
+    if (c === player.car || c.colgado) continue;
     const [fx, fz] = carF(c), rx = -fz, rz = fx;
     const ox = o.x - c.x, oz = o.z - c.z, ah = ox * fx + oz * fz, sd = ox * rx + oz * rz;
     const pa = c.hl - Math.abs(ah), ps = c.hw + 0.05 - Math.abs(sd);
@@ -5619,7 +5899,7 @@ function noise(freq, dur, vol, kind = 'lowpass', when = 0) {
   s.connect(f); f.connect(g); g.connect(salida); s.start(t, Math.random() * 0.5); s.stop(t + dur + 0.02);
 }
 /* ---------- ruido de motores: el auto propio y los 4 más cercanos (voces continuas que siguen la velocidad) ---------- */
-const MOTOR = { moto: [62, 1.3], motoDep: [70, 1.5], colectivo: [28, 0.7], camioneta: [34, 0.8], ambulancia: [36, 0.85], jeep: [36, 0.9], deportivo: [46, 1.4], superauto: [50, 1.6], descapotable: [44, 1.3], viejo: [32, 0.75], policia: [40, 1.1] };
+const MOTOR = { grua: [26, 0.65], topadora: [22, 0.55], moto: [62, 1.3], motoDep: [70, 1.5], colectivo: [28, 0.7], camioneta: [34, 0.8], ambulancia: [36, 0.85], jeep: [36, 0.9], deportivo: [46, 1.4], superauto: [50, 1.6], descapotable: [44, 1.3], viejo: [32, 0.75], policia: [40, 1.1] };
 const motores = { voces: [], listo: false };
 function vozMotor() {
   const o1 = ac.createOscillator(), o2 = ac.createOscillator(), f = ac.createBiquadFilter(), g = ac.createGain(), mix = ac.createGain();
@@ -5843,7 +6123,7 @@ setTurnMode(false);
 /* minimap */
 const mapCv = document.getElementById('map'), mg = mapCv.getContext('2d');
 const ZONE_COLORS = { bajoau: '#7d7a86', sierra: '#6f9a5a', obrero: '#b89a86', aeropuerto: '#8f8b96', paseo: '#e89a7a', casitas: '#b8d98a', centro: '#8a6f78', torres: '#6f86a8', barrio: '#9cbf86', colina: '#c9b27a', plaza: '#5fae5a', puerto: '#7d8794', industrial: '#a3968a', playa: '#e9d3a0' };
-const SPECIAL_ICON = { restoLoma: ['R', '#8a2a3a'], cancha: ['F', '#2f7a4a'], bancoC: ['$', '#2f7a4a'], bancoM: ['$', '#2f7a4a'], bancoG: ['$', '#8a6a2a'], iglesia: ['✚', '#5a4a6a'], hospital: ['H', '#d62828'], muni: ['M', '#2f4a7a'], muniG: ['M', '#2f4a7a'], super: ['S', '#d62828'], nafta: ['N', '#1f5a8a'] };
+const SPECIAL_ICON = { obra: ['O', '#e07a2a'], restoLoma: ['R', '#8a2a3a'], cancha: ['F', '#2f7a4a'], bancoC: ['$', '#2f7a4a'], bancoM: ['$', '#2f7a4a'], bancoG: ['$', '#8a6a2a'], iglesia: ['✚', '#5a4a6a'], hospital: ['H', '#d62828'], muni: ['M', '#2f4a7a'], muniG: ['M', '#2f4a7a'], super: ['S', '#d62828'], nafta: ['N', '#1f5a8a'] };
 function drawMap() {
   const S = 224, sc = S / 150, cx = S / 2, cy = S / 2;
   mg.fillStyle = '#4a4752'; mg.fillRect(0, 0, S, S);
@@ -6195,7 +6475,7 @@ window.addEventListener('keydown', e => {
   else if (k === 'j' || k === 'z') punchBtn();
   else if (k === 'k' || k === 'x') kickBtn();
   else if (k === 'f' && player.sk && state === 'play' && !player.car && !player.air) truco();   // arriba de la tabla F es el truco (E o Enter para bajarte o entrar a un lugar)
-  else if (k === 'e' || k === 'f' || k === 'enter') { if (player.car) exitCar(); else if (ctxAction) ctxAction(); else if (player.sk && state === 'play') bajarTabla(); }
+  else if (k === 'e' || k === 'f' || k === 'enter') { if (player.car) { if (k === 'f' && ctxAction) ctxAction(); else exitCar(); } else if (ctxAction) ctxAction(); else if (player.sk && state === 'play') bajarTabla(); }
 });
 window.addEventListener('blur', () => { input.run = false; });
 window.addEventListener('keyup', e => {
@@ -10239,7 +10519,7 @@ const JOB_INFO = {
   taxi: { title: '¡Trabajo de taxista!', text: 'Te llegan llamadas por radio: buscá al pasajero, llevalo a donde te pida y cobrá el viaje. Si llegás rápido y sin chocar, te deja propina.' },
   ambulancia: { title: '¡Turno de ambulancia!', text: 'Hay heridos en la calle. Buscalos y llevalos al hospital más cercano antes de que se acabe el tiempo. Cada traslado se paga bien.' }
 };
-const PLACE_NAMES = { cancha: 'LA CANCHA', iglesia: 'LA IGLESIA', hospital: 'EL HOSPITAL', muni: 'LA MUNICIPALIDAD', muniG: 'LA MUNICIPALIDAD', super: 'EL SUPERMERCADO', nafta: 'LA ESTACIÓN DE SERVICIO', bancoC: 'EL BANCO DE BARRIO', bancoM: 'EL BANCO DEL SUR', bancoG: 'EL BANCO DEL PLATA' };
+const PLACE_NAMES = { obra: 'LA OBRA', cancha: 'LA CANCHA', iglesia: 'LA IGLESIA', hospital: 'EL HOSPITAL', muni: 'LA MUNICIPALIDAD', muniG: 'LA MUNICIPALIDAD', super: 'EL SUPERMERCADO', nafta: 'LA ESTACIÓN DE SERVICIO', bancoC: 'EL BANCO DE BARRIO', bancoM: 'EL BANCO DEL SUR', bancoG: 'EL BANCO DEL PLATA' };
 const JOB_SIDES = [[-1, 0], [1, 0], [0, -1], [0, 1]];
 let job = null, jobOffer = null;
 const jobDlg = document.getElementById('jobDlg');
@@ -10880,11 +11160,12 @@ function updatePlayer(dt) {
     hintEl.hidden = false; return;
   }
   if (player.car) {
-    setTurnMode(false); setCtx(null); player.vf = player.vs = 0;
+    setTurnMode(false); player.vf = player.vs = 0;
+    { const mc = player.car.maq ? ctxMaquina(player.car) : null; setCtx(mc ? mc[0] : null, mc ? mc[1] : null); }
     { const c = player.car, r = player.rig, aimNow = player.gun && (shootPose > 0 || shootHeld);
       if (aimNow) { const rel = angDiff(c.th, camYaw + camLook); r.g.rotation.y = rel; r.armL.rotation.set(PI / 2, 0, 0); }
       else if (r.g.rotation.y !== 0) { r.g.rotation.y = 0; const k = c.spec.moto ? 1.25 : 1.1; r.armL.rotation.set(k, 0, c.spec.moto ? 0.12 : 0); } }
-    const c = player.car, t = carHintT > 0 ? '▲ ACELERA · ◀ ▶ VOLANTE · PIÑA FRENA' : c.spec.name.toUpperCase() + ' · ' + Math.round(Math.abs(c.speed) * 8) + ' KM/H' + (c.hp < c.maxHp ? ' · DAÑO ' + Math.round((1 - c.hp / c.maxHp) * 100) + '%' : '');
+    const c = player.car, t = c.maq && carHintT <= 0 && elapsed % 9 < 4 ? maqHint(c) : carHintT > 0 ? '▲ ACELERA · ◀ ▶ VOLANTE · PIÑA FRENA' : c.spec.name.toUpperCase() + ' · ' + Math.round(Math.abs(c.speed) * 8) + ' KM/H' + (c.hp < c.maxHp ? ' · DAÑO ' + Math.round((1 - c.hp / c.maxHp) * 100) + '%' : '');
     if (hintEl.textContent !== t) hintEl.textContent = t;
     hintEl.hidden = false; return;
   }
@@ -10950,7 +11231,7 @@ function updatePlayer(dt) {
     nearShop = null;
     for (const s of shops) if (Math.hypot(s.x - player.x, s.z - player.z) < 3.4) nearShop = s;
     let nc = null, nd = 3.6;
-    for (const c of cars) { const d = Math.hypot(c.x - player.x, c.z - player.z); if (d < nd && Math.abs(c.speed) < 4 && !c.wreck) { nd = d; nc = c; } }
+    for (const c of cars) { const d = Math.hypot(c.x - player.x, c.z - player.z); if (d < nd && Math.abs(c.speed) < 4 && !c.wreck && !c.colgado && !c.aire) { nd = d; nc = c; } }
     let na = null, nad = 5;
     for (const a of aircraft) { const d = Math.hypot(a.x - player.x, a.z - player.z); if (d < nad && a.y - hgt(a.x, a.z) < 0.5) { nad = d; na = a; } }
     let nearBiz = null;
@@ -11086,7 +11367,7 @@ function updatePeds(dt) {
         if (!chase) {
           const lat = lateralOf(p.x, p.z, p.dx), ln = Math.abs(p.lane) < 8.1 && viaEnCalle(p.x, p.z, p.dx === 0) ? Math.sign(p.lane) * (8.1 + Math.abs(p.lane) % 1 * 1.1) : p.lane, adj = clamp(ln - lat, -1, 1) * 1.6 * dt;
           if (p.dx === 0) p.x += adj; else p.z += adj;
-          if (!p.tried && !p.angry) for (const c of cars) if (c.state === 'parked' && !c.driver && !c.wreck && !fuera(c.x, c.z, HALF) && Math.hypot(c.x - p.x, c.z - p.z) < 4.5) {
+          if (!p.tried && !p.angry) for (const c of cars) if (c.state === 'parked' && !c.driver && !c.wreck && !c.maq && !fuera(c.x, c.z, HALF) && Math.hypot(c.x - p.x, c.z - p.z) < 4.5) {
             p.tried = true; if (Math.random() < 0.4) { p.state = 'toCar'; p.car = c; } break;
           }
         }
@@ -11694,7 +11975,7 @@ function frame(now) {
     const alive = peds.filter(p => p.state !== 'ko').length;
     const busy = curZone === 'paseo';
     if (spawnT <= 0 && alive < (busy ? 36 : 24) * (1 - 0.35 * nocheK)) { if (enSierra(player.x, player.z)) spawnAldeanos(); else if (Math.random() < 0.16) spawnChat(); else spawnPed(); spawnT = Math.max(0.6, 1.6 - elapsed * 0.01) * rand(0.7, 1.3) * (busy ? 0.3 : 1); }   // más gente en la calle
-    updateTerrazas(); updateFerias(dt); updateVidaPlazas(dt); updateRecitales(dt); updateRefuerzosCalle(dt); updateCallejones(); updateAmbienteLocales(dt); updateBuses(dt); updatePatios(dt);
+    updateTerrazas(); updateFerias(dt); updateVidaPlazas(dt); updateRecitales(dt); updateRefuerzosCalle(dt); updateCallejones(); updateAmbienteLocales(dt); updateBuses(dt); updatePatios(dt); updateObras(dt);
     itemT -= dt * (player.walking ? 1 : 0.3);
     if (itemT <= 0 && pickups.length < 4) { spawnPickup(); itemT = rand(9, 16); }
     const zt = zonaDe(player.x, player.z), turfNow = zt ? zt[0] : null;
@@ -11718,7 +11999,7 @@ function frame(now) {
   }
   carHintT -= dt;
   if (state === 'play' || state === 'menu' || state === 'over') {
-    updateTren(dt); animJuegos(dt); updatePlayer(dt); updatePeds(dt); updateCars(dt); updateProps(dt); updateDebris(dt); updateBullets(dt); updateExplosivos(dt); updateAir(dt);
+    updateTren(dt); animJuegos(dt); updatePlayer(dt); updatePeds(dt); animObras(dt); updateCars(dt); updateProps(dt); updateDebris(dt); updateBullets(dt); updateExplosivos(dt); updateAir(dt);
     if (state === 'play') { updateGangs(dt); updatePolice(dt); updateHeli(dt); }
     maybeChallenge(dt); updateChallenge(dt); updateRace(dt);
     if (state === 'play') { updateJob(dt); drawJob(); updateMedics(dt); updateIncidentes(dt); updateMision(dt); drawMision(); }
@@ -11730,7 +12011,7 @@ function frame(now) {
   const drive = !!player.car, air = player.air;
   camYaw = angLerp(camYaw, drive || air ? player.yaw : player.aim, Math.min(1, dt * (air ? 3 : drive ? 4 : 16)));
   updateLook(dt);
-  const viewYaw = camYaw + camLook, cfx = -Math.sin(viewYaw), cfz = -Math.cos(viewYaw), back = air ? AIR[air.type].back : drive ? 9.5 : player.bus ? 8.6 : player.tren ? 5.4 : 7.2;
+  const viewYaw = camYaw + camLook, cfx = -Math.sin(viewYaw), cfz = -Math.cos(viewYaw), back = air ? AIR[air.type].back : drive ? (player.car && player.car.maq ? 12 : 9.5) : player.bus ? 8.6 : player.tren ? 5.4 : 7.2;
   if (room) roomCamera();
   else if (air) {
     const ay = air.y + (AIR[air.type].lift || 0);
