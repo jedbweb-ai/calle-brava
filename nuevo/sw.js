@@ -3,7 +3,7 @@
 // (el multijugador tiene su propio service worker en cbm/).
 const CACHE = 'calle-brava-n-v1';
 const RAIZ = new URL('./', self.location).href;
-const PROPIOS = ['./', 'manifest.webmanifest', 'icono-192.png', 'icono-512.png', 'modelos.js'];
+const PROPIOS = ['./', 'manifest.webmanifest', 'icono-192.png', 'icono-512.png', 'modelos.js', 'personas.js'];
 const AJENOS = ['https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js', 'https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@400;600;800&display=swap'];
 const guardar = (k, url, opt) => fetch(url, opt).then(r => { if (r && (r.ok || r.type === 'opaque')) return k.put(url, r); }).catch(() => {});
 self.addEventListener('install', e => {
@@ -12,7 +12,7 @@ self.addEventListener('install', e => {
 });
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 function esDelJuego(url) {
-  if (url === RAIZ || url === RAIZ + 'index.html' || url === RAIZ + 'manifest.webmanifest' || url === RAIZ + 'modelos.js' || /^.*\/icono-\d+(-mask)?\.png$/.test(url) && url.startsWith(RAIZ) && !url.slice(RAIZ.length).includes('/')) return true;
+  if (url === RAIZ || url === RAIZ + 'index.html' || url === RAIZ + 'manifest.webmanifest' || url === RAIZ + 'modelos.js' || url === RAIZ + 'personas.js' || /^.*\/icono-\d+(-mask)?\.png$/.test(url) && url.startsWith(RAIZ) && !url.slice(RAIZ.length).includes('/')) return true;
   return url.startsWith('https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/') || url.startsWith('https://fonts.googleapis.com/') || url.startsWith('https://fonts.gstatic.com/');
 }
 self.addEventListener('fetch', e => {

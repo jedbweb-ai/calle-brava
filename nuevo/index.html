@@ -399,6 +399,7 @@ body.menu-open #hud,body.menu-open #controls,body.menu-open #hint,body.menu-open
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="modelos.js"></script>
+<script src="personas.js"></script>
 <script>
 (() => {
 const PI = Math.PI;
@@ -407,7 +408,7 @@ const pick = a => a[(Math.random() * a.length) | 0];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 const hash = (i, j) => (Math.imul(i, 73856093) ^ Math.imul(j, 19349663) ^ 0x5bd1e995) >>> 0;
-const settings = { police: true, persecucion: false, heli: false, gangs: true, races: true, traffic: true, sound: true, mouseSens: 1, sombras: false, detalle: false, horizonte: false, ciclo: false, nocheFija: false, dios: true, modelos: true };   // los tres de gráficos vienen apagados
+const settings = { police: true, persecucion: false, heli: false, gangs: true, races: true, traffic: true, sound: true, mouseSens: 1, sombras: false, detalle: false, horizonte: false, ciclo: false, nocheFija: false, dios: true, modelos: true, personas: true };   // los tres de gráficos vienen apagados
 try { Object.assign(settings, JSON.parse(localStorage.getItem('calle-brava-n-settings') || '{}')); } catch (e) {}
 settings.races = true;
 const persigue = () => settings.police && settings.persecucion;   // la policía busca al jugador solo con la opción prendida
@@ -4760,19 +4761,40 @@ const SHIRT_TEX = ['tee', 'stripes', 'buttons', 'print', 'jacket', 'plaid'].map(
   g.strokeStyle = 'rgba(0,0,0,.4)'; g.lineWidth = 3; g.beginPath(); g.arc(32, -2, 11, 0, PI); g.stroke();   // collar
   return texOf(c);
 });
+/* ---------- personajes con piezas de Blender (nuevo/personas.js; fuente en nuevo/blender/personas.py) ----------
+   El esqueleto es el de siempre (cuerpo, cabeza, brazos y piernas que giran desde el hombro o la cadera), así todas las poses siguen andando;
+   solo cambian las cajas por piezas redondeadas. Antebrazo y pierna de abajo van en un grupo aparte que se dobla solo según el giro del brazo o la pierna. */
+const PERSONA = window.PERSONA || null;
+const geosModelo = new Map();
+const UV_TORSO = (x, y, z, nz) => [nz < 0 ? 0.5 - x / 0.56 : 0.5 + x / 0.56, (y - 0.94) / 0.66], UV_CARA = (x, y) => [0.5 - x / 0.4, (y - 0.03) / 0.42];
+function piezaPers(nombre, mapa, uv) {
+  const G = geoModelo(PERSONA[nombre]);
+  if (uv && !G.geo.attributes.uv) { const P_ = G.geo.attributes.position, N = G.geo.attributes.normal, u = new Float32Array(P_.count * 2); for (let k = 0; k < P_.count; k++) { const q = uv(P_.getX(k), P_.getY(k), P_.getZ(k), N.getZ(k)); u[k * 2] = q[0]; u[k * 2 + 1] = q[1]; } G.geo.setAttribute('uv', new THREE.BufferAttribute(u, 2)); }
+  return new THREE.Mesh(G.geo, G.mats.map(n => mapa[n]));
+}
+const rodillaDe = t => t < 0 ? Math.min(0.5, -t * 0.3) : t < 0.7 ? t * 0.8 : t < 1.2 ? 0.56 - (t - 0.7) * 0.52 : Math.min(1, 0.3 + (t - 1.2) * 2.4);   // caminando se dobla la que va adelante; sentado (1,5) queda doblada; la patada casi derecha
+const codoDe = t => { const a = Math.abs(t); return a < 0.6 ? 0.12 + a * 0.5 : a < 1.2 ? 0.42 - (a - 0.6) * 0.53 : 0.1; };
 function makePerson(o) {
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
   const s = o.scale || 1, w = (o.wide || 1) * (o.female ? 0.9 : 1); body.scale.setScalar(s);
   const shirt = new THREE.MeshLambertMaterial({ color: o.shirt }), shirtF = new THREE.MeshLambertMaterial({ color: o.shirt, map: SHIRT_TEX[o.style || 0] });
   const skin = new THREE.MeshLambertMaterial({ color: o.skin }), face = new THREE.MeshLambertMaterial({ map: faceTex(o.skin, o.face || (o.female ? 'f' : 'm'), o.bald ? 0x2a2020 : o.hair) });
   const pants = mat(o.pants), hair = mat(o.hair), shoe = mat(o.shoe || 0x232027), bare = o.skirt || o.shorts;
+  const PM = PERSONA && settings.personas, mapa = PM && { remera: shirt, remeraF: shirtF, piel: skin, cara: face, pantalon: pants, zapato: shoe, pelo: hair, cinto: mat(0x2b2228) };
+  const pz = (n, m, uv) => piezaPers(n, m || mapa, uv), ancho = m => { m.scale.x = w; return m; };
+  if (PM) {
+    body.add(ancho(pz(o.female ? 'torsoF' : 'torso', null, UV_TORSO)), pz('cuello'));
+    body.add(ancho(o.skirt ? pz('pollera', { pantalon: mat(o.skirt) }) : pz('cinto')));
+  } else {
   const torso = box(0.56 * w, 0.66, 0.32, [shirt, shirt, shirt, shirt, shirtF, shirtF]); torso.position.y = 1.27; body.add(torso);
   const neck = box(0.18, 0.12, 0.18, skin); neck.position.y = 1.63; body.add(neck);
   if (o.skirt) { const sk = box(0.62 * w, 0.44, 0.4, mat(o.skirt)); sk.position.y = 0.78; body.add(sk); }
   else { const bl = box(0.57 * w, 0.07, 0.33, mat(0x2b2228)); bl.position.y = 0.955; body.add(bl); }
+  }
   const head = new THREE.Group(); head.position.y = 1.6; body.add(head);
-  const skull = box(0.4, 0.42, 0.4, [skin, skin, skin, skin, skin, face]); skull.position.y = 0.24; head.add(skull);
-  if (!o.bald) {
+  if (PM) { head.add(pz('cabeza', null, UV_CARA)); if (!o.bald) head.add(pz('pelo_' + (PERSONA['pelo_' + o.hairStyle] ? o.hairStyle : 'short'))); }
+  else { const skull = box(0.4, 0.42, 0.4, [skin, skin, skin, skin, skin, face]); skull.position.y = 0.24; head.add(skull); }
+  if (!o.bald && !PM) {
     const hs = o.hairStyle || 'short', hb = (w2, h2, d2, x, y, z, rx) => { const b = box(w2, h2, d2, hair); b.position.set(x, y, z); if (rx) b.rotation.x = rx; head.add(b); };
     hb(0.44, 0.14, 0.44, 0, 0.48, 0);
     hb(0.44, hs === 'long' ? 0.62 : hs === 'bob' ? 0.42 : 0.3, 0.1, 0, hs === 'long' ? 0.16 : hs === 'bob' ? 0.26 : 0.32, 0.19);
@@ -4797,15 +4819,23 @@ function makePerson(o) {
   const arms = [], legs = [];
   for (const sx of [-1, 1]) {
     const a = new THREE.Group(); a.position.set(sx * 0.37 * w, 1.54, 0); body.add(a);
+    const l = new THREE.Group(); l.position.set(sx * 0.14, 0.94, 0); body.add(l);
+    if (PM) {   // brazo y pierna en dos tramos: el de abajo va en un grupo que se dobla solo (se acomoda al dibujar, según el giro del hombro o la cadera)
+      const mA = o.sleeveless ? { remera: skin, remeraF: skin } : o.short ? { remera: shirt, remeraF: skin } : { remera: shirt, remeraF: shirt };
+      const codo = new THREE.Group(), fa = ancho(pz('antebrazo', mA)); codo.position.y = PERSONA.codo; codo.add(fa, pz('mano')); a.add(ancho(pz('brazo', mA)), codo);
+      fa.onBeforeRender = () => { codo.rotation.x = a.children.length > 2 ? 0 : codoDe(a.rotation.x); };   // con algo en la mano (arma, celular) el brazo queda derecho: esas cosas cuelgan del hombro
+      const mL = { pantalon: bare ? skin : pants }, fl = bare ? 0.86 : 1, rod = new THREE.Group(), pi = pz('pierna', mL), mu = pz('muslo', o.shorts ? { pantalon: pants } : mL);
+      mu.scale.set(o.shorts ? 1.1 : fl, 1, o.shorts ? 1.1 : fl); pi.scale.set(fl, 1, fl); rod.position.y = PERSONA.rodilla; rod.add(pi, pz('pie')); l.add(mu, rod);
+      pi.onBeforeRender = () => { rod.rotation.x = -rodillaDe(l.rotation.x); };
+    } else {
     const up = box(0.17 * w, 0.62, 0.18, o.sleeveless ? skin : shirt); up.position.y = -0.29; a.add(up);
     if (o.short && !o.sleeveless) { const fa = box(0.15 * w, 0.34, 0.16, skin); fa.position.y = -0.44; a.add(fa); up.scale.y = 0.3; up.position.y = -0.14; }
     const hand = box(0.16, 0.16, 0.16, skin); hand.position.y = -0.66; a.add(hand);
-    arms.push(a);
-    const l = new THREE.Group(); l.position.set(sx * 0.14, 0.94, 0); body.add(l);
     const leg = box(bare ? 0.19 : 0.22, 0.86, bare ? 0.2 : 0.24, bare ? skin : pants); leg.position.y = -0.43; l.add(leg);
     if (o.shorts) { const st = box(0.24, 0.42, 0.26, pants); st.position.y = -0.2; l.add(st); }
     const foot = box(0.22, 0.1, 0.34, shoe); foot.position.set(0, -0.89, -0.06); l.add(foot);
-    legs.push(l);
+    }
+    arms.push(a); legs.push(l);
   }
   const sh = new THREE.Mesh(shadowGeo, shadowMat); sh.rotation.x = -PI / 2; sh.position.y = 0.015; sh.scale.setScalar(s); g.add(sh);
   scene.add(g);
@@ -5262,7 +5292,6 @@ const MAT_MODELO = {
 };
 const pinturas = {};
 const pintura = col => pinturas[col] || (pinturas[col] = brillo(col));
-const geosModelo = new Map();
 function geoModelo(partes) {   // partes de modelos.js -> una geometría con un grupo por material
   let G = geosModelo.get(partes); if (G) return G;
   const bytes = s => { const b = atob(s), u = new Uint8Array(b.length); for (let k = 0; k < b.length; k++) u[k] = b.charCodeAt(k); return u.buffer; };
@@ -11480,6 +11509,7 @@ const SETTINGS_UI = [
   ['gangs', 'Bandas', 'Los Rojos y Los Azules en sus esquinas'],
   ['traffic', 'Autos en la calle', 'Tráfico de autos y motos'],
   ['sound', 'Sonido', 'Golpes, motores y sirenas'],
+  ['personas', 'Gráficos: personajes con más detalle', 'Gente con cuerpo redondeado, codos y rodillas que se doblan. Apagalo si el juego anda lento (viene prendido; cambia en la gente que aparece después)'],
   ['modelos', 'Gráficos: autos con más detalle', 'Autos modelados con curvas, vidrios, interior y ruedas que giran. Apagalo si el juego anda lento (viene prendido)'],
   ['sombras', 'Gráficos: sombras', 'El sol proyecta sombras de edificios, árboles, autos y gente. Más pesado (viene apagado)'],
   ['detalle', 'Gráficos: edificios con detalle', 'Balcones, cornisas, terrazas con tanques y carteles, obras, cocheras, cines y casonas (viene apagado)'],
