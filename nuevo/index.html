@@ -12036,13 +12036,15 @@ function trenLocal(t, x, z, o) {   // del mundo al tren: el vagón más cercano,
 function armarVagon(V, M) {
   const g = new THREE.Group(), base = new THREE.Group(), top = new THREE.Group(), gente = new THREE.Group(); g.add(base, top, gente); gente.visible = false;
   const W = TREN_W, L = V.L, h = L / 2, F = TREN_PISO, asientos = [];
+  const MT = settings.modelos && MODELOS[V.t === 'loco' ? 'trenLoco' : 'trenCoche'];   // carrocería de Blender: las paredes de cajas quedan como forro de adentro y lo de afuera (ventanas, techo, frente) no se arma
   const B = (m, x, y, z) => { m.position.set(x, y, z); base.add(m); return m; }, T = (m, x, y, z) => { m.position.set(x, y, z); top.add(m); return m; };
   B(box(W - 0.3, 0.4, L - 0.6, M.oscuro), 0, 0.4, 0);
   for (const z of [-h + 2.1, h - 2.1]) { B(box(2.7, 0.46, 2.3, M.negro), 0, 0.25, z); for (const sx of [-1, 1]) for (const dz of [-0.7, 0.7]) B(box(0.14, 0.5, 0.5, M.acero), sx * 1.2, 0.26, z + dz); }
   B(box(W - 0.12, 0.08, L, V.t === 'comedor' ? M.pisoC : M.piso), 0, F - 0.04, 0);
-  const d0 = V.puerta - 0.8, d1 = V.puerta + 0.8, xl = W / 2 - 0.05;
+  const d0 = V.puerta - 0.8, d1 = V.puerta + 0.8, xl = W / 2 - 0.05, xi = xl - (MT ? 0.05 : 0), hi = h - (MT ? 0.13 : 0.05);
   for (const sx of [-1, 1]) {
-    B(box(0.1, 1.0, d0 + h, M.rojo), sx * xl, F + 0.5, (-h + d0) / 2); B(box(0.1, 1.0, h - d1, M.rojo), sx * xl, F + 0.5, (d1 + h) / 2);
+    B(box(0.1, 1.0, d0 + h, M.rojo), sx * xi, F + 0.5, (-h + d0) / 2); B(box(0.1, 1.0, h - d1, M.rojo), sx * xi, F + 0.5, (d1 + h) / 2);
+    if (MT) continue;
     B(box(0.06, 0.1, L, M.crema), sx * (xl + 0.03), F + 0.95, 0);
     B(box(0.5, 0.06, 1.6, M.acero), sx * (W / 2 + 0.2), F - 0.22, V.puerta);                     // el estribo
     T(box(0.06, 1.05, L, M.vidrio), sx * (xl - 0.02), F + 1.53, 0); T(box(0.1, 0.55, L, M.crema), sx * xl, F + 2.33, 0);
@@ -12050,9 +12052,10 @@ function armarVagon(V, M) {
     T(box(0.12, 2.0, 1.6, M.crema), sx * xl, F + 1.0, V.puerta); T(box(0.14, 0.8, 0.5, M.vidrio), sx * xl, F + 1.5, V.puerta - 0.38); T(box(0.14, 0.8, 0.5, M.vidrio), sx * xl, F + 1.5, V.puerta + 0.38);
   }
   for (const sz of V.t === 'loco' ? [-1] : [-1, 1]) for (const sx of [-1, 1]) {   // puntas: pared con el paso al otro vagón
-    B(box(W / 2 - 0.6, 1.0, 0.1, M.rojo), sx * (W / 4 + 0.3), F + 0.5, sz * (h - 0.05)); T(box(W / 2 - 0.6, 1.6, 0.1, M.crema), sx * (W / 4 + 0.3), F + 1.8, sz * (h - 0.05));
+    B(box(W / 2 - 0.6, 1.0, 0.1, M.rojo), sx * (W / 4 + 0.3), F + 0.5, sz * hi); if (!MT) T(box(W / 2 - 0.6, 1.6, 0.1, M.crema), sx * (W / 4 + 0.3), F + 1.8, sz * (h - 0.05));
   }
-  T(box(W, 0.2, L, M.crema), 0, F + 2.7, 0); T(box(W - 0.9, 0.22, L - 0.5, M.gris), 0, F + 2.9, 0);
+  if (MT) { for (const sx of [-1, 1]) B(box(0.5, 0.06, 1.6, M.acero), sx * (W / 2 + 0.2), F - 0.22, V.puerta); T(box(W - 0.3, 0.05, L - 0.3, M.crema), 0, F + 2.5, 0); }
+  else { T(box(W, 0.2, L, M.crema), 0, F + 2.7, 0); T(box(W - 0.9, 0.22, L - 0.5, M.gris), 0, F + 2.9, 0); }
   const banco = (x, z, mira, m) => {   // asiento doble con respaldo; mira = 1 hacia adelante, -1 hacia atrás
     B(box(0.95, 0.42, 0.48, m), x, F + 0.21, z); B(box(0.95, 0.62, 0.1, m), x, F + 0.62, z - mira * 0.28);
     for (const dx of [-0.24, 0.24]) asientos.push({ u: V.c - z, v: x + dx, mira, q: VAGONES.indexOf(V), z, x: x + dx });
@@ -12069,18 +12072,21 @@ function armarVagon(V, M) {
     [0xc8442e, 0x2bb3a3, 0xffc93c, 0x5fd068, 0xf2ead8, 0xc8442e, 0x2bb3a3].forEach((c, k) => B(box(0.12, 0.3, 0.12, mat(c)), W / 2 - 0.33, F + 1.25 + (k % 2) * 0.42, bz - 1.2 + k * 0.4));
   } else {
     /* locomotora: cabina adelante (tablero y dos butacas), armarios de máquinas y el vestíbulo atrás */
-    B(box(W, 1.0, 0.1, M.rojo), 0, F + 0.5, h - 0.05); B(box(W + 0.04, 0.3, 0.3, M.amarillo), 0, F + 0.05, h + 0.06); B(box(1.6, 0.5, 0.5, M.negro), 0, 0.3, h + 0.2);
+    B(box(W - (MT ? 0.2 : 0), 1.0, 0.1, M.rojo), 0, F + 0.5, hi); if (!MT) {
+    B(box(W + 0.04, 0.3, 0.3, M.amarillo), 0, F + 0.05, h + 0.06); B(box(1.6, 0.5, 0.5, M.negro), 0, 0.3, h + 0.2);
     for (const sx of [-1, 1]) { const f = new THREE.Mesh(boxGeo, M.faro); f.scale.set(0.42, 0.3, 0.1); B(f, sx * 1.35, F + 0.42, h + 0.02); }
     T(box(W - 0.5, 0.95, 0.08, M.vidrio), 0, F + 1.6, h - 0.02); T(box(W, 0.5, 0.1, M.crema), 0, F + 2.33, h - 0.05); T(box(W, 0.14, 0.1, M.crema), 0, F + 1.07, h - 0.05);
     for (const sx of [-1, 1]) T(box(0.26, 0.95, 0.1, M.crema), sx * (W / 2 - 0.13), F + 1.6, h - 0.05);
+    }
     B(box(W - 0.9, 0.95, 0.5, M.gris), 0, F + 0.475, h - 0.42); [0x5fd068, 0xef5a3c, 0xffc93c, 0x2bb3a3].forEach((c, k) => B(box(0.16, 0.05, 0.16, mat(c)), -0.9 + k * 0.6, F + 0.97, h - 0.42));
     for (const sx of [-1, 1]) { B(box(0.62, 0.45, 0.6, M.cuero), sx * 0.85, F + 0.225, h - 1.3); B(box(0.62, 0.7, 0.1, M.cuero), sx * 0.85, F + 0.7, h - 1.62); asientos.push({ u: V.c - (h - 1.3), v: sx * 0.85, mira: 1, q: 0, z: h - 1.3, x: sx * 0.85, cab: 1 }); }
     const pz = h - 2.6;                                                                       // el tabique de la cabina, con su puerta al medio
     for (const sx of [-1, 1]) { B(box(W / 2 - 0.6, 1.0, 0.1, M.gris), sx * (W / 4 + 0.3), F + 0.5, pz); T(box(W / 2 - 0.6, 1.6, 0.1, M.crema), sx * (W / 4 + 0.3), F + 1.8, pz); }
     for (const sx of [-1, 1]) { B(box(0.85, 1.5, 2.2, M.gris), sx * 1.6, F + 0.75, 0.3); B(box(0.06, 0.5, 1.4, M.negro), sx * 1.16, F + 1.0, 0.3); }
-    T(box(1.2, 0.5, 2.6, M.gris), 0, F + 3.05, -0.4);
+    if (!MT) T(box(1.2, 0.5, 2.6, M.gris), 0, F + 3.05, -0.4);
   }
   fusionarGrupo(base); fusionarGrupo(top);
+  if (MT) { const rj = pintura(0xc8442e), o = { techo: pintura(0xf2ead8), franja: pintura(0xffc93c) }; base.add(mallaModelo(MT.malla, rj, o)); top.add(mallaModelo(MT.alto_malla, rj, o)); }
   g.rotation.order = 'YXZ'; return { g, base, top, gente, asientos };
 }
 function armarTren() {

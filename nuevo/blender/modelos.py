@@ -859,12 +859,71 @@ def heli():
     mq, tq = _lista(q, 'cola')
     return {'malla': m, 'rotor': mr, 'cola': mq, 'tris': t + tq, 'trisRueda': tr, 'alto': 1.5}
 
+# ---------- tren: carrocería de la locomotora y de los vagones en dos mallas (abajo y arriba, como el colectivo); el interior lo arma el juego ----------
+# Coordenadas del vagón del juego: adelante = +z, piso en y = 0.62, ancho 4.2. La puerta (1,6 m, a los dos lados) va a 1,25 m de una punta.
+T_X, T_CORTE = 2.13, 1.62
+T_PERFIL = [(T_X, .45), (T_X, .62), (T_X, T_CORTE), (T_X, 1.74), (T_X, 2.68), (T_X, 2.96), (2.03, 3.16), (1.62, 3.37), (.86, 3.49), (0, 3.53)]
+def vagon_tren(L, loco):
+    limpiar()
+    h = L / 2; pu = (-1 if loco else 1) * (h - 1.25); d0, d1 = pu - .8, pu + .8
+    perfil = T_PERFIL + [(-x, y) for x, y in reversed(T_PERFIL[:-1])]; n = len(perfil); nb = len(T_PERFIL) - 1
+    pil = [-h + .1 + k * 1.6 for k in range(int(L / 1.6) + 1)]
+    zs = sorted(set([round(z, 3) for z in [-h, h, d0, d1, pu - .63, pu - .13, pu + .13, pu + .63] + [c + e for c in pil for e in (-.15, .15)] if -h <= z <= h]))
+    def tira(arriba):
+        V, C, Mt = [], [], []
+        for z in zs:
+            for x, y in perfil: V.append((x, y, z))
+        for j in range(len(zs) - 1):
+            zm = (zs[j] + zs[j + 1]) / 2; puerta = d0 < zm < d1
+            for i in range(n - 1):
+                b = i if i < nb else n - 2 - i          # banda: 0 zócalo, 1 chapa de abajo, 2 faja, 3 ventanas, 4 dintel, 5+ techo
+                if b <= 1:
+                    if arriba != (puerta and b == 1): continue
+                    m = 'negro' if b == 0 else 'techo'
+                else:
+                    if not arriba: continue
+                    if b == 3:
+                        if puerta: m = 'cristal' if .13 < abs(zm - pu) < .63 else 'techo'
+                        else: m = 'techo' if any(abs(zm - c) < .15 for c in pil) or abs(zm) > h - .25 else 'cristal'
+                    else: m = 'techo' if b in (2, 4) else 'llanta'
+                C.append((j * n + i, j * n + i + 1, (j + 1) * n + i + 1, (j + 1) * n + i)); Mt.append(m)
+                if b == 1 and not arriba: Mt[-1] = 'pintura'
+        usados = sorted(set(k for c in C for k in c)); mapa = {k: q for q, k in enumerate(usados)}
+        return objeto('tira', [V[k] for k in usados], [tuple(mapa[k] for k in c) for c in C], Mt)
+    ab, ar = [tira(False)], [tira(True)]
+    for sx in (-1, 1):
+        for z in (d0, d1): ar.append(caja('negro', .03, 2.1, .05, sx * (T_X + .005), 1.68, z))                    # marco de la puerta
+        ar.append(caja('negro', .03, 2.1, .03, sx * (T_X + .005), 1.68, pu)); ar.append(caja('cromo', .05, .3, .04, sx * (T_X + .02), 1.55, pu + .1, bis=.012))
+        ar.append(caja('negro', .03, .05, 1.6, sx * (T_X + .005), 2.72, pu))
+    for sz in ((-1,) if loco else (-1, 1)):                                                                  # puntas con el paso al otro vagón
+        for sx in (-1, 1):
+            ab.append(caja('pintura', 1.5, 1.0, .1, sx * 1.36, 1.12, sz * (h - .0), bis=.02)); ar.append(caja('techo', 1.5, 1.72, .1, sx * 1.36, 2.48, sz * (h - .0), bis=.02))
+            ar.append(caja('negro', .12, 2.3, .34, sx * .62, 1.8, sz * (h + .16), bis=.04))                        # fuelle
+        ar.append(caja('negro', 1.36, .12, .34, 0, 3.0, sz * (h + .16), bis=.04)); ar.append(caja('techo', 4.2, .5, .1, 0, 3.2, sz * h, bis=.02))
+        ab.append(caja('negro', 1.36, .06, .5, 0, .62, sz * (h + .16)))
+    for z in ((-.6, 2.2) if loco else (-2.8, 2.4)): ar.append(caja('llanta', 1.9, .24, 2.2, 0, 3.6, z, bis=.07))                  # equipos del techo
+    ar += [caja('llanta', .1, .1, L - 1.2, sx * 1.2, 3.52, 0) for sx in (-1, 1)]
+    if loco:   # frente: trompa baja redondeada, parabrisas inclinado, faros y paragolpes amarillo
+        ab += [caja('pintura', 4.26, 1.0, .14, 0, 1.12, h, bis=.03), caja('pintura', 3.9, .95, 1.0, 0, 1.1, h + .28, bis=.3), caja('franja', 4.3, .3, .5, 0, .66, h + .42, bis=.1), caja('negro', 1.5, .45, .5, 0, .32, h + .5, bis=.08)]
+        for sx in (-1, 1):
+            ab.append(torno('faro', [(.0, .17, 'cromo'), (.04, .2, 'cromo'), (.1, .2, 'cromo'), (.1, .15, 'faro'), (.12, .001)], 14, sx * 1.35, 1.2, h + .7, eje='z'))
+            ab.append(caja('stop', .22, .1, .05, sx * 1.35, .92, h + .775, bis=.02))
+            ar.append(caja('techo', .3, 1.1, .16, sx * 1.98, 2.24, h + .02, rx=.16, bis=.04))
+        ar += [caja('cristal', 3.7, 1.02, .06, 0, 2.24, h + .0, rx=.16), caja('techo', 4.26, .46, .3, 0, 2.98, h - .12, bis=.1), caja('techo', 4.26, .14, .2, 0, 1.69, h + .06, bis=.04),
+               caja('negro', .06, 1.02, .08, 0, 2.24, h + .02, rx=.16), caja('faro', .5, .14, .06, 0, 3.0, h + .04, bis=.03)]
+        for sx in (-1, 1): ar.append(caja('negro', 1.4, .03, .04, sx * .8, 1.95, h + .1, rz=sx * .5))              # limpiaparabrisas
+    m1, t1 = _lista(ab, 'abajo', 40); m2, t2 = _lista(ar, 'arriba', 40)
+    return {'malla': m1, 'alto_malla': m2, 'tris': t1 + t2, 'trisRueda': 0}
+
+def trenLoco(): return vagon_tren(8.4, True)
+def trenCoche(): return vagon_tren(11.2, False)
+
 if __name__ == '__main__':
     solo = [a for a in sys.argv[1:] if a in AUTOS]
     modelos = {}
     for k, dep in (('moto', False), ('motoDep', True)): AUTOS[k] = dep
     AUTOS['grua'] = grua; AUTOS['topadora'] = topadora
-    for f in (avioneta, jet, linea, carga, biplano, heli): AUTOS[f.__name__] = f
+    for f in (avioneta, jet, linea, carga, biplano, heli, trenLoco, trenCoche): AUTOS[f.__name__] = f
     solo = [a for a in sys.argv[1:] if a in AUTOS]
     for k, P in AUTOS.items():
         if solo and k not in solo: continue
