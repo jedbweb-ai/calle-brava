@@ -400,6 +400,7 @@ body.menu-open #hud,body.menu-open #controls,body.menu-open #hint,body.menu-open
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="modelos.js"></script>
 <script src="personas.js"></script>
+<script src="calle.js"></script>
 <script>
 (() => {
 const PI = Math.PI;
@@ -408,7 +409,7 @@ const pick = a => a[(Math.random() * a.length) | 0];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 const hash = (i, j) => (Math.imul(i, 73856093) ^ Math.imul(j, 19349663) ^ 0x5bd1e995) >>> 0;
-const settings = { police: true, persecucion: false, heli: false, gangs: true, races: true, traffic: true, sound: true, mouseSens: 1, sombras: false, detalle: false, horizonte: false, ciclo: false, nocheFija: false, dios: true, modelos: true, personas: true };   // los tres de gráficos vienen apagados
+const settings = { police: true, persecucion: false, heli: false, gangs: true, races: true, traffic: true, sound: true, mouseSens: 1, sombras: false, detalle: false, horizonte: false, ciclo: false, nocheFija: false, dios: true, modelos: true, personas: true, calle: true };   // los tres de gráficos vienen apagados
 try { Object.assign(settings, JSON.parse(localStorage.getItem('calle-brava-n-settings') || '{}')); } catch (e) {}
 settings.races = true;
 const persigue = () => settings.police && settings.persecucion;   // la policía busca al jugador solo con la opción prendida
@@ -1934,7 +1935,7 @@ function armarPueblo(g, add) {
   const pz = -747; reservado.push([112, 168, -775, -735]); MAPA_S.push([114, 166, -758, -736, '#d9cfbd'], [136, 144, -771, -759, '#f4f1ea']);
   add(tbox(52, 0.1, 22, sm, 4), 140, Y + 0.05, pz);
   { const f = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.6, 0.7, 20), stoneMat); add(f, 140, Y + 0.35, pz); const w = new THREE.Mesh(new THREE.CircleGeometry(2.1, 20), new THREE.MeshLambertMaterial({ map: texOf(waterCv, 1, 1), color: 0x9fd8ff })); w.rotation.x = -PI / 2; add(w, 140, Y + 0.66, pz); add(new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.35, 1.8, 8), stoneMat), 140, Y + 1.2, pz); obsCirc(140, pz, 2.5); }
-  const arbolPlaza = (x, z, k) => { const t = new THREE.Mesh(trunkGeo, barkMat); t.scale.setScalar(1.5); add(t, x, Y + 1.35, z); const c = new THREE.Mesh(topGeo, treeMats[k % 3]); c.scale.setScalar(1.7); add(c, x, Y + 3.9, z); obsCirc(x, z, 0.35); };
+  const arbolPlaza = (x, z, k) => { if (calleOn()) { const a = arbolCalle(k % 3, treeMats[k % 3]); a.scale.setScalar(1.5); a.rotation.y = k * 2.1; add(a, x, Y, z); obsCirc(x, z, 0.35); return; } const t = new THREE.Mesh(trunkGeo, barkMat); t.scale.setScalar(1.5); add(t, x, Y + 1.35, z); const c = new THREE.Mesh(topGeo, treeMats[k % 3]); c.scale.setScalar(1.7); add(c, x, Y + 3.9, z); obsCirc(x, z, 0.35); };
   [[-20, -7], [20, -7], [-20, 7], [20, 7], [-10, 8], [10, 8]].forEach(([dx, dz], k) => arbolPlaza(140 + dx, pz + dz, k));
   for (const [dx, dz, r] of [[-6, 0, PI / 2], [6, 0, PI / 2], [0, 5, 0], [0, -5, 0], [-14, 0, PI / 2], [14, 0, PI / 2]]) { const b = box(2.2, 0.45, 0.6, woodMat); b.rotation.y = r; add(b, 140 + dx, Y + 0.45, pz + dz); }
   { const cz = -766, blanco = paredDe(0xf4f1ea), teja = lam(plasterCv, 0xa8473a);
@@ -2512,6 +2513,22 @@ const poleGeo = new THREE.CylinderGeometry(0.07, 0.1, 4.2, 6), trunkGeo = new TH
 const lampHeadMat = basic(0xfff0b8);
 const leafTex = texOf(leafCv, 3, 2), treeMats = [0x6aac57, 0x7cc365, 0x599a5c].map(c => tint(leafTex, c));
 const barkMat = lam(barkCv, 0x8a6044, 2, 1), palmBarkMat = lam(palmBarkCv, 0xb89468, 2, 2), frondMat = lam(frondCv, 0x5fb85a);
+/* árboles, palmeras y faroles hechos con Blender (nuevo/calle.js; fuente en nuevo/blender/calle.py). Opción "árboles y faroles con más detalle". */
+const CALLE = window.CALLE || null, geosModelo = new Map();
+const frondMat2 = lam(frondCv, 0x5fb85a); frondMat2.side = THREE.DoubleSide;
+const farolMat = new THREE.MeshPhongMaterial({ color: 0x2b2a36, specular: 0x555a66, shininess: 40 }), postMat = new THREE.MeshPhongMaterial({ color: 0x4a4c58, specular: 0x666a76, shininess: 40 });
+const papeleroMat = new THREE.MeshLambertMaterial({ color: 0x2f6a4a }), vidrioCalle = new THREE.MeshPhongMaterial({ color: 0x9fc4d8, transparent: true, opacity: 0.35, specular: 0xffffff, shininess: 120, depthWrite: false, side: THREE.DoubleSide });
+const piezaCalle = (partes, m) => new THREE.Mesh(geoModelo(partes).geo, m);
+const calleOn = () => CALLE && settings.calle;
+function mecer(m, amp) {   // la copa se mece con el viento (solo mientras se dibuja)
+  const f = Math.random() * 6.3;
+  m.onBeforeRender = function () { const t = performance.now() / 1000; this.rotation.z = Math.sin(t * 1.1 + f) * amp + Math.sin(t * 2.7 + f * 2) * amp * 0.35; this.rotation.x = Math.sin(t * 0.83 + f * 1.7) * amp; this.updateMatrix(); this.matrixWorld.multiplyMatrices(this.parent.matrixWorld, this.matrix); };
+}
+function arbolCalle(k, leafMat, viento) {   // grupo con tronco y copa; k = 0, 1, 2 (forma)
+  const A = CALLE['arbol' + k], g = new THREE.Group(), c = piezaCalle(A.copa, leafMat);
+  g.add(piezaCalle(A.tronco, barkMat)); c.position.set(A.en[0], A.en[1], A.en[2]); g.add(c); if (viento) mecer(c, 0.022);
+  g.userData.alto = A.alto; return g;
+}
 
 function tagMaterial(text, col) {
   const [c, g] = cv(512, 208); g.fillStyle = '#9a948e'; g.fillRect(0, 0, 512, 208);
@@ -2567,9 +2584,14 @@ function makeProp(type, x, z, nx, nz, leafMat) {
   const g = new THREE.Group(); g.position.set(x, hgt(x, z), z);
   const tilt = new THREE.Group(); g.add(tilt);
   const content = new THREE.Group(); tilt.add(content);
+  const CM = calleOn(); let len = { tree: 3.6, lamp: 4.3, palm: 5.2 }[type];
   if (type === 'tree') {
+    if (CM) { const h = Math.abs(Math.round(x * 7.3 + z * 3.1)), a = arbolCalle(h % 3, leafMat, true), e = 0.92 + (h % 7) * 0.045; a.rotation.y = h % 6; a.scale.setScalar(e); content.add(a); len = a.userData.alto * e; } else {
     const tr = new THREE.Mesh(trunkGeo, barkMat); tr.position.y = 0.9; content.add(tr);
-    const tp = new THREE.Mesh(topGeo, leafMat); tp.position.y = 2.6; content.add(tp);
+    const tp = new THREE.Mesh(topGeo, leafMat); tp.position.y = 2.6; content.add(tp); }
+  } else if (type === 'palm' && CM) {
+    const A = CALLE.palmera, a = new THREE.Group(), c = piezaCalle(A.copa, frondMat2); a.add(piezaCalle(A.tronco, palmBarkMat)); c.position.set(A.en[0], A.en[1], A.en[2]); a.add(c); mecer(c, 0.03);
+    a.rotation.y = Math.abs(Math.round(x * 3.7 + z * 5.3)) % 6; content.add(a); len = A.alto;
   } else if (type === 'palm') {
     const tr = new THREE.Mesh(palmTrunkGeo, palmBarkMat); tr.position.set(0.12, 2.5, 0); tr.rotation.z = -0.05; content.add(tr);
     for (let k = 0; k < 6; k++) {
@@ -2578,12 +2600,13 @@ function makeProp(type, x, z, nx, nz, leafMat) {
     }
     const nut = box(0.3, 0.3, 0.3, mat(0x6b4a36)); nut.position.set(0.25, 4.7, 0); content.add(nut);
   } else {
+    if (CM) { const A = nx || nz ? CALLE.farol : CALLE.farolPlaza, a = new THREE.Group(); a.add(piezaCalle(A.metal, farolMat), piezaCalle(A.luz, lampHeadMat)); if ((nx || nz) && Math.abs(Math.round(x * 1.7 + z * 2.3)) % 3 === 0) a.add(piezaCalle(CALLE.papelero.chapa, papeleroMat)); a.rotation.y = Math.atan2(-nx, -nz); content.add(a); len = A.alto; } else {
     const pole = new THREE.Mesh(poleGeo, mat(0x2b2838)); pole.position.y = 2.1; content.add(pole);
-    const head = box(0.5, 0.22, 0.5, lampHeadMat); head.position.set(nx * 0.4, 4.15, nz * 0.4); content.add(head);
+    const head = box(0.5, 0.22, 0.5, lampHeadMat); head.position.set(nx * 0.4, 4.15, nz * 0.4); content.add(head); }
     const charco = new THREE.Mesh(luzPisoGeo, luzPisoMat); charco.position.set(nx * 1.3, 0.07, nz * 1.3); charco.renderOrder = 2; g.add(charco);
   }
   return { g, tilt, content, type, x, z, state: 'up', ang: 0, av: 0, t: 0, landed: false,
-    len: { tree: 3.6, lamp: 4.3, palm: 5.2 }[type], color: type === 'tree' ? leafMat.color.getHex() : type === 'palm' ? 0x4f9a4e : 0x2b2838, byPlayer: false, dx: 0, dz: 0 };
+    len, color: type === 'tree' ? leafMat.color.getHex() : type === 'palm' ? 0x4f9a4e : 0x2b2838, byPlayer: false, dx: 0, dz: 0 };
 }
 function burst(x, y, z, color, n, power) {
   for (let i = 0; i < n; i++) {
@@ -2730,6 +2753,7 @@ const lawnMat = lam(grassCv, 0xffffff, 1), hedgeMat = lam(leafCv, 0x5ea463, 1), 
 const villaMat = lam(plasterCv), villaGlassMat = lam(glassCv, 0xffffff, 1), picketMat = lam(picketCv, 0xffffff, 1), poolMat = new THREE.MeshBasicMaterial({ map: texOf(poolCv) });
 const fountMat = new THREE.MeshBasicMaterial({ map: texOf(waterCv), color: 0xc8f2ff }), terraceMats = [stoneMat, stoneMat, lawnMat, stoneMat, stoneMat, stoneMat];
 function decoTree(g, x, y, z, s = 1) {
+  if (calleOn()) { const a = arbolCalle((Math.random() * 3) | 0, treeMats[(Math.random() * 3) | 0]); a.position.set(x, y, z); a.scale.setScalar(s * 0.95); a.rotation.y = Math.random() * 6; g.add(a); return; }
   const tr = new THREE.Mesh(trunkGeo, barkMat); tr.position.set(x, y + 0.9 * s, z); tr.scale.setScalar(s); g.add(tr);
   const tp = new THREE.Mesh(topGeo, treeMats[(Math.random() * 3) | 0]); tp.position.set(x, y + 2.6 * s, z); tp.scale.setScalar(s); g.add(tp);
 }
@@ -3479,13 +3503,16 @@ function buildPlaza(g, x0, z0, rng, bprops, feria) {
   const p1 = tbox(28, 0.14, 2.6, sandPath, 4); p1.position.set(cx, 0.07, cz); g.add(p1);
   const p2 = tbox(2.6, 0.14, 28, sandPath, 4); p2.position.set(cx, 0.07, cz); g.add(p2);
   const ring = new THREE.Mesh(new THREE.CylinderGeometry(4.6, 4.6, 0.15, 24), sandPath); ring.position.set(cx, 0.08, cz); g.add(ring);
+  const CM = calleOn();
+  if (CM) { const f = piezaCalle(CALLE.fuente.piedra, stoneMat); f.position.set(cx, 0, cz); g.add(f); const water = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.3, 0.08, 24), fountMat); water.position.set(cx, 0.7, cz); g.add(water); } else {
   const base = new THREE.Mesh(new THREE.CylinderGeometry(2.5, 2.6, 0.7, 20), stoneMat); base.position.set(cx, 0.35, cz); g.add(base);
   const water = new THREE.Mesh(new THREE.CylinderGeometry(2.15, 2.15, 0.08, 20), fountMat); water.position.set(cx, 0.68, cz); g.add(water);
   const col = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.4, 1.7, 10), stoneMat); col.position.set(cx, 1.4, cz); g.add(col);
-  const bowl = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 0.6, 0.35, 16), stoneMat); bowl.position.set(cx, 2.3, cz); g.add(bowl);
+  const bowl = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 0.6, 0.35, 16), stoneMat); bowl.position.set(cx, 2.3, cz); g.add(bowl); }
   const top = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, 0.06, 16), basic(0x8fdcf0)); top.position.set(cx, 2.48, cz); g.add(top);
   for (const [dx, dz, ry] of [[-6.5, 2.2, 0], [6.5, -2.2, PI], [2.2, 6.5, PI / 2], [-2.2, -6.5, -PI / 2]].slice(feria === 'recital' ? 4 : feria ? 2 : 0)) {
     const bg = new THREE.Group(); bg.position.set(cx + dx, 0, cz + dz); bg.rotation.y = ry;
+    if (CM) { bg.add(piezaCalle(CALLE.bancoPlaza.madera, woodMat), piezaCalle(CALLE.bancoPlaza.metal, farolMat)); g.add(bg); continue; }
     const seat = box(2.2, 0.12, 0.6, woodMat); seat.position.y = 0.5; bg.add(seat);
     const back = box(2.2, 0.5, 0.1, woodMat); back.position.set(0, 0.8, 0.28); bg.add(back);
     for (const lx of [-0.9, 0.9]) { const leg = box(0.1, 0.5, 0.5, mat(0x2b2838)); leg.position.set(lx, 0.25, 0); bg.add(leg); }
@@ -4471,10 +4498,19 @@ const semM = { poste: mat(0x3a3a44), caja: mat(0x1d1b26), off: [mat(0x4a1c1c), m
 function ponerSemaforo(b) {
   const cx = b.i * P, cz = b.j * P; if (!b.g || !semEn(cx, cz)) return;
   const fijo = new THREE.Group(), lit = { z: [0, 1, 2].map(() => new THREE.Group()), x: [0, 1, 2].map(() => new THREE.Group()) };
-  const medio = alongZ => (alongZ ? hwyX(cx, cz) : hwyZ(cz, cx)) ? HALF - 0.9 : ROAD;   // media calzada de la calle que va en ese sentido
+  const CM = calleOn(), medio = alongZ => (alongZ ? hwyX(cx, cz) : hwyZ(cz, cx)) ? HALF - 0.9 : ROAD;   // media calzada de la calle que va en ese sentido
   for (const [hx, hz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
     const az = hz !== 0, rx = -hz, rz = hx, lado = medio(az) + 0.7, atras = medio(!az) + 0.7, x = cx - hx * atras + rx * lado, z = cz - hz * atras + rz * lado, y = hgt(x, z), ry = Math.atan2(hx, hz), brazo = Math.min(7.5, lado - LANE);
     const pon = (G, m, dr, yy, df) => { m.position.set(x - rx * dr - hx * df, y + yy, z - rz * dr - hz * df); m.rotation.y = ry; G.add(m); };
+    if (CM) {
+      const S_ = CALLE.semaforo, br = piezaCalle(S_.brazo, postMat); br.scale.x = brazo + 0.25;
+      pon(fijo, piezaCalle(S_.poste, postMat), 0, 0, 0); pon(fijo, br, 0, 5.2, 0); pon(fijo, piezaCalle(S_.codo, postMat), 0, 5.2, 0);
+      for (const [dr, yc, k, d0] of [[brazo, 4.5, 1, 0], [0, 2.75, 0.72, 0.2]]) {
+        const cb = piezaCalle(S_.cabeza, semM.caja); cb.scale.setScalar(k); pon(fijo, cb, dr, yc, d0);
+        for (let q = 0; q < 3; q++) { const yy = yc + (1 - q) * 0.4 * k, l0 = piezaCalle(S_.lente, semM.off[q]), l1 = piezaCalle(S_.lente, semM.on[q]); l0.scale.setScalar(k); l1.scale.setScalar(k * 1.08); pon(fijo, l0, dr, yy, d0 + 0.13 * k); pon(lit[az ? 'z' : 'x'][q], l1, dr, yy, d0 + 0.142 * k); }
+      }
+      continue;
+    }
     pon(fijo, box(0.2, 5.3, 0.2, semM.poste), 0, 2.65, 0); pon(fijo, box(0.42, 0.5, 0.42, semM.caja), 0, 0.25, 0); pon(fijo, box(brazo, 0.13, 0.13, semM.poste), brazo / 2, 5.2, 0);
     for (const [dr, yc, k] of [[brazo, 4.55, 1], [0.02, 2.75, 0.72]]) {   // la cabeza colgada sobre el carril y una repetidora en el poste
       pon(fijo, box(0.46 * k, 1.3 * k, 0.3, semM.caja), dr, yc, dr ? 0 : 0); pon(fijo, box(0.62 * k, 0.06, 0.4, semM.caja), dr, yc + 0.68 * k, 0.05);
@@ -4508,9 +4544,15 @@ function paradaDe(i, j, s) {   // ¿la cara s de la cuadra (i, j) tiene parada? 
 function armarParada(g, pd) {
   const G = new THREE.Group(), gris = mat(0x3a3a44), rojo = mat(0xc8442e), crema = mat(0xf2ead8);
   const pon = (m, x, y, z) => { m.position.set(x, y, z); G.add(m); return m; };
+  if (calleOn()) {
+    const A = CALLE.parada, [cx_, cz_] = A.cartel;
+    G.add(piezaCalle(A.metal, postMat), piezaCalle(A.techo, rojo), piezaCalle(A.vidrio, vidrioCalle), piezaCalle(A.banco, woodMat));
+    pon(box(0.95, 0.75, 0.07, labelMat('PARADA', '#1f5a8a', '#ffffff')), cx_, 2.85, cz_); pon(box(0.95, 0.34, 0.07, labelMat('LÍNEA 60', '#ffc93c', '#1d1b2e')), cx_, 2.28, cz_);
+  } else {
   for (const z of [-1.3, 1.3]) pon(box(0.1, 2.5, 0.1, gris), 0.3, 1.25, z);
   pon(box(1.5, 0.08, 3.3, rojo), -0.3, 2.52, 0); pon(box(1.56, 0.14, 0.08, crema), -0.3, 2.44, -1.65); pon(box(1.56, 0.14, 0.08, crema), -0.3, 2.44, 1.65); pon(box(0.08, 0.14, 3.3, crema), 0.45, 2.44, 0);
   pon(box(0.1, 3.1, 0.1, gris), 0.3, 1.55, 2.1); pon(box(0.95, 0.75, 0.07, labelMat('PARADA', '#1f5a8a', '#ffffff')), 0.3, 2.85, 2.1); pon(box(0.95, 0.34, 0.07, labelMat('LÍNEA 60', '#ffc93c', '#1d1b2e')), 0.3, 2.28, 2.1);
+  }
   fusionarGrupo(G); G.position.set(pd.x, hgt(pd.x, pd.z), pd.z); G.rotation.y = Math.atan2(pd.dx, pd.dz); g.add(G);
 }
 function makeBlock(i, j) {
@@ -4765,7 +4807,6 @@ const SHIRT_TEX = ['tee', 'stripes', 'buttons', 'print', 'jacket', 'plaid'].map(
    El esqueleto es el de siempre (cuerpo, cabeza, brazos y piernas que giran desde el hombro o la cadera), así todas las poses siguen andando;
    solo cambian las cajas por piezas redondeadas. Antebrazo y pierna de abajo van en un grupo aparte que se dobla solo según el giro del brazo o la pierna. */
 const PERSONA = window.PERSONA || null;
-const geosModelo = new Map();
 const UV_TORSO = (x, y, z, nz) => [nz < 0 ? 0.5 - x / 0.56 : 0.5 + x / 0.56, (y - 0.94) / 0.66], UV_CARA = (x, y) => [0.5 - x / 0.4, (y - 0.03) / 0.42];
 function piezaPers(nombre, mapa, uv) {
   const G = geoModelo(PERSONA[nombre]);
@@ -5324,15 +5365,17 @@ const pintura = col => pinturas[col] || (pinturas[col] = brillo(col));
 function geoModelo(partes, q = 4096) {   // partes de modelos.js -> una geometría con un grupo por material
   let G = geosModelo.get(partes); if (G) return G;
   const bytes = s => { const b = atob(s), u = new Uint8Array(b.length); for (let k = 0; k < b.length; k++) u[k] = b.charCodeAt(k); return u.buffer; };
-  const pos = [], nor = [], idx = [], mats = [], geo = new THREE.BufferGeometry(); let base = 0;
+  const pos = [], nor = [], idx = [], uvs = [], mats = [], geo = new THREE.BufferGeometry(); let base = 0;
   for (const p of partes) {
     const P_ = new Int16Array(bytes(p.pos)), N = new Int8Array(bytes(p.nor)), I = new Uint16Array(bytes(p.idx));
     geo.addGroup(idx.length, I.length, mats.length); mats.push(p.mat);
     for (let k = 0; k < P_.length; k++) { pos.push(P_[k] / q); nor.push(N[k] / 127); }
+    if (p.uv) { const U = new Int16Array(bytes(p.uv)); for (let k = 0; k < U.length; k++) uvs.push(U[k] / 1024); }
     for (let k = 0; k < I.length; k++) idx.push(I[k] + base);
     base += P_.length / 3;
   }
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); geo.setIndex(idx);
+  if (uvs.length) geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   geosModelo.set(partes, G = { geo, mats }); return G;
 }
 const mallaModelo = (partes, bm, o, q) => { const G = geoModelo(partes, q); return new THREE.Mesh(G.geo, G.mats.map(n => n === 'pintura' ? bm : n === 'techo' || n === 'franja' ? (o && o[n]) || bm : MAT_MODELO[n])); };
@@ -11569,6 +11612,7 @@ const SETTINGS_UI = [
   ['traffic', 'Autos en la calle', 'Tráfico de autos y motos'],
   ['sound', 'Sonido', 'Golpes, motores y sirenas'],
   ['personas', 'Gráficos: personajes con más detalle', 'Gente con cuerpo redondeado, codos y rodillas que se doblan. Apagalo si el juego anda lento (viene prendido; cambia en la gente que aparece después)'],
+  ['calle', 'Gráficos: árboles y faroles con más detalle', 'Árboles con ramas y copa que se mece, palmeras y faroles nuevos. Apagalo si el juego anda lento (viene prendido; cambia en las cuadras que se cargan después).'],
   ['modelos', 'Gráficos: autos con más detalle', 'Autos modelados con curvas, vidrios, interior y ruedas que giran. Apagalo si el juego anda lento (viene prendido)'],
   ['sombras', 'Gráficos: sombras', 'El sol proyecta sombras de edificios, árboles, autos y gente. Más pesado (viene apagado)'],
   ['detalle', 'Gráficos: edificios con detalle', 'Balcones, cornisas, terrazas con tanques y carteles, obras, cocheras, cines y casonas (viene apagado)'],
