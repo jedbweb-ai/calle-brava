@@ -10,7 +10,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import modelos as M
 from modelos import objeto, caja, unir, suavizar, exportar, soldar, activo
 
-M.MAT += ['remera', 'remeraF', 'piel', 'cara', 'pantalon', 'zapato', 'pelo', 'cinto']
+M.MAT += ['remera', 'remeraF', 'piel', 'cara', 'pantalon', 'zapato', 'pelo', 'cinto', 'color']
 SALIDA = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'personas.js')
 CODO, RODILLA = -0.31, -0.43
 
@@ -121,13 +121,45 @@ def cinto():
 def cuello():
     return listo(tubo('piel', [(1.57, .085, .085), (1.7, .08, .082)], 12, 2.2, (False, False)))
 
+# ---------- accesorios (gorra, bandana y anteojos en las coordenadas de la cabeza; mochila y bolso en las del cuerpo) ----------
+def gorra():
+    p = [tubo('color', [(0.40, .25, .25, .008), (0.47, .25, .25, .008), (0.525, .228, .228, .008), (0.56, .165, .165, .008), (0.575, .06, .06, .008)], 18, 3.0),
+         tubo('color', [(0.432, .19, .14, -.3), (0.44, .2, .15, -.3), (0.455, .2, .15, -.3), (0.462, .19, .14, -.3)], 14, 2.6),      # visera
+         tubo('color', [(0.575, .03, .03, .008), (0.59, .025, .025, .008)], 8, 2)]                                                    # botón
+    return listo(unir(p, 'gorra'), 50)
+
+def bandana():
+    p = [tubo('color', [(0.345, .245, .245, .008), (0.355, .252, .252, .008), (0.445, .252, .252, .008), (0.455, .245, .245, .008)], 18, 3.0, (False, False)),
+         caja('color', .12, .16, .07, 0, .36, .285, rx=.15, bis=.025), caja('color', .05, .2, .03, .05, .27, .3, rz=.3, bis=.012), caja('color', .05, .18, .03, -.04, .28, .3, rz=-.25, bis=.012)]
+    return listo(unir(p, 'bandana'), 50)
+
+def anteojos():
+    p = [caja('cinto', .15, .085, .02, sx * .09, .27, -.213, bis=.008) for sx in (-1, 1)]
+    p.append(caja('cinto', .05, .02, .015, 0, .285, -.213))
+    for sx in (-1, 1): p.append(caja('cinto', .012, .018, .21, sx * .207, .285, -.11))
+    return listo(unir(p, 'anteojos'), 40)
+
+def capucha():
+    return listo(caja('remera', .46, .21, .21, 0, .05, .2, rx=.2, bis=.08), 60)
+
+def mochila():
+    p = [caja('color', .4, .48, .19, 0, 1.3, .265, bis=.055), caja('color', .28, .2, .07, 0, 1.2, .375, bis=.025), caja('cinto', .3, .02, .03, 0, 1.47, .365)]
+    for sx in (-1, 1):
+        p += [caja('cinto', .05, .44, .014, sx * .17, 1.36, -.172, rx=-.03), caja('cinto', .05, .014, .36, sx * .17, 1.607, 0), caja('cinto', .05, .2, .014, sx * .19, 1.08, -.08, rx=1.0)]
+    return listo(unir(p, 'mochila'), 50)
+
+def bolso():
+    p = [caja('color', .12, .3, .34, -.36, .98, 0, bis=.04), caja('color', .13, .1, .3, -.36, 1.1, 0, bis=.03), caja('color', .035, .62, .035, -.3, 1.36, 0, rz=-.06, bis=.01)]
+    return listo(unir(p, 'bolso'), 50)
+
 if __name__ == '__main__':
     M.limpiar()
     cola = lambda: [tubo('pelo', [(-.02, .03, .03, .3), (.02, .055, .055, .29), (.2, .062, .062, .25), (.3, .05, .05, .225), (.34, .03, .03, .21)], 10, 2.2)]
     rodete = lambda: [tubo('pelo', [(.47, .06, .06, .12), (.5, .105, .105, .12), (.58, .115, .115, .12), (.65, .1, .1, .12), (.68, .05, .05, .12)], 12, 2.2)]
     piezas = dict(torso=torso(False), torsoF=torso(True), cuello=cuello(), cabeza=cabeza(),
                   pelo_short=pelo(.3, .17), pelo_bob=pelo(.16, .05), pelo_long=pelo(.05, -.15), pelo_pony=pelo(.3, .17, extra=cola), pelo_bun=pelo(.3, .17, extra=rodete),
-                  brazo=brazo(), antebrazo=antebrazo(), mano=mano(), muslo=muslo(), pierna=pierna(), pie=pie(), pollera=pollera(), cinto=cinto())
+                  brazo=brazo(), antebrazo=antebrazo(), mano=mano(), muslo=muslo(), pierna=pierna(), pie=pie(), pollera=pollera(), cinto=cinto(),
+                  gorra=gorra(), bandana=bandana(), anteojos=anteojos(), capucha=capucha(), mochila=mochila(), bolso=bolso())
     total = 0
     for k, (out, tris) in piezas.items(): print(k, tris); total += tris
     sal = {k: v[0] for k, v in piezas.items()}; sal['codo'] = CODO; sal['rodilla'] = RODILLA

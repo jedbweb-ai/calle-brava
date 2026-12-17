@@ -9,7 +9,7 @@ import bpy, bmesh, math, json, base64, os, sys
 import numpy as np
 from mathutils import Vector, Matrix
 
-MAT = ['pintura', 'techo', 'franja', 'vidrio', 'negro', 'cromo', 'faro', 'stop', 'interior', 'goma', 'llanta', 'tapizado', 'hueco']
+MAT = ['pintura', 'techo', 'franja', 'vidrio', 'negro', 'cromo', 'faro', 'stop', 'interior', 'goma', 'llanta', 'tapizado', 'hueco', 'cristal']
 SALIDA = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'modelos.js')
 
 def limpiar():
@@ -608,14 +608,326 @@ AUTOS['colectivo'] = dict(E=E11([(-4.85, .5, 1.2, 1.38), (-4.83, .42, 1.27, 1.42
                           rueda=dict(r=.5, x=1.1, zd=-3.1, zt=3.0, a=.17, arco=.6), asiento=(-.62, .12, -3.9, 1), q=1, mono=True, material=mat_bus, sin_interior=True, sin_lineas=True,
                           FS={4: [0, .16, .62, .86], 7: [0, .14, .6, .84]}, cortes=sorted([-4.435, -4.35] + [c + d for c in BUS_PARANTES for d in (-.08, .08)]), partir=1.51)
 
+# ---------- máquinas de la obra: grúa con garra y topadora (piezas sueltas, como las motos; lo que se mueve va en mallas aparte) ----------
+PLUMA_L = math.hypot(5.4 - 2.3, 7.4 - 0.85)   # largo de la pluma: de su eje (0, 2.3, -0.85) a la punta (GARRA_Y, GARRA_D del juego)
+
+def _lista(piezas, nombre, grados=40, q=4096):
+    for o in piezas: suavizar(o, grados)
+    return exportar(unir(piezas, nombre), q)
+
+def grua():
+    limpiar()
+    c = [caja('negro', 2.2, .4, 7.0, 0, .8, .1, bis=.04)]                                                  # chasis
+    c += [caja('negro', 2.44, .26, .24, 0, .76, -3.62, bis=.05), caja('negro', 2.3, .2, .16, 0, .76, 3.66, bis=.04)]   # paragolpes
+    # cabina: mitad de abajo de chapa, parantes, techo y vidrios
+    c += [caja('pintura', 2.4, .95, 1.9, 0, 1.52, -2.6, bis=.07), caja('pintura', 2.44, .12, 1.96, 0, 2.82, -2.6, bis=.045)]
+    for sx in (-1, 1):
+        for z in (-3.5, -1.7): c.append(caja('pintura', .1, .8, .1, sx * 1.15, 2.38, z, bis=.02))
+        c.append(caja('vidrio', .03, .74, 1.7, sx * 1.17, 2.38, -2.6))
+        c.append(caja('negro', .05, .5, .04, sx * 1.36, 2.3, -3.35)); c.append(caja('cromo', .03, .26, .16, sx * 1.4, 2.42, -3.37, bis=.01))   # espejos
+        c.append(caja('faro', .34, .17, .05, sx * .86, 1.3, -3.545, bis=.02)); c.append(caja('stop', .3, .14, .05, sx * .9, .98, 3.72, bis=.02))
+        c.append(caja('negro', .2, .05, .7, sx * 1.22, .62, -1.95)); c.append(caja('negro', .2, .05, .7, sx * 1.22, .92, -1.95))             # estribos
+        c.append(caja('negro', .5, .1, 1.5, sx * 1.12, 1.16, -2.5, bis=.03))                               # guardabarros de adelante
+    c += [caja('vidrio', 2.16, .74, .03, 0, 2.38, -3.5), caja('vidrio', 2.16, .74, .03, 0, 2.38, -1.7)]
+    c += [caja('negro', 1.5, .42, .05, 0, 1.38, -3.545, bis=.015)] + [caja('cromo', 1.4, .035, .03, 0, 1.24 + k * .095, -3.575) for k in range(4)]   # parrilla
+    c += [caja('tapizado', .6, .5, .6, sx * .5, 1.75, -2.3, bis=.06) for sx in (-1, 1)] + [caja('negro', 2.1, .3, .3, 0, 2.0, -3.3, bis=.05)]        # butacas y tablero
+    c.append(torno('cromo', [(1.95, .001), (1.95, .075), (3.15, .075), (3.2, .095), (3.3, .095), (3.3, .001)], 12, .95, 0, -1.45, eje='y'))           # escape
+    # plataforma, torreta, contrapeso
+    c += [caja('pintura', 2.4, .3, 4.6, 0, 1.15, 1.2, bis=.045), caja('negro', 2.0, .8, .8, 0, 1.7, 3.2, bis=.09), caja('pintura', 2.04, .14, .84, 0, 1.52, 3.2, bis=.03)]
+    c += [caja('negro', 2.42, .03, .1, 0, 1.31, z) for z in (-.9, -.1, .7, 1.5, 2.3)]
+    c.append(torno('llanta', [(1.28, .001), (1.28, .8), (1.42, .8), (1.46, .7), (2.05, .7), (2.12, .6), (2.12, .001)], 20, 0, 0, -.85, eje='y'))      # torreta
+    for sx in (-1, 1): c.append(caja('negro', .12, .75, .8, sx * .42, 2.25, -.85, bis=.04))               # orejas del eje de la pluma
+    c.append(torno('cromo', [(-.48, .001), (-.48, .1), (.48, .1), (.48, .001)], 12, 0, 2.3, -.85))
+    c.append(torno('llanta', [(-.3, .001), (-.3, .26), (-.26, .3), (-.26, .2), (.26, .2), (.26, .3), (.3, .26), (.3, .001)], 14, 0, 1.75, .35))       # tambor del cable
+    c.append(torno('cromo', [(-.7, .001), (-.7, .27), (-.62, .3), (.62, .3), (.7, .27), (.7, .001)], 14, -1.0, .72, .2, eje='z'))                     # tanque
+    for sx in (-1, 1):
+        for z in (-1.3, 3.0):                                                                              # patas de apoyo
+            c += [caja('llanta', .62, .26, .42, sx * 1.45, .95, z, bis=.04), caja('llanta', .26, .7, .26, sx * 1.75, .5, z, bis=.03), caja('negro', .5, .07, .5, sx * 1.75, .1, z, bis=.02)]
+        c.append(caja('negro', .46, .1, 1.9, sx * 1.12, 1.2, 2.05, bis=.03))                               # guardabarros de atrás
+    m, t = _lista(c, 'grua')
+    L = PLUMA_L
+    b = [caja('pintura', .6, .6, L * .62, 0, 0, -L * .31, bis=.05), caja('llanta', .42, .42, L * .45, 0, 0, -L * .76, bis=.035), caja('negro', .7, .56, .7, 0, 0, -L, bis=.07)]
+    b += [caja('negro', .64, .64, .12, 0, 0, -z, bis=.02) for z in (.25, L * .3, L * .6)]
+    for sx in (-1, 1): b += [caja('negro', .02, .3, L * .5, sx * .305, 0, -L * .31)]
+    b.append(torno('cromo', [(-.2, .001), (-.2, .24), (-.14, .27), (-.14, .18), (.14, .18), (.14, .27), (.2, .24), (.2, .001)], 14, 0, -.05, -L))   # polea
+    mb, tb = _lista(b, 'pluma')
+    gc = [caja('negro', .9, .4, .9, 0, .95, 0, bis=.09), caja('pintura', .5, .3, .5, 0, 1.25, 0, bis=.06), torno('cromo', [(1.38, .001), (1.38, .1), (1.5, .1), (1.5, .001)], 10, 0, 0, 0, eje='y')]
+    gc += [caja('cromo', .2, .12, .12, sx * .28, .8, sz * .36, bis=.02) for sx in (-1, 1) for sz in (-1, 1)]
+    mg, tg = _lista(gc, 'garra')
+    d = [caja('cromo', .14, .5, .2, 0, -.22, -.03, rx=-.12, bis=.03), caja('cromo', .14, .5, .19, 0, -.62, -.02, rx=.2, bis=.03), caja('cromo', .13, .13, .34, 0, -.9, .12, rx=-.25, bis=.03),
+         torno('negro', [(-.09, .001), (-.09, .07), (.09, .07), (.09, .001)], 8, 0, 0, 0)]
+    md, td = _lista(d, 'dedo')
+    mr, tr = exportar(hacer_rueda(.55, .2))
+    return {'malla': m, 'pluma': mb, 'garra': mg, 'dedo': md, 'rueda': mr, 'tris': t + tb + tg + td * 4, 'trisRueda': tr, 'radio': .55,
+            'ruedas': [[sx * 1.1, .55, z] for z in (-2.5, 1.4, 2.7) for sx in (-1, 1)], 'patente': [[0, .76, -3.745], [0, 1.2, 3.745]], 'alto': 2.88}
+
+def topadora():
+    limpiar()
+    c = []
+    for sx in (-1, 1):
+        c.append(caja('goma', .7, .92, 4.3, sx * 1.25, .46, .25, bis=.3))                                  # oruga
+        for k in range(12):
+            z = -1.55 + k * .33
+            c += [caja('negro', .74, .05, .13, sx * 1.25, .93, z + .25 - .01), caja('negro', .74, .05, .13, sx * 1.25, -.005 + .02, z + .25)]
+        c.append(caja('negro', .08, .34, 3.3, sx * 1.6, .46, .25, bis=.02))                                # bastidor de la oruga
+        c.append(caja('pintura', .76, .07, 3.9, sx * 1.25, 1.0, .3, bis=.02))                              # guardabarros
+        c.append(caja('faro', .3, .16, .05, sx * .6, 1.5, -2.265, bis=.02)); c.append(caja('stop', .26, .14, .05, sx * .62, 1.5, 2.265, bis=.02))
+        c.append(caja('faro', .22, .14, .08, sx * .7, 3.05, -.12, bis=.02))
+        for z in (.05, 1.75): c.append(caja('negro', .1, 1.4, .1, sx * .88, 2.5, z, bis=.02))              # parantes
+        c.append(caja('vidrio', .03, 1.05, 1.6, sx * .88, 2.42, .9))
+        c.append(caja('negro', .14, .05, .7, sx * 1.02, 1.5, .0))                                          # estribo
+    c += [caja('pintura', 1.9, 1.0, 3.4, 0, 1.35, .55, bis=.09), caja('pintura', 1.7, .8, 1.5, 0, 1.25, -1.5, bis=.11), caja('pintura', 1.74, .1, 1.3, 0, 1.68, -1.5, bis=.035)]
+    c += [caja('negro', 1.3, .56, .05, 0, 1.25, -2.245, bis=.015)] + [caja('cromo', 1.2, .035, .03, 0, 1.05 + k * .1, -2.275) for k in range(5)]   # parrilla
+    c += [caja('negro', .05, .5, .9, sx * .86, 1.3, -1.5) for sx in (-1, 1)]                               # rejillas del motor
+    c.append(torno('cromo', [(1.7, .001), (1.7, .075), (2.55, .075), (2.6, .1), (2.72, .1), (2.72, .001)], 12, .55, 0, -1.5, eje='y'))   # escape
+    c.append(torno('negro', [(1.7, .001), (1.7, .14), (2.0, .14), (2.05, .1), (2.05, .001)], 12, -.5, 0, -1.3, eje='y'))                  # filtro de aire
+    c += [caja('pintura', 2.04, .13, 1.98, 0, 3.22, .9, bis=.05), caja('vidrio', 1.7, 1.05, .03, 0, 2.42, .05), caja('vidrio', 1.7, 1.05, .03, 0, 2.42, 1.75)]
+    c += [caja('tapizado', .62, .16, .6, 0, 1.93, 1.0, bis=.05), caja('tapizado', .62, .7, .14, 0, 2.3, 1.36, rx=-.1, bis=.05), caja('negro', .5, .5, .25, 0, 2.05, .25, bis=.05)]
+    c += [caja('negro', .05, .5, .05, sx * .3, 2.1, .45, rx=.3) for sx in (-1, 1)]                         # palancas
+    c += [caja('negro', .2, .9, .2, 0, .6, 2.55, bis=.03), caja('negro', .8, .2, .6, 0, 1.0, 2.5, bis=.04), caja('cromo', .14, .3, .14, 0, .12, 2.6, rx=.3, bis=.02)]   # escarificador
+    m, t = _lista(c, 'topadora')
+    b = [caja('pintura', 3.3, .5, .2, 0, .34, -.04, rx=-.22, bis=.03), caja('pintura', 3.3, .5, .2, 0, .78, 0, bis=.03), caja('pintura', 3.3, .46, .2, 0, 1.17, -.06, rx=.3, bis=.03),
+         caja('cromo', 3.34, .14, .4, 0, .08, -.1, rx=-.15, bis=.02), caja('pintura', 3.3, .1, .3, 0, 1.36, -.02, bis=.03)]
+    for sx in (-1, 1):
+        b += [caja('pintura', .1, 1.3, .5, sx * 1.66, .72, -.14, bis=.03), caja('negro', .22, .3, 2.0, sx * 1.05, .55, 1.05, bis=.04), caja('cromo', .14, .14, 1.4, sx * .5, 1.15, .8, rx=-.5, bis=.03),
+              caja('negro', .2, .9, .16, sx * 1.05, .7, .16, bis=.03)]
+    b += [caja('negro', .08, 1.1, .12, x, .72, .13) for x in (-.5, .5)]
+    mp, tp = _lista(b, 'pala')
+    r = .34
+    rd = [torno('llanta', [(-.03, .001), (-.03, r), (.03, r), (.03, r * .8), (.06, r * .74), (.06, r * .3), (.1, r * .26), (.1, .001)], 16)]
+    for k in range(8):
+        dn = caja('llanta', .06, .1, .11, 0, r + .02, 0, bis=.015); dn.matrix_world = Matrix.Rotation(k / 8 * math.tau, 4, 'X'); activo(dn); bpy.ops.object.transform_apply(rotation=True); rd.append(dn)
+    for k in range(4):
+        ag = caja('negro', .02, .12, .12, .065, r * .52, 0, bis=.02); ag.matrix_world = Matrix.Rotation((k + .5) / 4 * math.tau, 4, 'X'); activo(ag); bpy.ops.object.transform_apply(rotation=True); rd.append(ag)
+    mr, tr = _lista(rd, 'rueda', 35)
+    return {'malla': m, 'pala': mp, 'rueda': mr, 'tris': t + tp, 'trisRueda': tr, 'radio': r, 'fijas': 1,
+            'ruedas': [[sx * 1.635, .46, z] for z in (-1.42, .25, 1.92) for sx in (-1, 1)], 'patente': [[0, .95, 2.82]], 'alto': 3.3}
+
+# ---------- aviones y helicóptero: fuselaje por cortes a lo largo, alas con perfil, hélices y rotores aparte ----------
+def fuse(mat, secs, seg=16, e=2.2):
+    """secs = [(z, rx, ry, cy)] de la trompa a la cola; mat = nombre o función (seno del ángulo: 1 arriba, -1 abajo; z del medio) -> nombre"""
+    V, C, Mt = [], [], []
+    n = len(secs)
+    for z, rx, ry, cy in secs:
+        for k in range(seg):
+            a = (k + .5) / seg * math.tau; c, sn = math.cos(a), math.sin(a)
+            V.append((rx * math.copysign(abs(c) ** (2 / e), c), cy + ry * math.copysign(abs(sn) ** (2 / e), sn), z))
+    for i in range(n - 1):
+        for k in range(seg):
+            k2 = (k + 1) % seg
+            C.append((i * seg + k, i * seg + k2, (i + 1) * seg + k2, (i + 1) * seg + k))
+            Mt.append(mat(math.sin((k + 1) / seg * math.tau), (secs[i][0] + secs[i + 1][0]) / 2) if callable(mat) else mat)
+    C.append(tuple(range(seg))); Mt.append(Mt[0]); C.append(tuple((n - 1) * seg + k for k in range(seg))); Mt.append(Mt[-2])
+    ob = objeto('fuse', V, C, Mt); soldar(ob, 0.00001)
+    return ob
+
+PERFIL = [(-.5, 0), (-.4, .4), (-.12, .5), (.5, .07), (.5, -.07), (-.12, -.42), (-.4, -.36)]
+def ala(mat, secs, vertical=False, punta=None):
+    """secs = [((x, y, z) del medio de la cuerda, cuerda, grosor)] de la raíz a la punta; vertical = deriva (el grosor va a lo ancho)"""
+    V, C, Mt = [], [], []; n = len(PERFIL)
+    for (x, y, z), c, t in secs:
+        for dz, dy in PERFIL: V.append((x + dy * t, y, z + dz * c) if vertical else (x, y + dy * t, z + dz * c))
+    for i in range(len(secs) - 1):
+        for k in range(n):
+            k2 = (k + 1) % n
+            C.append((i * n + k, i * n + k2, (i + 1) * n + k2, (i + 1) * n + k)); Mt.append(punta if punta and i == len(secs) - 2 and len(secs) > 2 else mat)
+    C.append(tuple(range(n))); Mt.append(mat); C.append(tuple((len(secs) - 1) * n + k for k in range(n))); Mt.append(punta or mat)
+    ob = objeto('ala', V, C, Mt); soldar(ob, 0.00001)
+    return ob
+
+def alas(mat, secs, punta=None):   # las dos alas: secs para el lado +x
+    esp = [((-p[0], p[1], p[2]), c, t) for p, c, t in secs]
+    return [ala(mat, secs, punta=punta), ala(mat, esp, punta=punta)]
+
+def rueda_av(x, z, alto, r=.36, w=.11, doble=False):
+    o = []
+    for dx in ((-w * 1.3, w * 1.3) if doble else (0,)):
+        o.append(torno('goma', [(-w, .001, 'llanta'), (-w, r * .55, 'goma'), (-w, r * .8), (-w * .5, r), (w * .5, r), (w, r * .8), (w, r * .55, 'llanta'), (w, .001)], 14, x + dx, r, z))
+    o.append(caja('cromo', .12 if alto > 1 else .09, alto, .12 if alto > 1 else .09, x, r + alto / 2, z, bis=.02))
+    return o
+
+def turbina(x, y, z0, z1, r, m='llanta'):
+    L = z1 - z0
+    return [torno(m, [(0, r * .78, 'cromo'), (L * .04, r * .93, 'cromo'), (L * .12, r), (L * .6, r), (L * .92, r * .7), (L, r * .5, 'negro'), (L * .8, .001)], 16, x, y, z0, eje='z'),
+            torno('negro', [(L * .05, r * .8), (L * .1, .001)], 16, x, y, z0, eje='z'), torno('cromo', [(-L * .02, .001), (L * .06, r * .28), (L * .1, r * .3)], 10, x, y, z0, eje='z')]
+
+def helice(largo, palas=2, cubo='cromo'):
+    o = [torno(cubo, [(-.34, .001), (-.2, .1), (0, .15), (.12, .15), (.12, .001)], 12, eje='z')]
+    for k in range(palas):
+        b = caja('negro', .17, largo / 2, .035, 0, largo / 4 + .05, 0, ry=.4, bis=.012)
+        b.matrix_world = Matrix.Rotation(k / palas * math.tau, 4, 'Y'); activo(b); bpy.ops.object.transform_apply(rotation=True); o.append(b)   # eje Y de Blender = -z del juego
+    return o
+
+def ventanillas(x, y, z0, z1, paso, giro, alto=.3, largo=.4):
+    return [caja('cristal', .05, alto, largo, sx * x, y, z0 + k * paso, rz=-sx * giro, bis=.02) for sx in (-1, 1) for k in range(int((z1 - z0) / paso) + 1)]
+
+def _av(piezas, nombre, extra, hel=None, grados=42, q=4096):   # q = pasos por metro al guardar (los aviones grandes no entran con 4096: ±8 m)
+    m, t = _lista(piezas, nombre, grados, q)
+    d = {'malla': m, 'tris': t, 'trisRueda': 0, 'q': q}; d.update(extra)
+    if hel: d['helice'], th = _lista(hel, 'helice', 40, q); d['trisRueda'] = th
+    return d
+
+def avioneta():
+    limpiar()
+    def f(sn, z): return 'vidrio' if -2.05 < z < 0.3 and sn > .3 else 'franja' if (abs(sn + .15) < .2 and z > -3.3) or z < -3.45 else 'pintura'
+    c = [fuse(f, [(-3.8, .1, .1, 1.6), (-3.72, .42, .42, 1.6), (-3.3, .56, .56, 1.6), (-2.2, .68, .7, 1.62), (-1.9, .7, .82, 1.72), (-1.2, .7, .86, 1.76), (0.1, .68, .84, 1.76), (0.5, .62, .68, 1.7), (1.4, .44, .46, 1.72), (3.3, .13, .2, 1.85), (3.6, .04, .08, 1.88)], 16, 2.6)]
+    c += alas('pintura', [((0, 2.6, -.6), 1.7, .2), ((4.7, 2.62, -.6), 1.5, .16), ((5.25, 2.63, -.55), 1.3, .12)], 'franja')
+    for sx in (-1, 1): c.append(caja('pintura', .07, 1.9, .16, sx * 1.42, 1.86, -.6, rz=sx * .98, bis=.02))                     # montantes
+    c += alas('pintura', [((0, 1.9, 3.05), 1.1, .1), ((1.8, 1.9, 3.15), .7, .07)])
+    c.append(ala('franja', [((0, 1.95, 3.0), 1.3, .1), ((0, 3.3, 3.35), .7, .06)], True))
+    c += rueda_av(-1, -.6, .5) + rueda_av(1, -.6, .5) + rueda_av(0, -2.8, .55)
+    for sx in (-1, 1): c.append(caja('pintura', .1, .08, .9, sx * .95, .42, -.62, bis=.03))
+    c.append(torno('cromo', [(0, .001), (0, .05), (.9, .05), (.9, .001)], 8, .45, 1.05, -2.6, eje='z'))                          # escape
+    return _av(c, 'avioneta', {'helices': [[0, 1.6, -3.86]], 'alto': 3.3}, helice(2.4))
+
+def jet():
+    limpiar()
+    def f(sn, z): return 'cristal' if -5.25 < z < -4.3 and sn > .28 else 'franja' if -.42 < sn < -.12 and z > -5 else 'pintura'
+    c = [fuse(f, [(-6.3, .04, .04, 1.75), (-6.0, .3, .3, 1.78), (-5.25, .62, .62, 1.84), (-4.3, .86, .88, 1.9), (-3, .9, .9, 1.9), (2.5, .9, .9, 1.9), (4, .7, .72, 2.0), (5.1, .3, .34, 2.2), (5.4, .06, .08, 2.25)], 18, 2.1)]
+    c += ventanillas(.84, 2.3, -3.2, 1.6, .8, .45)
+    c += alas('pintura', [((0, 1.3, .3), 3.0, .26), ((5.6, 1.45, 1.5), 1.3, .13), ((6.0, 1.9, 1.75), .8, .08)], 'franja')
+    for sx in (-1, 1): c += turbina(sx * 1.38, 2.42, 2.2, 4.6, .46) + [caja('pintura', .5, .12, 1.2, sx * 1.0, 2.35, 3.4, bis=.03)]
+    c.append(ala('franja', [((0, 2.6, 4.2), 2.2, .16), ((0, 4.75, 5.0), 1.3, .1)], True))
+    c += alas('pintura', [((0, 4.75, 5.0), 1.3, .1), ((2.1, 4.78, 5.3), .7, .06)])
+    c += rueda_av(-1.2, .8, .6) + rueda_av(1.2, .8, .6) + rueda_av(0, -4, .6)
+    return _av(c, 'jet', {'alto': 4.8})
+
+def linea():
+    limpiar()
+    def f(sn, z): return 'cristal' if -16.9 < z < -15.6 and .2 < sn < .75 else 'franja' if -.62 < sn < -.3 or (z > 12.5 and sn < -.3) else 'pintura'
+    c = [fuse(f, [(-17.9, .1, .1, 3.0), (-17.6, .7, .7, 3.05), (-16.9, 1.25, 1.3, 3.2), (-15.6, 1.65, 1.75, 3.34), (-13.5, 1.8, 1.9, 3.4), (10, 1.8, 1.9, 3.4), (13.5, 1.5, 1.6, 3.7), (16.5, .8, .9, 4.2), (18, .2, .3, 4.5), (18.3, .05, .08, 4.55)], 20, 2.1)]
+    c += ventanillas(1.74, 4.06, -13.5, 11.5, 1.0, .36, .36, .46)
+    for sx in (-1, 1): c.append(caja('cristal', .05, 1.5, .8, sx * 1.8, 3.4, -14.6, bis=.05))                                  # puertas
+    c += alas('pintura', [((0, 2.5, .2), 7.0, .7), ((6, 2.7, 1.6), 4.4, .44), ((13.2, 3.0, 3.6), 2.2, .22), ((14.0, 3.9, 4.1), 1.3, .12)], 'franja')
+    for sx in (-1, 1): c += turbina(sx * 6, 1.55, -2.5, 1.2, .88) + [caja('pintura', .22, .7, 2.2, sx * 6, 2.3, .2, bis=.05)]
+    c.append(ala('franja', [((0, 5.0, 14.0), 5.4, .4), ((0, 10.6, 16.9), 2.4, .2)], True))
+    c += alas('pintura', [((0, 4.7, 15.4), 3.4, .3), ((5.0, 4.95, 16.8), 1.5, .14)])
+    c += rueda_av(-2.4, 2.5, 1.3, .44, .14, True) + rueda_av(2.4, 2.5, 1.3, .44, .14, True) + rueda_av(0, -12.5, 1.3, .4, .12, True)
+    c.append(caja('pintura', 3.9, .7, 6.5, 0, 2.2, 1.0, bis=.3))                                                               # carenado del ala
+    return _av(c, 'linea', {'alto': 10.6}, grados=40, q=1024)
+
+def carga():
+    limpiar()
+    def f(sn, z): return 'cristal' if -13.3 < z < -12.1 and .25 < sn < .8 else 'franja' if -.6 < sn < -.3 else 'pintura'
+    c = [fuse(f, [(-13.9, .15, .15, 2.9), (-13.6, .9, .9, 2.95), (-13.0, 1.5, 1.55, 3.15), (-12.1, 1.9, 2.0, 3.32), (-10.5, 2.1, 2.1, 3.4), (8, 2.1, 2.1, 3.4), (11, 1.8, 1.75, 3.9), (14.5, 1.0, 1.0, 4.9), (15.7, .3, .4, 5.3), (15.9, .08, .1, 5.35)], 20, 2.4)]
+    c += alas('techo', [((0, 5.75, -1), 4.6, .55), ((10, 5.75, -1), 3.6, .4), ((14.2, 5.75, -.9), 2.8, .3), ((15, 5.75, -.85), 2.4, .24)], 'franja')
+    c.append(caja('techo', 3.2, .6, 5.4, 0, 5.5, -1, bis=.25))
+    for x in (-10, -5, 5, 10): c += [torno('techo', [(0, .3, 'cromo'), (.25, .58), (.7, .64), (2.6, .6), (3.4, .3), (3.5, .001)], 14, x, 5.25, -4.25, eje='z')]
+    c.append(ala('techo', [((0, 5.4, 12.6), 4.6, .4), ((0, 11.3, 13.7), 3.0, .26)], True))
+    c += alas('pintura', [((0, 11.3, 13.7), 3.2, .28), ((5.5, 11.3, 14.0), 2.0, .16)], 'franja')
+    for sx in (-1, 1):
+        c.append(caja('techo', 1.2, 1.4, 6, sx * 2.4, 1.45, 1, bis=.42))
+        c += rueda_av(sx * 2.4, 0, .5, .4, .14, True) + rueda_av(sx * 2.4, 2.2, .5, .4, .14, True)
+    c += rueda_av(0, -10.5, 1.0, .4, .12, True)
+    c.append(caja('negro', 3.0, .05, .05, 0, 2.2, 15.2))
+    return _av(c, 'carga', {'helices': [[x, 5.25, -4.3] for x in (-10, -5, 5, 10)], 'alto': 11.4}, helice(3.3, 4), grados=40, q=1024)
+
+def biplano():
+    limpiar()
+    def f(sn, z): return 'franja' if z < -2.2 else 'negro' if sn > .78 and -.15 < z < .85 else 'pintura'
+    c = [fuse(f, [(-3.25, .3, .3, 1.5), (-3.15, .56, .56, 1.5), (-2.2, .6, .6, 1.5), (-1, .58, .6, 1.5), (-.15, .56, .58, 1.5), (.85, .5, .52, 1.52), (1.8, .32, .36, 1.62), (2.8, .1, .16, 1.72), (2.95, .03, .05, 1.74)], 16, 2.5)]
+    c += alas('franja', [((0, 1.05, -.8), 1.4, .15), ((3.8, 1.12, -.8), 1.3, .12), ((4.0, 1.13, -.78), 1.0, .08)])
+    c += alas('franja', [((0, 2.6, -1.0), 1.4, .15), ((3.8, 2.6, -1.0), 1.3, .12), ((4.0, 2.6, -.98), 1.0, .08)])
+    for sx in (-1, 1):
+        for sz in (-1.35, -.45): c.append(caja('negro', .06, 1.52, .1, sx * 3, 1.84, sz + (.1 if sz > -1 else 0), bis=.015))
+        c.append(caja('negro', .03, 1.9, .03, sx * 3, 1.84, -.9, rx=.55))
+        for sz in (-1.3, -.6): c.append(caja('negro', .05, .62, .08, sx * .42, 2.28, sz, rz=sx * -.2, bis=.012))
+    c += alas('franja', [((0, 1.72, 2.5), 1.0, .08), ((1.5, 1.72, 2.6), .6, .05)])
+    c.append(ala('pintura', [((0, 1.72, 2.5), 1.1, .08), ((0, 2.85, 2.8), .6, .05)], True))
+    c.append(caja('vidrio', .7, .34, .03, 0, 2.18, -.2, rx=-.5))                                                               # parabrisas
+    c += rueda_av(-.8, -1.2, .6) + rueda_av(.8, -1.2, .6) + rueda_av(0, 2.6, .25, .14, .05)
+    for sx in (-1, 1): c.append(caja('franja', .16, .3, .9, sx * .8, .5, -1.2, bis=.07))                                        # carenados de las ruedas
+    return _av(c, 'biplano', {'helices': [[0, 1.5, -3.3]], 'alto': 2.9}, helice(2.2))
+
+def heli():
+    limpiar()
+    def f(sn, z): return 'vidrio' if z < -1.25 and sn > -.25 else 'franja' if sn < -.3 else 'pintura'
+    c = [fuse(f, [(-3.25, .12, .1, -.25), (-3.1, .5, .42, -.2), (-2.5, .92, .8, -.05), (-1.25, 1.1, .95, 0), (.6, 1.1, .95, 0), (1.6, .9, .82, .08), (2.2, .5, .5, .3), (2.5, .26, .26, .42)], 18, 2.4)]
+    c.append(fuse('pintura', [(2.3, .26, .26, .44), (6.3, .13, .14, .5), (6.6, .05, .06, .5)], 10, 2.2))
+    c.append(ala('franja', [((0, .5, 6.1), 1.2, .1), ((0, 1.9, 6.5), .7, .06)], True)); c += alas('pintura', [((0, .5, 5.2), .6, .06), ((.8, .5, 5.25), .4, .04)])
+    c.append(caja('pintura', 1.3, .55, 2.2, 0, 1.0, .3, bis=.2)); c.append(torno('cromo', [(1.1, .001), (1.1, .11), (1.48, .09), (1.48, .001)], 10, 0, 0, 0, eje='y'))   # motor y mástil
+    for sx in (-1, 1):
+        c.append(torno('negro', [(-1.95, .001), (-1.9, .07), (1.9, .07), (1.95, .001)], 8, sx * .95, -1.35, 0, eje='z')); c.append(caja('negro', .08, .08, .3, sx * .95, -1.27, -2.05, rx=.5))
+        for z in (-1, 1): c.append(caja('negro', .08, .62, .1, sx * .9, -1.06, z, rz=sx * .12, bis=.02))
+        c.append(caja('cristal', .04, .5, .8, sx * 1.1, .15, .2, bis=.05))
+    m, t = _lista(c, 'heli')
+    r = [torno('negro', [(.0, .001), (0, .16), (.34, .16), (.42, .08), (.42, .001)], 12, eje='y')]
+    for k in range(4):
+        b = caja('negro', 4.7, .05, .36, 2.55, .2, 0, rx=.06, bis=.015); b.matrix_world = Matrix.Rotation(k / 4 * math.tau, 4, 'Z'); activo(b); bpy.ops.object.transform_apply(rotation=True); r.append(b)
+    mr, tr = _lista(r, 'rotor')
+    q = [caja('negro', .05, 2.0, .2, 0, 0, 0, ry=.3, bis=.012), torno('cromo', [(-.08, .001), (-.08, .09), (.06, .09), (.06, .001)], 8)]
+    mq, tq = _lista(q, 'cola')
+    return {'malla': m, 'rotor': mr, 'cola': mq, 'tris': t + tq, 'trisRueda': tr, 'alto': 1.5}
+
+# ---------- tren: carrocería de la locomotora y de los vagones en dos mallas (abajo y arriba, como el colectivo); el interior lo arma el juego ----------
+# Coordenadas del vagón del juego: adelante = +z, piso en y = 0.62, ancho 4.2. La puerta (1,6 m, a los dos lados) va a 1,25 m de una punta.
+T_X, T_CORTE = 2.13, 1.62
+T_PERFIL = [(T_X, .45), (T_X, .62), (T_X, T_CORTE), (T_X, 1.74), (T_X, 2.68), (T_X, 2.96), (2.03, 3.16), (1.62, 3.37), (.86, 3.49), (0, 3.53)]
+def vagon_tren(L, loco):
+    limpiar()
+    h = L / 2; pu = (-1 if loco else 1) * (h - 1.25); d0, d1 = pu - .8, pu + .8
+    perfil = T_PERFIL + [(-x, y) for x, y in reversed(T_PERFIL[:-1])]; n = len(perfil); nb = len(T_PERFIL) - 1
+    pil = [-h + .1 + k * 1.6 for k in range(int(L / 1.6) + 1)]
+    zs = sorted(set([round(z, 3) for z in [-h, h, d0, d1, pu - .63, pu - .13, pu + .13, pu + .63] + [c + e for c in pil for e in (-.15, .15)] if -h <= z <= h]))
+    def tira(arriba):
+        V, C, Mt = [], [], []
+        for z in zs:
+            for x, y in perfil: V.append((x, y, z))
+        for j in range(len(zs) - 1):
+            zm = (zs[j] + zs[j + 1]) / 2; puerta = d0 < zm < d1
+            for i in range(n - 1):
+                b = i if i < nb else n - 2 - i          # banda: 0 zócalo, 1 chapa de abajo, 2 faja, 3 ventanas, 4 dintel, 5+ techo
+                if b <= 1:
+                    if arriba != (puerta and b == 1): continue
+                    m = 'negro' if b == 0 else 'techo'
+                else:
+                    if not arriba: continue
+                    if b == 3:
+                        if puerta: m = 'cristal' if .13 < abs(zm - pu) < .63 else 'techo'
+                        else: m = 'techo' if any(abs(zm - c) < .15 for c in pil) or abs(zm) > h - .25 else 'cristal'
+                    else: m = 'techo' if b in (2, 4) else 'llanta'
+                C.append((j * n + i, j * n + i + 1, (j + 1) * n + i + 1, (j + 1) * n + i)); Mt.append(m)
+                if b == 1 and not arriba: Mt[-1] = 'pintura'
+        usados = sorted(set(k for c in C for k in c)); mapa = {k: q for q, k in enumerate(usados)}
+        return objeto('tira', [V[k] for k in usados], [tuple(mapa[k] for k in c) for c in C], Mt)
+    ab, ar = [tira(False)], [tira(True)]
+    for sx in (-1, 1):
+        for z in (d0, d1): ar.append(caja('negro', .03, 2.1, .05, sx * (T_X + .005), 1.68, z))                    # marco de la puerta
+        ar.append(caja('negro', .03, 2.1, .03, sx * (T_X + .005), 1.68, pu)); ar.append(caja('cromo', .05, .3, .04, sx * (T_X + .02), 1.55, pu + .1, bis=.012))
+        ar.append(caja('negro', .03, .05, 1.6, sx * (T_X + .005), 2.72, pu))
+    for sz in ((-1,) if loco else (-1, 1)):                                                                  # puntas con el paso al otro vagón
+        for sx in (-1, 1):
+            ab.append(caja('pintura', 1.5, 1.0, .1, sx * 1.36, 1.12, sz * (h - .0), bis=.02)); ar.append(caja('techo', 1.5, 1.72, .1, sx * 1.36, 2.48, sz * (h - .0), bis=.02))
+            ar.append(caja('negro', .12, 2.3, .34, sx * .62, 1.8, sz * (h + .16), bis=.04))                        # fuelle
+        ar.append(caja('negro', 1.36, .12, .34, 0, 3.0, sz * (h + .16), bis=.04)); ar.append(caja('techo', 4.2, .5, .1, 0, 3.2, sz * h, bis=.02))
+        ab.append(caja('negro', 1.36, .06, .5, 0, .62, sz * (h + .16)))
+    for z in ((-.6, 2.2) if loco else (-2.8, 2.4)): ar.append(caja('llanta', 1.9, .24, 2.2, 0, 3.6, z, bis=.07))                  # equipos del techo
+    ar += [caja('llanta', .1, .1, L - 1.2, sx * 1.2, 3.52, 0) for sx in (-1, 1)]
+    if loco:   # frente: trompa baja redondeada, parabrisas inclinado, faros y paragolpes amarillo
+        ab += [caja('pintura', 4.26, 1.0, .14, 0, 1.12, h, bis=.03), caja('pintura', 3.9, .95, 1.0, 0, 1.1, h + .28, bis=.3), caja('franja', 4.3, .3, .5, 0, .66, h + .42, bis=.1), caja('negro', 1.5, .45, .5, 0, .32, h + .5, bis=.08)]
+        for sx in (-1, 1):
+            ab.append(torno('faro', [(.0, .17, 'cromo'), (.04, .2, 'cromo'), (.1, .2, 'cromo'), (.1, .15, 'faro'), (.12, .001)], 14, sx * 1.35, 1.2, h + .7, eje='z'))
+            ab.append(caja('stop', .22, .1, .05, sx * 1.35, .92, h + .775, bis=.02))
+            ar.append(caja('techo', .3, 1.1, .16, sx * 1.98, 2.24, h + .02, rx=.16, bis=.04))
+        ar += [caja('cristal', 3.7, 1.02, .06, 0, 2.24, h + .0, rx=.16), caja('techo', 4.26, .46, .3, 0, 2.98, h - .12, bis=.1), caja('techo', 4.26, .14, .2, 0, 1.69, h + .06, bis=.04),
+               caja('negro', .06, 1.02, .08, 0, 2.24, h + .02, rx=.16), caja('faro', .5, .14, .06, 0, 3.0, h + .04, bis=.03)]
+        for sx in (-1, 1): ar.append(caja('negro', 1.4, .03, .04, sx * .8, 1.95, h + .1, rz=sx * .5))              # limpiaparabrisas
+    m1, t1 = _lista(ab, 'abajo', 40); m2, t2 = _lista(ar, 'arriba', 40)
+    return {'malla': m1, 'alto_malla': m2, 'tris': t1 + t2, 'trisRueda': 0}
+
+def trenLoco(): return vagon_tren(8.4, True)
+def trenCoche(): return vagon_tren(11.2, False)
+
 if __name__ == '__main__':
     solo = [a for a in sys.argv[1:] if a in AUTOS]
     modelos = {}
     for k, dep in (('moto', False), ('motoDep', True)): AUTOS[k] = dep
+    AUTOS['grua'] = grua; AUTOS['topadora'] = topadora
+    for f in (avioneta, jet, linea, carga, biplano, heli, trenLoco, trenCoche): AUTOS[f.__name__] = f
     solo = [a for a in sys.argv[1:] if a in AUTOS]
     for k, P in AUTOS.items():
         if solo and k not in solo: continue
-        modelos[k] = moto(P) if isinstance(P, bool) else auto(P)
+        modelos[k] = moto(P) if isinstance(P, bool) else P() if callable(P) else auto(P)
         print(k, 'triángulos:', modelos[k]['tris'], '+ rueda', modelos[k]['trisRueda'], 'x4', flush=True)
     for m in modelos.values(): m.pop('tris'); m.pop('trisRueda')
     if not solo or '--escribir' in sys.argv:
