@@ -9,7 +9,7 @@ import bpy, bmesh, math, json, base64, os, sys
 import numpy as np
 from mathutils import Vector, Matrix
 
-MAT = ['pintura', 'vidrio', 'negro', 'cromo', 'faro', 'stop', 'interior', 'goma', 'llanta', 'tapizado']
+MAT = ['pintura', 'techo', 'franja', 'vidrio', 'negro', 'cromo', 'faro', 'stop', 'interior', 'goma', 'llanta', 'tapizado', 'hueco']
 SALIDA = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'modelos.js')
 
 def limpiar():
@@ -122,12 +122,17 @@ def exportar(ob, q=4096):
 
 
 # ---------- superficie de la carrocería: anillos (cortes a lo ancho) unidos a lo largo ----------
-def hermite(P, t, tension=0.5):
-    """curva que pasa por los puntos P (lista de arrays) en los parámetros 0..n-1"""
-    n = len(P); i = min(int(math.floor(t)), n - 2); u = t - i
-    d = lambda k: (P[min(k + 1, n - 1)] - P[max(k - 1, 0)]) * tension * (1 if 0 < k < n - 1 else 2)
+def curva(P, T, t):
+    """curva suave que pasa por los puntos P en los parámetros T (según la distancia entre puntos, así no hace rulos)"""
+    n = len(P); i = n - 2
+    for k in range(n - 1):
+        if t <= T[k + 1]: i = k; break
+    h = T[i + 1] - T[i]; u = (t - T[i]) / h if h > 1e-9 else 0
+    def d(k):
+        a, b = max(k - 1, 0), min(k + 1, n - 1)
+        return (P[b] - P[a]) / max(T[b] - T[a], 1e-9)
     h00, h10, h01, h11 = 2*u**3 - 3*u**2 + 1, u**3 - 2*u**2 + u, -2*u**3 + 3*u**2, u**3 - u**2
-    return h00 * P[i] + h10 * d(i) + h01 * P[i + 1] + h11 * d(i + 1)
+    return h00 * P[i] + h10 * h * d(i) + h01 * P[i + 1] + h11 * h * d(i + 1)
 
 def anillo_cerrado(P, r, tension=0.5):
     n = len(P); i = int(math.floor(r)) % n; u = r - math.floor(r)
@@ -136,70 +141,93 @@ def anillo_cerrado(P, r, tension=0.5):
     h00, h10, h01, h11 = 2*u**3 - 3*u**2 + 1, u**3 - 2*u**2 + u, -2*u**3 + 3*u**2, u**3 - u**2
     return h00 * p1 + h10 * d1 + h01 * p2 + h11 * d2
 
+def hacer_rueda(r, a):
+    """cubierta con hombros redondeados + llanta de 5 rayos (eje a lo largo de x; el lado de afuera es +x)"""
+    perfil = [(-a, r * 0.62, 'goma'), (-a, r * 0.9, 'goma'), (-a * 0.8, r * 0.975, 'goma'), (-a * 0.45, r, 'goma'), (a * 0.45, r, 'goma'), (a * 0.8, r * 0.975, 'goma'), (a, r * 0.9, 'goma'),
+              (a, r * 0.66, 'llanta'), (a * 0.82, r * 0.62, 'negro'), (a * 0.25, r * 0.58, 'negro'), (a * 0.25, 0.001, 'negro')]
+    partes = [torno('goma', perfil, 20)]
+    for k in range(5):
+        ray = caja('llanta', 0.035, r * 0.56, 0.062, a * 0.72, r * 0.33, 0, bis=0.012)
+        ray.matrix_world = Matrix.Rotation(k / 5 * math.tau, 4, 'X'); activo(ray); bpy.ops.object.transform_apply(rotation=True); partes.append(ray)
+    partes.append(torno('llanta', [(a * 0.6, 0.001), (a * 0.98, 0.001), (a * 0.98, 0.07), (a * 0.6, 0.085)], 10))
+    partes.append(torno('negro', [(-a * 0.3, r * 0.54), (a * 0.2, r * 0.54), (a * 0.2, 0.001)], 14))
+    for ob in partes: suavizar(ob, 35)
+    return unir(partes, 'rueda')
 
-def auto_comun():
+def E11(filas):
+    """estaciones de adelante hacia atrás: (z, piso, medio ancho, capó o cintura[, techo, medio ancho del techo])"""
+    return [dict(z=f[0], yb=f[1], w=f[2], yt=f[3], g=1 if len(f) > 4 else 0, yr=f[4] if len(f) > 4 else 0, wr=f[5] if len(f) > 4 else 0) for f in filas]
+
+def auto(P):
+    """Arma un auto. P: E (11 estaciones: 0 cara de adelante, 4 base del parabrisas, 5-7 techo, 8 base de la luneta, 10 cara de atrás),
+       rueda (r, a, x, zd, zt, arco), asiento (x, y, z, s) del chofer, y opciones: q (0 redondo .. 1 cuadrado), abierto, caja (pickup),
+       luneta, vidrio_atras (hasta qué estación), faros ('rasgados' | 'redondos'), atras (asiento de atrás), extras(S, piezas, P)"""
     limpiar()
-    # estaciones de adelante hacia atrás: z, piso, medio ancho, altura del capó o cintura, cabina (0/1), techo, medio ancho del techo
-    E = [
-        dict(z=-2.20, yb=0.36, w=0.80, yt=0.79, g=0),   # 0 cara de adelante
-        dict(z=-2.12, yb=0.27, w=0.90, yt=0.85, g=0),   # 1
-        dict(z=-1.85, yb=0.24, w=0.945, yt=0.89, g=0),  # 2
-        dict(z=-1.38, yb=0.24, w=0.95, yt=0.93, g=0),   # 3 eje delantero
-        dict(z=-0.92, yb=0.24, w=0.95, yt=0.98, g=0),   # 4 base del parabrisas
-        dict(z=-0.28, yb=0.24, w=0.95, yt=0.99, g=1, yr=1.77, wr=0.73),  # 5 arriba del parabrisas
-        dict(z=0.55,  yb=0.24, w=0.95, yt=1.00, g=1, yr=1.81, wr=0.76),  # 6 parante del medio
-        dict(z=1.50,  yb=0.24, w=0.95, yt=1.01, g=1, yr=1.78, wr=0.73),  # 7 fin del techo
-        dict(z=2.00,  yb=0.26, w=0.94, yt=1.10, g=0),   # 8 base de la luneta
-        dict(z=2.15,  yb=0.29, w=0.90, yt=1.00, g=0),   # 9
-        dict(z=2.20,  yb=0.38, w=0.80, yt=0.90, g=0),   # 10 cara de atrás
-    ]
+    E = P['E']; q = P.get('q', 0); L = lambda a, b: a + (b - a) * q
+    abierto, pick = P.get('abierto'), P.get('caja')
     def medio(e):   # medio anillo, de abajo al medio hasta arriba al medio: 9 puntos (x, y)
         w, yb, yt = e['w'], e['yb'], e['yt']
-        p = [(0, yb), (0.78 * w, yb), (0.985 * w, yb + 0.13), (w, yb + 0.36), (0.975 * w, yt - 0.05)]
+        p = [(0, yb), (L(0.78, 0.9) * w, yb), (L(0.985, 1) * w, yb + L(0.13, 0.06)), (w, yb + (yt - yb) * 0.52), (L(0.975, 0.99) * w, yt - 0.05)]
         if e['g']:
             yr, wr = e['yr'], e['wr']
-            p += [(0.93 * w, yt + 0.03), (wr + 0.035, yr - 0.14), (wr * 0.74, yr - 0.02), (0, yr)]
+            p += [(0.93 * w, yt + 0.03), (wr + 0.035, yr - L(0.14, 0.08)), (wr * L(0.74, 0.88), yr - 0.02), (0, yr)]
         else:
-            p += [(0.89 * w, yt), (0.87 * w, yt + 0.012), (0.48 * w, yt + 0.04), (0, yt + 0.05)]
+            p += [(0.89 * w, yt), (0.87 * w, yt + 0.012), (0.48 * w, yt + L(0.04, 0.02)), (0, yt + L(0.05, 0.025))]
         return p
     AN = []
     for e in E:
         m = medio(e)
-        full = m + [(-x, y) for x, y in m[-2:0:-1]]          # 16 puntos
-        AN.append([np.array([x, y, e['z']]) for x, y in full])
+        AN.append([np.array([x, y, e['z']]) for x, y in m + [(-x, y) for x, y in m[-2:0:-1]]])
     NR = 16
+    cache = {}
     def S(s, r):   # punto de la superficie: s = estación (0..10), r = vuelta del anillo (0..16)
-        r = r % NR
-        cols = [anillo_cerrado(AN[i], r) for i in range(len(AN))]
-        return hermite(cols, s)
+        r = round(r % NR, 5)
+        c = cache.get(r)
+        if c is None:
+            cols = [anillo_cerrado(AN[i], r) for i in range(len(AN))]
+            T = [0.0]
+            for i in range(1, len(cols)): T.append(T[-1] + max(float(np.linalg.norm(cols[i] - cols[i - 1])), 1e-4))
+            c = cache[r] = (cols, T)
+        cols, T = c
+        s = min(max(s, 0), 10); i = min(int(math.floor(s)), 9); u = s - i
+        return curva(cols, T, T[i] + (T[i + 1] - T[i]) * u)
 
-    # dónde se corta la malla (fracciones dentro de cada tramo): filas finas donde van marcos y parantes
     FR = [[0, .5], [0, .5], [0, .5], [0, .5], [0, .68], [0, .07, .5, .92], [0, .26], [0, .5]]
     rs = []
     for k in range(8): rs += [k + f for f in FR[k]]
-    rs = rs + [8.0] + [16 - x for x in rs[:0:-1]]            # vuelta completa, espejada
-    FS = [[0, .5], [0, .5], [0, .34, .67], [0, .34, .67], [0, .16, .5, .86], [0, .08, .5, .93], [0, .07, .5, .9], [0, .14, .5, .84], [0, .5], [0, .5]]
+    rs = rs + [8.0] + [16 - x for x in rs[:0:-1]]
+    FS = [[0, .5], [0, .5], [0, .34, .67], [0, .34, .67], [0, .16, .5, .86], [0, .08, .5, .93], [0, .07, .5, .9], [0, .14, .5, .84], [0, .12, .5, .9] if pick else [0, .5], [0, .5]]
     ss = []
     for k in range(10): ss += [k + f for f in FS[k]]
     ss.append(10.0)
+    va = P.get('vidrio_atras', 7.5); luneta = P.get('luneta', True); faros = P.get('faros', 'rasgados')
+    hueco = P.get('hueco', (4.3, 7.0))
 
     def material(s, r):   # s, r = centro de la cara
         ra = r if r <= 8 else 16 - r       # mitad derecha / izquierda, 0 abajo .. 8 arriba
         if ra < 2: return 'negro'                                             # zócalo y piso
-        if 4.68 < ra < 5: return 'cromo' if 4 < s < 8 else 'pintura'          # moldura de la cintura
-        if 5 < ra < 6:                                                        # costado de la cabina
-            if 4.16 < s < 5.93 or 6.07 < s < 7.5:
-                return 'vidrio' if 5.07 < ra < 5.92 else 'negro'
-            return 'pintura'
-        if ra > 6:
-            if 4.16 < s < 4.86: return 'vidrio' if ra > 6.26 else 'negro'     # parabrisas
-            if 7.14 < s < 7.84: return 'vidrio' if ra > 6.26 else 'negro'     # luneta
-        if s < 0.5 and 3 < ra < 4.68: return 'faro'
+        if abierto:
+            if ra > 5.07 and hueco[0] < s < hueco[1]: return 'hueco'
+            if 4.68 < ra < 5 and 4 < s < 8: return 'cromo'
+        elif pick and ra > 5.07 and 8.12 < s < 8.9: return 'hueco'
+        else:
+            pass
+        if not abierto:
+            if 4.68 < ra < 5: return 'cromo' if 4 < s < 8 else 'pintura'      # moldura de la cintura
+            if 5 < ra < 6:                                                    # costado de la cabina
+                if 4.16 < s < 5.93 or (va and 6.07 < s < va):
+                    return 'vidrio' if 5.07 < ra < 5.92 else 'negro'
+                return 'techo' if 4 < s < 8 and ra > 5.5 and E[5]['g'] and P.get('techo_parantes') else 'pintura'
+            if ra > 6:
+                if 4.16 < s < 4.86: return 'vidrio' if ra > 6.26 else 'negro' # parabrisas
+                if luneta and 7.14 < s < 7.84: return 'vidrio' if ra > 6.26 else 'negro'
+                if 5 < s < 7: return 'techo'
+        if faros == 'rasgados' and s < 0.5 and 3 < ra < 4.68: return 'faro'
         if s > 9 and 3 < ra < 4.68: return 'stop'
+        if 3.5 < ra < 4.68 and 1 < s < 9: return 'franja'
         return 'pintura'
 
     V, C, M = [], [], []
-    idx = {}
     def vert(p):
         V.append(tuple(p)); return len(V) - 1
     grid = [[vert(S(s, r)) for r in rs[:-1]] for s in ss]
@@ -209,169 +237,274 @@ def auto_comun():
             b2 = (b + 1) % nr
             C.append((grid[a][b], grid[a + 1][b], grid[a + 1][b2], grid[a][b2]))
             M.append(material((ss[a] + ss[a + 1]) / 2, (rs[b] + rs[b + 1]) / 2))
-    # tapas: anillos que se achican hacia el centro de la cara, apenas abombadas
     def tapa(a_fila, z_signo, frente):
         ring = [np.array(V[i]) for i in grid[a_fila]]
-        c = np.array([0, (E[a_fila and 10]['yb'] + E[a_fila and 10]['yt']) / 2, ring[0][2]])
+        e = E[0 if frente else 10]
+        c = np.array([0, (e['yb'] + e['yt']) / 2, ring[0][2]])
         prev = grid[a_fila]
         for esc, nom in ((0.62, 'a'), (0.25, 'b'), (0.0, 'c')):
-            if esc:
-                cur = [vert(c + (p - c) * esc + np.array([0, 0, z_signo * 0.025 * (1 - esc)])) for p in ring]
-            else:
-                cur = [vert(c + np.array([0, 0, z_signo * 0.03]))] * nr
+            if esc: cur = [vert(c + (p - c) * esc + np.array([0, 0, z_signo * 0.025 * (1 - esc)])) for p in ring]
+            else: cur = [vert(c + np.array([0, 0, z_signo * 0.03]))] * nr
             for b in range(nr):
                 b2 = (b + 1) % nr
-                q = (prev[b], cur[b], cur[b2], prev[b2]) if frente else (prev[b], prev[b2], cur[b2], cur[b])
+                qd = (prev[b], cur[b], cur[b2], prev[b2]) if frente else (prev[b], prev[b2], cur[b2], cur[b])
                 rm = (rs[b] + rs[b + 1]) / 2; ra = rm if rm <= 8 else 16 - rm
-                if frente: m = 'faro' if nom == 'a' and 3 < ra < 4.68 else 'negro' if nom != 'a' or ra < 3 else 'pintura'
+                if frente: m = 'faro' if faros == 'rasgados' and nom == 'a' and 3 < ra < 4.68 else 'negro' if nom != 'a' or ra < 3 else 'pintura'
                 else: m = 'stop' if nom == 'a' and 3 < ra < 4.68 else 'negro' if ra < 2 else 'pintura'
-                C.append(q); M.append(m)
+                C.append(qd); M.append(m)
             prev = cur
     tapa(0, -1, True); tapa(len(ss) - 1, 1, False)
-    # las caras de la grilla quedan mirando para adentro o para afuera según el orden: se corrige al soldar (recalc)
     casco = objeto('casco', V, C, M)
     soldar(casco)
+    def afuera(ob):   # que todas las caras miren para afuera (si quedan al revés, la booleana y el dibujo salen mal)
+        bm = bmesh.new(); bm.from_mesh(ob.data); bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        if bm.calc_volume(signed=True) < 0: bmesh.ops.reverse_faces(bm, faces=bm.faces)
+        bm.to_mesh(ob.data); bm.free()
+    afuera(casco)
 
-    # pasarruedas: se cortan con un cilindro que atraviesa el auto (Blender: booleana exacta)
-    RUEDA_R, RUEDA_Z, RUEDA_Y, RUEDA_X = 0.355, 1.38, 0.355, 0.845
-    for z in (-RUEDA_Z, RUEDA_Z):
-        cil = torno('negro', [(-1.3, 0.001), (-1.3, 0.435), (1.3, 0.435), (1.3, 0.001)], 28, 0, RUEDA_Y, z)
+    R = P['rueda']; rr, ra_, rx_, zd, zt = R['r'], R.get('a', 0.115), R['x'], R['zd'], R['zt']
+    for z in (zd, zt):   # pasarruedas: se cortan con un cilindro que atraviesa el auto (Blender: booleana exacta)
+        ar = R.get('arco', rr + 0.08)
+        cil = torno('negro', [(-1.5, 0.001), (-1.5, ar), (1.5, ar), (1.5, 0.001)], 28, 0, rr, z)
         bm = bmesh.new(); bm.from_mesh(cil.data); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(cil.data); bm.free()
         mod = casco.modifiers.new('arco', 'BOOLEAN'); mod.operation = 'DIFFERENCE'; mod.object = cil; mod.solver = 'EXACT'
         try: mod.material_mode = 'TRANSFER'
         except Exception: pass
         activo(casco); bpy.ops.object.modifier_apply(modifier=mod.name)
         bpy.data.objects.remove(cil)
+    afuera(casco)
+    bm = bmesh.new(); bm.from_mesh(casco.data)   # lo abierto (cabina del descapotable, caja de la camioneta) se saca después de cortar
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.material_index == MAT.index('hueco')], context='FACES')
+    bm.to_mesh(casco.data); bm.free()
     suavizar(casco, 40)
-
     piezas = [casco]
-    # adentro: lo que se ve por los vidrios (techo y parantes por dentro, paredes, piso, tablero, butacas, volante)
-    Vi, Ci, Mi = [], [], []
-    for a in range(len(ss) - 1):
-        sm = (ss[a] + ss[a + 1]) / 2
-        if not 4 < sm < 8: continue
-        for b in range(nr):
-            rm = (rs[b] + rs[b + 1]) / 2; ra = rm if rm <= 8 else 16 - rm
-            if ra < 5 or material(sm, rm) == 'vidrio': continue
-            q = [S(ss[a], rs[b]), S(ss[a], rs[b + 1]), S(ss[a + 1], rs[b + 1]), S(ss[a + 1], rs[b])]
-            c = sum(q) / 4
-            n = len(Vi); Vi += [tuple(p + (np.array([0, 1.2, 0.5]) - p) * 0.012) for p in q]; Ci.append((n, n + 1, n + 2, n + 3)); Mi.append('interior')
-    forro = objeto('forro', Vi, Ci, Mi); soldar(forro)
-    bm = bmesh.new(); bm.from_mesh(forro.data)
-    for f in bm.faces:   # que miren hacia adentro de la cabina
-        c = f.calc_center_median(); hacia = Vector((0, -0.5, 1.2)) - c
-        if f.normal.dot(hacia) < 0: f.normal_flip()
-    bm.to_mesh(forro.data); bm.free(); suavizar(forro, 50); piezas.append(forro)
+
     def pared(x0, z0, x1, z1, y0, y1, m='interior'):   # mira hacia la izquierda de (x0,z0)->(x1,z1)
         return objeto('pared', [(x0, y0, z0), (x1, y0, z1), (x1, y1, z1), (x0, y1, z0)], [(0, 1, 2, 3)], [m])
-    piezas += [pared(-0.87, 1.9, -0.87, -0.95, 0.4, 0.99), pared(0.87, -0.95, 0.87, 1.9, 0.4, 0.99),
-               pared(-0.87, -0.95, 0.87, -0.95, 0.4, 0.99), pared(0.87, 1.9, -0.87, 1.9, 0.4, 1.06)]
-    piezas.append(objeto('piso', [(-0.87, 0.42, -0.95), (-0.87, 0.42, 1.9), (0.87, 0.42, 1.9), (0.87, 0.42, -0.95)], [(0, 1, 2, 3)], ['interior']))
-    piezas.append(caja('interior', 1.72, 0.3, 0.46, 0, 0.93, -0.74, bis=0.05))                       # tablero
-    piezas.append(caja('negro', 0.5, 0.12, 0.2, -0.42, 1.08, -0.62, rx=0.3, bis=0.03))               # visera de los relojes
-    piezas.append(caja('interior', 0.3, 0.34, 1.3, 0, 0.6, 0.15, bis=0.04))                          # consola del medio
-    vol = torno('negro', [(0.0, 0.0)], 4)  # (se reemplaza abajo)
-    bpy.data.objects.remove(vol)
+    def batea(x, z0, z1, y0, y1, m='interior', y1b=None):   # caja abierta arriba, con las caras hacia adentro
+        y1b = y1 if y1b is None else y1b
+        return [pared(-x, z1, -x, z0, y0, y1, m), pared(x, z0, x, z1, y0, y1, m), pared(-x, z0, x, z0, y0, y1, m), pared(x, z1, -x, z1, y0, y1b, m),
+                objeto('piso', [(-x, y0, z0), (-x, y0, z1), (x, y0, z1), (x, y0, z0)], [(0, 1, 2, 3)], [m])]
+
+    ax, ay, az, sc = P['asiento']
+    cintura = E[5]['yt']; wc = E[5]['w']; z4 = E[4]['z']; yb = E[5]['yb']
+    cerrado = not abierto
+    if cerrado:   # techo y parantes por dentro
+        Vi, Ci, Mi = [], [], []
+        for a in range(len(ss) - 1):
+            sm = (ss[a] + ss[a + 1]) / 2
+            if not 4 < sm < 8: continue
+            for b in range(nr):
+                rm = (rs[b] + rs[b + 1]) / 2; ra = rm if rm <= 8 else 16 - rm
+                if ra < 5 or material(sm, rm) in ('vidrio', 'hueco'): continue
+                qd = [S(ss[a], rs[b]), S(ss[a], rs[b + 1]), S(ss[a + 1], rs[b + 1]), S(ss[a + 1], rs[b])]
+                n = len(Vi); Vi += [tuple(p + (np.array([0, cintura + 0.2, (z4 + E[7]['z']) / 2]) - p) * 0.012) for p in qd]; Ci.append((n, n + 1, n + 2, n + 3)); Mi.append('interior')
+        forro = objeto('forro', Vi, Ci, Mi); soldar(forro)
+        bm = bmesh.new(); bm.from_mesh(forro.data)
+        cen = Vector(B((0, cintura + 0.2, (z4 + E[7]['z']) / 2)))
+        for f in bm.faces:
+            if f.normal.dot(cen - f.calc_center_median()) < 0: f.normal_flip()
+        bm.to_mesh(forro.data); bm.free(); suavizar(forro, 50); piezas.append(forro)
+    # cabina: paredes, piso, tablero, volante, butacas
+    piso = max(yb + 0.1, ay + 0.5 * sc)
+    zfin = P.get('cabina_fin', E[8]['z'] - 0.1 if cerrado else S(hueco[1], 8)[2] + 0.02)
+    xin = 0.9 * wc
+    piezas += batea(xin, z4 - 0.03, zfin, piso, cintura - 0.01, y1b=cintura + (0.05 if cerrado else -0.01))
+    piezas.append(caja('interior', 1.8 * wc, 0.3, 0.46, 0, cintura - 0.06, z4 + 0.18, bis=0.05))
+    piezas.append(caja('negro', 0.5, 0.12, 0.2, ax, cintura + 0.09, z4 + 0.3, rx=0.3, bis=0.03))
+    yv, zv = cintura + 0.14, z4 + 0.45
     bpy.ops.mesh.primitive_torus_add(major_radius=0.17, minor_radius=0.022, major_segments=16, minor_segments=6)
     vol = bpy.context.object
     for n in MAT: vol.data.materials.append(bpy.data.materials[n])
     for f in vol.data.polygons: f.material_index = MAT.index('negro')
-    vol.matrix_world = Matrix.Translation(B((-0.42, 1.13, -0.47))) @ Matrix.Rotation(math.radians(68), 4, 'X')
+    vol.matrix_world = Matrix.Translation(B((ax, yv, zv))) @ Matrix.Rotation(math.radians(68), 4, 'X')
     activo(vol); bpy.ops.object.transform_apply(location=True, rotation=True, scale=True); suavizar(vol, 60); piezas.append(vol)
-    piezas.append(caja('negro', 0.05, 0.05, 0.3, -0.42, 1.06, -0.58, rx=-0.4))                       # columna del volante
-    for sx in (-1, 1):                                                                               # butacas de adelante
-        piezas.append(caja('tapizado', 0.5, 0.14, 0.56, sx * 0.42, 0.5, 0.26, bis=0.05))
-        piezas.append(caja('tapizado', 0.48, 0.74, 0.13, sx * 0.42, 0.9, 0.62, rx=0.12, bis=0.05))
-        piezas.append(caja('tapizado', 0.26, 0.2, 0.1, sx * 0.42, 1.4, 0.68, rx=0.12, bis=0.04))
-    piezas.append(caja('tapizado', 1.5, 0.14, 0.5, 0, 0.54, 1.3, bis=0.05))                          # asiento de atrás
-    piezas.append(caja('tapizado', 1.5, 0.7, 0.13, 0, 0.92, 1.66, rx=0.14, bis=0.05))
-    piezas.append(caja('interior', 1.6, 0.04, 0.3, 0, 1.07, 1.86))                                   # bandeja de atrás
+    piezas.append(caja('negro', 0.05, 0.05, 0.3, ax, yv - 0.07, zv - 0.11, rx=-0.4))
+    yc = max(piso + 0.07, ay + 0.65 * sc)
+    for sx in (-1, 1):
+        x = sx * abs(ax) if ax else 0
+        piezas.append(caja('tapizado', 0.5, 0.14, 0.56, x, yc, az - 0.09, bis=0.05))
+        piezas.append(caja('tapizado', 0.48, 0.74 * sc, 0.13, x, yc + 0.4 * sc, az + 0.27, rx=0.12, bis=0.05))
+        piezas.append(caja('tapizado', 0.26, 0.2, 0.1, x, yc + 0.9 * sc, az + 0.33, rx=0.12, bis=0.04))
+    piezas.append(caja('interior', 0.3, yc - piso + 0.12, 1.1, 0, (yc + piso) / 2 + 0.05, az - 0.2, bis=0.04))
+    if P.get('atras'):
+        piezas.append(caja('tapizado', 1.6 * wc, 0.14, 0.5, 0, yc + 0.04, az + 0.95, bis=0.05))
+        piezas.append(caja('tapizado', 1.6 * wc, 0.7 * sc, 0.13, 0, yc + 0.42 * sc, az + 1.31, rx=0.14, bis=0.05))
+    if pick:   # caja de carga
+        z0, z1 = S(8.12, 8)[2] + 0.02, S(8.9, 8)[2] - 0.02
+        piezas += batea(0.88 * E[9]['w'], z0, z1, E[8]['yt'] - 0.42, E[8]['yt'] + 0.0, 'negro')
 
     # afuera: espejos, manijas, líneas de las puertas, parrilla, paragolpes, escape, limpiaparabrisas
-    for sx in (-1, 1):
-        piezas.append(caja('pintura', 0.2, 0.13, 0.11, sx * 1.05, 1.06, -0.72, ry=sx * -0.12, bis=0.035))
-        piezas.append(caja('vidrio', 0.16, 0.09, 0.012, sx * 1.05, 1.06, -0.662, ry=sx * -0.12))
-        piezas.append(caja('negro', 0.12, 0.04, 0.06, sx * 0.95, 1.01, -0.72))
-        p = S(5.55, 4.3 if sx > 0 else 16 - 4.3)
-        piezas.append(caja('cromo', 0.03, 0.035, 0.17, p[0] + sx * 0.012, p[1], p[2], bis=0.01))     # manija
     def linea(pts_sr, ancho=0.012, sale=0.004, m='negro'):   # cinta fina apoyada sobre la carrocería
-        Vl, Cl = [], []
+        Pn = []
         for (s, r) in pts_sr:
             p = S(s, r); e = 0.01
-            ts, tr = S(s + e, r) - S(s - e, r), S(s, r + e) - S(s, r - e)
-            n = np.cross(ts, tr); n /= np.linalg.norm(n)
-            if n.dot(p - np.array([0, 0.9, p[2]])) < 0: n = -n
-            Vl.append(p + n * sale)
-        V2, C2 = [], []
-        for k, p in enumerate(Vl):
-            t = Vl[min(k + 1, len(Vl) - 1)] - Vl[max(k - 1, 0)]; t /= np.linalg.norm(t)
-            s, r = pts_sr[k]; e = 0.01
             n = np.cross(S(s + e, r) - S(s - e, r), S(s, r + e) - S(s, r - e)); n /= np.linalg.norm(n)
+            if n.dot(p - np.array([0, (E[5]['yb'] + E[5]['yt']) / 2 + 0.1, p[2]])) < 0: n = -n
+            Pn.append((p + n * sale, n))
+        V2, C2 = [], []
+        for k, (p, n) in enumerate(Pn):
+            t = Pn[min(k + 1, len(Pn) - 1)][0] - Pn[max(k - 1, 0)][0]; t /= np.linalg.norm(t)
             lado = np.cross(t, n); lado /= np.linalg.norm(lado)
             V2 += [tuple(p - lado * ancho / 2), tuple(p + lado * ancho / 2)]
-        for k in range(len(Vl) - 1):
-            C2.append((2 * k, 2 * k + 1, 2 * k + 3, 2 * k + 2))
+        for k in range(len(Pn) - 1): C2.append((2 * k, 2 * k + 1, 2 * k + 3, 2 * k + 2))
         ob = objeto('linea', V2, C2, [m] * len(C2))
         bm = bmesh.new(); bm.from_mesh(ob.data)
-        for f in bm.faces:
-            c = f.calc_center_median()
-            if f.normal.dot(c - Vector((0, c.y, 0.9))) < 0: f.normal_flip()
+        for f, k in zip(bm.faces, range(len(Pn) - 1)):
+            nn = Pn[k][1]
+            if f.normal.dot(Vector(B(nn))) < 0: f.normal_flip()
         bm.to_mesh(ob.data); bm.free()
         return ob
     lin = lambda a, b, n=9: [a + (b - a) * k / (n - 1) for k in range(n)]
-    for esp in (lambda r: r, lambda r: 16 - r):
-        piezas.append(linea([(4.06, esp(r)) for r in lin(2.0, 4.9)]))                    # borde de adelante de la puerta
-        piezas.append(linea([(6.0, esp(r)) for r in lin(2.0, 4.66)]))                    # borde de atrás de la puerta
-        piezas.append(linea([(s, esp(2.02)) for s in lin(4.06, 6.0)]))                   # borde de abajo
-        piezas.append(linea([(s, esp(5.02)) for s in lin(0.6, 4.0, 12)], ancho=0.008))   # junta del capó
-    piezas.append(linea([(4.02, r) for r in lin(5.05, 10.95, 14)], ancho=0.03, m='negro'))   # rejilla al pie del parabrisas
-    piezas.append(linea([(8.03, r) for r in lin(5.3, 10.7, 12)], ancho=0.01))                # junta del portón
-    piezas.append(caja('negro', 1.0, 0.2, 0.05, 0, 0.57, -2.215, bis=0.02))                  # parrilla
-    for y in (0.52, 0.57, 0.62): piezas.append(caja('cromo', 0.92, 0.014, 0.02, 0, y, -2.245))
-    piezas.append(caja('negro', 1.5, 0.12, 0.08, 0, 0.36, -2.19, bis=0.03))                  # toma de aire de abajo
-    piezas.append(caja('negro', 1.6, 0.14, 0.1, 0, 0.4, 2.185, bis=0.03))                    # paragolpes de atrás
-    for sx in (-1, 1): piezas.append(caja('faro', 0.16, 0.05, 0.03, sx * 0.62, 0.37, -2.225, bis=0.012))   # antiniebla
-    esc = torno('cromo', [(0, 0.028), (0, 0.04), (0.2, 0.04), (0.2, 0.028)], 10, 0.52, 0.3, 2.06, eje='z'); piezas.append(esc)
-    for sx, ang in ((-0.3, 0.5), (0.3, 0.5)):                                                # limpiaparabrisas
-        p = S(4.1, 8 - sx * 4)
-        piezas.append(caja('negro', 0.5, 0.012, 0.022, sx - 0.06, 1.035, -0.83, ry=0.12, rz=0.02))
-    piezas.append(caja('negro', 0.025, 0.13, 0.025, 0, 1.87, 1.25, rx=0.5))                  # antena
-    piezas.append(caja('stop', 0.5, 0.03, 0.03, 0, 1.745, 1.62, bis=0.01))                   # tercera luz de freno
-
+    for sx, esp in ((1, lambda r: r), (-1, lambda r: 16 - r)):
+        piezas.append(linea([(4.06, esp(r)) for r in lin(2.0, 4.9)]))
+        piezas.append(linea([(6.0, esp(r)) for r in lin(2.0, 4.66)]))
+        piezas.append(linea([(s, esp(2.02)) for s in lin(4.06, 6.0)]))
+        piezas.append(linea([(s, esp(5.02)) for s in lin(0.6, 4.0, 12)], ancho=0.008))
+        p = S(4.32, esp(4.95))
+        piezas.append(caja('pintura', 0.2, 0.13, 0.11, p[0] + sx * 0.15, p[1] + 0.06, p[2], ry=sx * -0.12, bis=0.035))
+        piezas.append(caja('vidrio', 0.16, 0.09, 0.012, p[0] + sx * 0.15, p[1] + 0.06, p[2] + 0.058, ry=sx * -0.12))
+        piezas.append(caja('negro', 0.12, 0.04, 0.06, p[0] + sx * 0.05, p[1] + 0.01, p[2]))
+        p = S(5.55, esp(4.3))
+        piezas.append(caja('cromo', 0.03, 0.035, 0.17, p[0] + sx * 0.012, p[1], p[2], bis=0.01))
+    piezas.append(linea([(4.02, r) for r in lin(5.05, 10.95, 14)], ancho=0.03))
+    if cerrado and luneta: piezas.append(linea([(8.03, r) for r in lin(5.3, 10.7, 12)], ancho=0.01))
+    e0, e10 = E[0], E[10]; zf, zb = e0['z'], e10['z']; ycf = (e0['yb'] + e0['yt']) / 2; alto_f = e0['yt'] - e0['yb']
+    if P.get('parrilla', 'barras') == 'barras':
+        piezas.append(caja('negro', 1.25 * e0['w'], alto_f * 0.52, 0.05, 0, ycf + 0.02, zf - 0.015, bis=0.02))
+        for k in (-1, 0, 1): piezas.append(caja('cromo', 1.15 * e0['w'], 0.014, 0.02, 0, ycf + 0.02 + k * alto_f * 0.13, zf - 0.045))
+    elif P['parrilla'] == 'ranuras':
+        piezas.append(caja('negro', 0.9 * e0['w'], alto_f * 0.62, 0.05, 0, ycf + 0.04, zf - 0.015, bis=0.02))
+        for k in range(-3, 4): piezas.append(caja('pintura', 0.05, alto_f * 0.56, 0.03, k * 0.105 * e0['w'], ycf + 0.04, zf - 0.04))
+    if P.get('paragolpes') == 'cromo':
+        for z, sg in ((zf, -1), (zb, 1)): piezas.append(caja('cromo', 2.2 * e0['w'], 0.11, 0.12, 0, e0['yb'] + 0.03, z + sg * 0.03, bis=0.04))
+    else:
+        piezas.append(caja('negro', 1.9 * e0['w'], 0.12, 0.08, 0, e0['yb'], zf + 0.01, bis=0.03))
+        piezas.append(caja('negro', 2.0 * e10['w'], 0.14, 0.1, 0, e10['yb'] + 0.02, zb - 0.015, bis=0.03))
+        for sx in (-1, 1): piezas.append(caja('faro', 0.16, 0.05, 0.03, sx * 0.78 * e0['w'], e0['yb'] + 0.01, zf - 0.025, bis=0.012))
+    if faros == 'redondos':
+        for sx in (-1, 1):
+            rf = P.get('faro_r', 0.11)
+            piezas.append(torno('faro', [(-0.05, 0.001), (-0.05, rf * 0.8, 'faro'), (-0.03, rf, 'cromo'), (0.04, rf, 'cromo')], 14, sx * 0.62 * e0['w'], ycf + alto_f * 0.22, zf, eje='z'))
+    piezas.append(torno('cromo', [(0, 0.028), (0, 0.04), (0.2, 0.04), (0.2, 0.028)], 10, 0.55 * e10['w'], e10['yb'] - 0.06, zb - 0.14, eje='z'))
+    yw, zw = E[4]['yt'] + 0.055, z4 + 0.09
+    for x in (-0.36, 0.24): piezas.append(caja('negro', 0.5, 0.012, 0.022, x, yw, zw, ry=0.12, rz=0.02))
+    if abierto:   # parabrisas suelto con su marco
+        alto, atr = P.get('parabrisas', (0.5, 0.3))
+        rsb = lin(5.45, 10.55, 9); base = [S(4.1, r) for r in rsb]
+        tope = [np.array([p[0] * 0.9, p[1] + alto, p[2] + atr]) for p in base]
+        tope_y = max(t[1] for t in tope)
+        tope = [np.array([t[0], tope_y - 0.02 * abs(t[0]), t[2]]) for t in tope]
+        Vg, Cg = [], []
+        for bpt, t in zip(base, tope): Vg += [tuple(bpt), tuple(t)]
+        for k in range(len(base) - 1): Cg += [(2 * k, 2 * k + 1, 2 * k + 3, 2 * k + 2), (2 * k, 2 * k + 2, 2 * k + 3, 2 * k + 1)]
+        piezas.append(objeto('parabrisas', Vg, Cg, ['vidrio'] * len(Cg)))
+        m = P.get('marco', 'cromo')
+        for k in range(len(base) - 1):
+            a, b = tope[k], tope[k + 1]; c = (a + b) / 2; d = b - a
+            piezas.append(caja(m, float(np.linalg.norm(d)) + 0.01, 0.035, 0.035, c[0], c[1], c[2], ry=math.atan2(-d[2], d[0]), rz=0))
+        for bpt, t in ((base[0], tope[0]), (base[-1], tope[-1])):
+            c = (bpt + t) / 2; d = t - bpt
+            piezas.append(caja(m, 0.04, float(np.linalg.norm(d)), 0.04, c[0], c[1], c[2], rx=math.atan2(d[2], d[1])))
+    if P.get('extras'): P['extras'](S, piezas, P, caja, torno, linea, lin)
+    rueda = hacer_rueda(rr, ra_)
+    if P.get('auxilio'):   # rueda de auxilio colgada atrás
+        activo(rueda); bpy.ops.object.duplicate(); aux = bpy.context.object
+        aux.matrix_world = Matrix.Translation(B(P['auxilio'])) @ Matrix.Rotation(math.radians(-90), 4, 'Z')
+        activo(aux); bpy.ops.object.transform_apply(location=True, rotation=True, scale=True); piezas.append(aux)
     for ob in piezas[1:]: suavizar(ob, 40)
-    cuerpo = unir(piezas, 'comun')
+    cuerpo = unir(piezas, 'auto')
     malla, tris = exportar(cuerpo)
-
-    # rueda: cubierta con hombros redondeados + llanta de 5 rayos (eje a lo largo de x; el lado de afuera es +x)
-    r, a = RUEDA_R, 0.115
-    perfil = [(-a, r * 0.62, 'goma'), (-a, r * 0.9, 'goma'), (-a * 0.8, r * 0.975, 'goma'), (-a * 0.45, r, 'goma'), (a * 0.45, r, 'goma'), (a * 0.8, r * 0.975, 'goma'), (a, r * 0.9, 'goma'),
-              (a, r * 0.66, 'llanta'), (a * 0.82, r * 0.62, 'negro'), (a * 0.25, r * 0.58, 'negro'), (a * 0.25, 0.001, 'negro')]
-    cub = torno('goma', perfil, 20)
-    partes = [cub]
-    for k in range(5):
-        ang = k / 5 * math.tau
-        ray = caja('llanta', 0.035, r * 0.56, 0.062, a * 0.72, r * 0.33, 0, bis=0.012)
-        ray.matrix_world = Matrix.Rotation(ang, 4, 'X'); activo(ray); bpy.ops.object.transform_apply(rotation=True); partes.append(ray)
-    partes.append(torno('llanta', [(a * 0.6, 0.001), (a * 0.98, 0.001), (a * 0.98, 0.07), (a * 0.6, 0.085)], 10))
-    partes.append(torno('negro', [(-a * 0.3, 0.19), (a * 0.2, 0.19), (a * 0.2, 0.001)], 14))    # disco de freno al fondo
-    for ob in partes: suavizar(ob, 35)
-    rueda = unir(partes, 'rueda')
-    bm = bmesh.new(); bm.from_mesh(rueda.data)
-    for f in bm.faces:
-        if f.material_index == MAT.index('goma') or True:
-            c = f.calc_center_median()
-    bm.to_mesh(rueda.data); bm.free()
     mr, tr = exportar(rueda)
-    return {'malla': malla, 'rueda': mr, 'tris': tris, 'trisRueda': tr,
-            'ruedas': [[sx * RUEDA_X, RUEDA_Y, z] for z in (-RUEDA_Z, RUEDA_Z) for sx in (-1, 1)], 'radio': RUEDA_R,
-            'patente': [[0, 0.44, -2.232], [0, 0.62, 2.228]], 'largo': 4.4}
+    alto = max(max(e['yr'], e['yt']) for e in E)
+    return {'malla': malla, 'rueda': mr, 'tris': tris, 'trisRueda': tr, 'ruedas': [[sx * rx_, rr, z] for z in (zd, zt) for sx in (-1, 1)], 'radio': rr,
+            'patente': [[0, e0['yb'] + (0.2 if P.get('paragolpes') == 'cromo' else 0.09 + alto_f * 0.0), zf - 0.035], [0, e10['yb'] + alto_f * 0.5, zb + 0.03]], 'alto': round(alto, 3)}
 
+
+# ---------- los autos ----------
+def x_deportivo(S, piezas, P, caja, torno, linea, lin):
+    piezas.append(caja('negro', 1.7, 0.035, 0.34, 0, 1.12, 2.05, rx=-0.08, bis=0.012))
+    for sx in (-1, 1): piezas.append(caja('negro', 0.05, 0.24, 0.12, sx * 0.62, 1.0, 2.05, bis=0.012))
+    for sx in (-1, 1): piezas.append(caja('negro', 0.03, 0.12, 0.5, sx * 0.985, 0.5, 0.75, bis=0.01))
+
+def x_super(S, piezas, P, caja, torno, linea, lin):
+    piezas.append(caja('negro', 2.0, 0.04, 0.42, 0, 1.08, 2.2, rx=-0.1, bis=0.012))
+    for sx in (-1, 1):
+        piezas.append(caja('negro', 0.05, 0.3, 0.14, sx * 0.72, 0.94, 2.2, bis=0.012))
+        piezas.append(caja('negro', 0.04, 0.2, 0.7, sx * 1.0, 0.52, 0.95, bis=0.012))      # tomas de aire del costado
+    for k in range(4): piezas.append(caja('negro', 1.0, 0.012, 0.09, 0, 1.06 - k * 0.04, 1.15 + k * 0.2, rx=0.25))   # persiana del motor
+    for sx in (-1, 1): piezas.append(torno('cromo', [(0, 0.04), (0, 0.055), (0.16, 0.055), (0.16, 0.04)], 10, sx * 0.22, 0.42, 2.3, eje='z'))
+
+def x_jeep(S, piezas, P, caja, torno, linea, lin):
+    for sx in (-1, 1):
+        piezas.append(caja('negro', 0.08, 1.0, 0.08, sx * 0.84, 1.72, 0.75, bis=0.02))
+        piezas.append(caja('negro', 0.08, 0.08, 1.05, sx * 0.84, 1.95, 1.22, rx=0.52, bis=0.02))
+        piezas.append(caja('negro', 0.34, 0.07, 0.95, sx * 1.0, 1.05, -1.25, bis=0.025))   # guardabarros
+        piezas.append(caja('negro', 0.3, 0.07, 0.95, sx * 1.0, 1.05, 1.25, bis=0.025))
+        piezas.append(caja('negro', 0.24, 0.05, 1.3, sx * 1.02, 0.55, 0, bis=0.02))        # estribo
+    piezas.append(caja('negro', 1.76, 0.08, 0.08, 0, 2.2, 0.75, bis=0.02))
+    piezas.append(caja('negro', 1.9, 0.16, 0.14, 0, 0.72, -2.08, bis=0.03))                # paragolpes de hierro
+    piezas.append(caja('negro', 1.9, 0.16, 0.14, 0, 0.72, 2.08, bis=0.03))
+
+def x_camioneta(S, piezas, P, caja, torno, linea, lin):
+    piezas.append(caja('negro', 1.5, 0.05, 0.05, 0, 2.02, 0.32, bis=0.015))
+    for sx in (-1, 1): piezas.append(caja('negro', 0.05, 0.8, 0.05, sx * 0.75, 1.62, 0.32, bis=0.015))   # barra de la caja
+    piezas.append(linea([(8.97, r) for r in lin(2.2, 13.8, 14)], ancho=0.012))             # portón de atrás
+
+def x_viejo(S, piezas, P, caja, torno, linea, lin):
+    for sx in (-1, 1): piezas.append(caja('cromo', 0.06, 0.03, 0.9, sx * 0.875, 0.74, 0.0, bis=0.01))   # moldura del costado
+
+def x_ambulancia(S, piezas, P, caja, torno, linea, lin):
+    piezas.append(linea([(7.6, r) for r in lin(2.3, 7.9, 10)], ancho=0.012)); piezas.append(linea([(7.6, r) for r in lin(8.1, 13.7, 10)], ancho=0.012))
+    piezas.append(caja('negro', 0.02, 1.5, 0.02, 0, 1.3, 2.632))                           # junta de las dos puertas de atrás
+    for sx in (-1, 1): piezas.append(caja('vidrio', 0.55, 0.4, 0.02, sx * 0.42, 1.8, 2.64))
+    piezas.append(caja('cromo', 1.4, 0.05, 0.3, 0, 0.5, 2.75, bis=0.015))                  # estribo de atrás
+
+AUTOS = {
+    'comun': dict(E=E11([(-2.20, .36, .80, .79), (-2.12, .27, .90, .85), (-1.85, .24, .945, .89), (-1.38, .24, .95, .93), (-0.92, .24, .95, .98),
+                         (-0.28, .24, .95, .99, 1.77, .73), (0.55, .24, .95, 1.00, 1.81, .76), (1.50, .24, .95, 1.01, 1.78, .73),
+                         (2.00, .26, .94, 1.10), (2.15, .29, .90, 1.00), (2.20, .38, .80, .90)]),
+                  rueda=dict(r=.355, x=.845, zd=-1.38, zt=1.38), asiento=(-.42, -.15, .35, .9), atras=True),
+    'viejo': dict(E=E11([(-1.85, .40, .68, .80), (-1.78, .31, .78, .86), (-1.6, .28, .84, .90), (-1.3, .27, .86, .93), (-0.95, .27, .86, .97),
+                         (-0.4, .27, .86, .98, 1.74, .62), (0.4, .27, .86, .99, 1.80, .66), (1.0, .27, .86, .99, 1.70, .60),
+                         (1.6, .29, .84, .98), (1.79, .32, .78, .90), (1.85, .42, .68, .82)]),
+                  rueda=dict(r=.33, x=.76, zd=-1.1, zt=1.1, a=.1), asiento=(-.42, -.12, .25, .88), atras=True, faros='redondos', paragolpes='cromo', extras=x_viejo),
+    'deportivo': dict(E=E11([(-2.30, .31, .82, .60), (-2.2, .23, .92, .66), (-1.9, .2, .96, .78), (-1.42, .2, .97, .86), (-0.55, .2, .97, .87),
+                             (0.15, .2, .97, .88, 1.31, .68), (0.7, .2, .97, .89, 1.34, .70), (1.25, .2, .97, .90, 1.27, .65),
+                             (2.0, .22, .96, .94), (2.24, .25, .92, .86), (2.30, .34, .82, .76)]),
+                      rueda=dict(r=.36, x=.865, zd=-1.42, zt=1.42, a=.13, arco=.41), asiento=(-.42, -.5, .5, .85), vidrio_atras=7.3, extras=x_deportivo),
+    'superauto': dict(E=E11([(-2.60, .27, .82, .45), (-2.5, .21, .93, .52), (-2.1, .18, .98, .68), (-1.5, .18, 1.0, .80), (-0.75, .18, 1.0, .80),
+                             (0.0, .18, 1.0, .81, 1.16, .66), (0.45, .18, 1.0, .82, 1.20, .68), (0.9, .18, 1.0, .83, 1.13, .63),
+                             (1.9, .2, 1.0, .90), (2.3, .24, .95, .84), (2.40, .32, .85, .72)]),
+                      rueda=dict(r=.34, x=.885, zd=-1.5, zt=1.45, a=.14, arco=.385), asiento=(-.42, -.56, .35, .82), vidrio_atras=None, extras=x_super),
+    'descapotable': dict(E=E11([(-2.25, .35, .80, .67), (-2.17, .26, .90, .73), (-1.9, .23, .945, .82), (-1.38, .23, .95, .90), (-0.6, .23, .95, .92),
+                                (0.0, .23, .95, .93), (0.8, .23, .95, .93), (1.45, .23, .95, .93),
+                                (1.9, .25, .94, .92), (2.2, .28, .90, .84), (2.25, .37, .80, .74)]),
+                         rueda=dict(r=.36, x=.845, zd=-1.38, zt=1.38, arco=.42), asiento=(-.42, -.3, .45, .9), abierto=True, hueco=(4.3, 6.75), parabrisas=(0.5, 0.32)),
+    'jeep': dict(E=E11([(-2.0, .62, .86, 1.08), (-1.95, .55, .95, 1.14), (-1.7, .5, .98, 1.17), (-1.25, .5, .98, 1.19), (-0.75, .5, .98, 1.22),
+                        (-0.3, .5, .98, 1.24), (0.6, .5, .98, 1.24), (1.4, .5, .98, 1.24),
+                        (1.8, .5, .98, 1.24), (1.96, .55, .95, 1.2), (2.0, .62, .86, 1.12)]),
+                 rueda=dict(r=.48, x=.9, zd=-1.25, zt=1.25, a=.15, arco=.57), asiento=(-.42, .12, .05, .9), q=1, abierto=True, hueco=(4.25, 7.6), parabrisas=(0.62, 0.12), marco='negro',
+                 faros='redondos', parrilla='ranuras', paragolpes='no', auxilio=(0, 1.15, 2.13), atras=True, extras=x_jeep),
+    'camioneta': dict(E=E11([(-2.5, .52, .86, 1.0), (-2.42, .46, .96, 1.07), (-2.2, .42, 1.0, 1.11), (-1.9, .42, 1.0, 1.14), (-1.55, .42, 1.0, 1.18),
+                             (-1.0, .42, 1.0, 1.2, 2.02, .80), (-0.5, .42, 1.0, 1.2, 2.06, .82), (0.05, .42, 1.0, 1.2, 2.03, .80),
+                             (0.22, .42, 1.0, 1.22), (2.4, .46, .98, 1.2), (2.5, .54, .9, 1.12)]),
+                      rueda=dict(r=.42, x=.9, zd=-1.5, zt=1.5, a=.14, arco=.5), asiento=(-.42, .1, -.5, .9), q=.6, caja=True, vidrio_atras=6.9, cabina_fin=0.1, extras=x_camioneta),
+    'ambulancia': dict(E=E11([(-2.65, .5, .9, 1.05), (-2.58, .44, 1.0, 1.12), (-2.45, .4, 1.04, 1.18), (-2.3, .4, 1.05, 1.24), (-2.15, .4, 1.05, 1.3),
+                              (-1.7, .4, 1.05, 1.32, 2.25, .9), (0.0, .4, 1.05, 1.32, 2.35, .93), (2.5, .4, 1.05, 1.32, 2.33, .92),
+                              (2.6, .4, 1.03, 1.3), (2.63, .44, 1.0, 1.2), (2.65, .5, .9, 1.1)]),
+                       rueda=dict(r=.4, x=.92, zd=-1.75, zt=1.75, a=.13), asiento=(-.42, .2, -1.4, .9), q=.8, vidrio_atras=None, luneta=False, cabina_fin=-0.6, extras=x_ambulancia),
+}
 
 if __name__ == '__main__':
-    modelos = {'comun': auto_comun()}
-    with open(SALIDA, 'w') as f:
-        f.write('/* Modelos hechos con Blender (nuevo/blender/modelos.py). No editar a mano. */\nwindow.MODELOS = ' + json.dumps(modelos, separators=(',', ':')) + ';\n')
-    for k, m in modelos.items():
-        print(k, 'triángulos:', m['tris'], '+ rueda', m['trisRueda'], 'x4 | archivo:', os.path.getsize(SALIDA) // 1024, 'KB')
-    if len(sys.argv) > 1:
-        bpy.ops.wm.save_as_mainfile(filepath=sys.argv[1])
+    solo = [a for a in sys.argv[1:] if a in AUTOS]
+    modelos = {}
+    for k, P in AUTOS.items():
+        if solo and k not in solo: continue
+        modelos[k] = auto(P)
+        print(k, 'triángulos:', modelos[k]['tris'], '+ rueda', modelos[k]['trisRueda'], 'x4', flush=True)
+    for m in modelos.values(): m.pop('tris'); m.pop('trisRueda')
+    if not solo or '--escribir' in sys.argv:
+        with open(SALIDA, 'w') as f:
+            f.write('/* Modelos hechos con Blender (nuevo/blender/modelos.py). No editar a mano. */\nwindow.MODELOS = ' + json.dumps(modelos, separators=(',', ':')) + ';\n')
+        print('archivo:', os.path.getsize(SALIDA) // 1024, 'KB')
