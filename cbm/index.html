@@ -10557,6 +10557,7 @@ function enterBiz(s) {
     accion(R, cx0, R.sinM ? -1.4 : R.cz + 1.0, 'VACIAR LA CAJA REGISTRADORA', () => abrir(R, cx0, R.sinM ? -2 : R.cz + 0.5, 4, plata, 'CAJA REGISTRADORA', () => { R.cajaReg = true; if (!R.heist) startHeist('hit'); }), () => !R.cajaReg, 1.5);
     if (settings.police && Math.random() < Math.max(0.4, B.alarm * 0.8)) setTimeout(() => { if (room === R) triggerAlarm(R, B.arrive * 1.3); }, 3000);
   }
+  if (zombi) zombiEntraLocal(R, s);
   const c0 = R.porAtras ? cercano(R, { x: R.px, z: R.pz }, o => o.role !== 'customer' && o.role !== 'preso') : R.actors[0];
   if (c0 && !noct) setTimeout(() => { if (room === R && !R.heist && state === 'inside') roomSay(c0, R.porAtras ? ['¿Y VOS POR DÓNDE ENTRASTE?', '¡EY! ¿QUÉ HACÉS ACÁ ATRÁS?', '¡CHE! ¡POR ACÁ NO SE ENTRA!'] : B.hello); }, 700);
   if (R.porAtras) { R.privT = 3; R.avisos = 1; }
@@ -10580,6 +10581,7 @@ function leaveBiz(porAtras) {
   player.rig.g.position.set(player.x, hgt(player.x, player.z), player.z); player.rig.g.rotation.y = player.yaw;
   state = 'play'; player.walking = false; bF.classList.remove('on'); sfx('door'); curZone = null;
   if (H) robbedAt.set(R.spot.id, elapsed);
+  if (zombi && s === R.spot) zombiSaleLocal(R, s);   // por la puerta de atrás no te esperan
   if (H && mision && mision.tipo === 'robar' && mision.stage === 'robar') { mision.stage = 'volver'; setTimeout(() => showZone('¡AHORA VOLVÉ CON EL JEFE!'), 1500); }
   if (!persigue()) return;
   if (R.copsIn && s.trasera) { forceWanted(Math.max(wanted.heat, (H ? B.heat + H.extra : 2) * 0.7)); showZone('¡SALISTE POR ATRÁS! RAJÁ'); }
@@ -10688,10 +10690,11 @@ function dropTill(R, a) {   // the cashier is out cold: the till is on the count
   pop(R.sinM ? '¡DEJÓ LA PLATA EN EL PISO!' : '¡LA CAJA QUEDÓ LIBRE!', x, 2.2, bz, 'got');
 }
 function roomKO(R, a, kb, fx, fz, porVos = true) {
+  if (a.zb && zombiAguantaSala(R, a, fx, fz)) return;
   setSt(a, 'ko'); a.koT = 0; a.kbx = fx * kb; a.kbz = fz * kb; a.rig.g.rotation.y = faceTo(-fx, -fz);
   if (a.rig.held) hold(a.rig, null);
   if (porVos) { kos++; koEl.textContent = kos; }
-  setTimeout(() => sfx('ko'), 90); pop('¡DESMAYADO!', a.x, 2.9, a.z, 'ko');
+  setTimeout(() => sfx('ko'), 90); pop(a.zb ? pick(['¡ABAJO!', '¡UNO MENOS!', '¡SPLAT!']) : '¡DESMAYADO!', a.x, 2.9, a.z, 'ko');
   if (porVos && a.role === 'cop' && R.B.noRobo) comisariaHostil(R);
   if (a.cash && porVos) { const c = a.cash, x = a.x, z = a.z; setTimeout(() => { if (room === R) { addMoney(c); sfx('cash'); pop('+$' + c, x, 1.6, z, 'cash'); } }, 380); }
   if (R.heist) R.heist.extra += a.role === 'cop' ? 2 : a.role === 'guard' ? 1.2 : 0.5;
@@ -10713,7 +10716,7 @@ function roomHit(kind) {
   }
   if (!hits.length) { sfx('whiff'); return; }
   hits.sort((p, q) => p[0] - q[0]);
-  if (!R.heist) startHeist('hit');
+  if (!R.heist && !hits[0][1].zb) startHeist('hit');
   const targets = W && W.cleave ? hits.map(h => h[1]) : [hits[0][1]];
   sfx(W ? (W.cleave ? 'blade' : 'blunt') : kind); shake = Math.max(shake, kind === 'punch' ? 0.12 : 0.22);
   for (const a of targets) {
@@ -10768,8 +10771,9 @@ function miedoTiro(R, sx, sz, fx, fz, L, hit) {
 function roomShoot() {
   const R = room, pg = player.gun;
   if (!R || !pg || player.down || shootCd > 0 || pg.reload > 0) return;
-  if (!R.heist && !R.B.noRobo) { startHeist('aim'); shootCd = 0.5; shootHeld = false; sfx('click'); return; }   // first press: you only point it
-  if (R.B.noRobo) comisariaHostil(R);
+  const zh = zombiHay(R); if (R.zb) R.zb.ruido = true;
+  if (!R.heist && !R.B.noRobo && !zh) { startHeist('aim'); shootCd = 0.5; shootHeld = false; sfx('click'); return; }   // first press: you only point it
+  if (R.B.noRobo && !zh) comisariaHostil(R);
   const G = GUNS[pg.key];
   if (pg.ammo <= 0) { if (pg.reserve > 0) startReload(); else { sfx('click'); pop('¡SIN BALAS!', R.px, 2.6, R.pz, 'got'); shootCd = 0.8; } return; }
   pg.ammo--; shootCd = G.rate; shootPose = 0.3; if (R.heist) R.heist.extra += 0.2;
@@ -10845,6 +10849,7 @@ function updateRoomActors(dt) {
     if (dist < 0.6 && dist > 1e-3) { a.x -= tx / dist * (0.6 - dist); a.z -= tz / dist * (0.6 - dist); roomClamp(R, a, 0.3); }
     let gx = R.px, gz = R.pz;   // a quién va: a vos, o a otro (presos contra policías)
     if (a.foe && (a.foe.st === 'ko' || R.actors.indexOf(a.foe) < 0)) a.foe = null;
+    if (zombi && !a.foe && !a.zb && a.st === 'shoot' && a.zbT && !R.heist && !R.hostil && !R.copsIn) zombiGuardia(R, a);
     if (a.role === 'preso' && a.libre && !a.foe && a.st !== 'flee') { const c = cercano(R, a, o => o.role === 'cop'); if (c) a.foe = c; else { setSt(a, 'flee'); a.exitX = rand(-0.5, 0.5); roomSay(a, ['¡GRACIAS, HERMANO!', '¡LIBRES! xD', '¡NOS VEMOS AFUERA!']); } }
     if (a.foe) { gx = a.foe.x; gz = a.foe.z; tx = gx - a.x; tz = gz - a.z; dist = Math.hypot(tx, tz); }
     const faceP = () => { if (dist > 1e-3) r.g.rotation.y = faceTo(tx / dist, tz / dist); };
@@ -10983,7 +10988,141 @@ function drawHeist() {
   heistBar.style.width = (R.abriendo ? (1 - R.abriendo.t / R.abriendo.seg) * 100 : H ? H.paid / H.total * 100 : 0) + '%';
   heistEl.classList.toggle('alarm', R.copsIn || R.alarmT !== null || R.chaseT !== null);
 }
-function updateRoom(dt) { updateRoomPlayer(dt); updateRoomActors(dt); if (room && room.kind === 'musica') updateBandaSala(room, dt); else if (room && room.alto) { const R = room; player.rig.g.position.y = ySala(R, R.px, R.pz); for (const a of R.actors) a.rig.g.position.y = ySala(R, a.x, a.z); } updateRoomHeist(dt); updateCharla(dt); updateRefuerzos(dt); drawHeist(); }
+function updateRoom(dt) { updateRoomPlayer(dt); updateRoomActors(dt); if (zombi) zombiSala(dt); if (room && room.kind === 'musica') updateBandaSala(room, dt); else if (room && room.alto) { const R = room; player.rig.g.position.y = ySala(R, R.px, R.pz); for (const a of R.actors) a.rig.g.position.y = ySala(R, a.x, a.z); } updateRoomHeist(dt); updateCharla(dt); updateRefuerzos(dt); drawHeist(); }
+/* ---------- MODO ZOMBIES: zombies en los locales (17/12/2026) ----------
+   Al entrar a un local (`zombiEntraLocal`, desde `enterBiz`) se anotan los zombies de la calle que te venían siguiendo (`R.zb.fuera`, cada uno con lo que tarda en llegar a la puerta).
+   Los que llegan golpean la puerta (`zombiSala`, desde `updateRoom`); cuando hay 3 juntos y golpearon varias veces, la rompen y entran los 3 (`zombiRompe`): salen de la calle y pasan a ser
+   actores del local (`a.zb`, rol 'zombi', estado 'fight' de siempre). Algunos locales ya tienen zombies en los cuartos de atrás (`zdorm` = quietos hasta que te ven, oyen un tiro o se rompe la puerta).
+   Adentro muerden a vos o a la gente; el mordido que cae se levanta convertido. Al salir (`zombiSaleLocal`) los que quedaron golpeando están en la puerta y los de adentro te siguen a la calle. */
+const zInv = () => netInv();
+const Z_PUERTA = ['¡PUM!', '¡PUM! ¡PUM!', '¡BAM!', 'GRRRR...', '¡PUM! ¡PUM! ¡PUM!'];
+const zombiHay = R => !!(R && R.zb && R.actors.some(a => a.zb && a.st !== 'ko'));
+function zombiActor(R, tipo, x, z, o0, dorm) {
+  const T = Z_TIPO[tipo], n = Math.max(1, Z.noche), rig = makePerson(zombiOpc(tipo, o0)), a = roomActor(R, rig, 'zombi', x, z, rand(0, 6.28));
+  a.zb = { tipo, arm: T.arm, gT: rand(2, 7), mT: 0 }; a.hp = T.hp; a.dmg = T.dmg; a.cash = Math.round(rand(T.cash[0], T.cash[1]));
+  a.speed = tipo === 'corredor' ? 2.3 : tipo === 'gordo' ? 0.85 : Math.min(1.6, 1.0 + 0.07 * n);   // el estado 'fight' camina a speed × 1,7
+  a.st = dorm ? 'zdorm' : 'fight'; a.cd = rand(0.3, 0.8);
+  rig.head.rotation.z = rand(-0.35, 0.35); rig.head.rotation.x = rand(-0.1, 0.25);
+  roomClamp(R, a, 0.3); rig.g.position.set(a.x, 0, a.z);
+  return a;
+}
+function zombiEntraLocal(R, s) {
+  const zb = R.zb = { fuera: [], golpeT: 1.2, golpes: 0, aviso: false, rota: 0, dentro: 0, ruido: false, pan: false };
+  for (const p of peds) {   // los que te venían siguiendo
+    const d = Math.hypot(p.x - s.x, p.z - s.z); if (d > 45 || p.state === 'ko' || (p.nivel || 0) !== 0) continue;
+    if (p.zombi) { const q = p.zombi; if (q.ve || q.sabe > 0 || d < 9) zb.fuera.push({ p, t: Math.max(0.8, (d - 1.2) / Math.max(1, p.speed)), tipo: q.tipo }); }
+    else if (zInv() && p.net && p.rig.o && p.rig.o.zt && d < 30) zb.fuera.push({ p, t: Math.max(0.8, (d - 1.2) / (p.rig.o.zt === 'corredor' ? 5 : 1.8)), tipo: p.rig.o.zt });
+  }
+  zb.fuera.sort((a, b) => a.t - b.t);
+  const atras = R.cuartos.slice(1).filter(c => c.r[1] - c.r[0] > 1.6 && c.r[3] - c.r[2] > 1.6 && !c.rampa);
+  if (atras.length && !R.B.noRobo && hashTxt(s.id + 'zb' + Z.noche) % 100 < 38) {   // local tomado: no queda nadie vivo y hay zombies en el fondo
+    for (const a of R.actors) R.scene.remove(a.rig.g); R.actors.length = 0;
+    const n = 1 + (hashTxt(s.id + 'zn') % 3);
+    for (let k = 0; k < n; k++) { const c = atras[(hashTxt(s.id + 'zc') + k) % atras.length]; zombiActor(R, k === 0 && Z.noche >= 3 && Math.random() < 0.25 ? 'gordo' : Math.random() < 0.2 ? 'poli' : 'comun', (c.r[0] + c.r[1]) / 2 + rand(-0.5, 0.5), (c.r[2] + c.r[3]) / 2 + rand(-0.5, 0.5), null, true); }
+    zb.dentro = n;
+    setTimeout(() => { if (room === R && state === 'inside') showZone('NO HAY NADIE... SE ESCUCHA ALGO EN EL FONDO'); }, 1600);
+  }
+}
+function zombiDespierta(R) { for (const a of R.actors) if (a.zb && a.st === 'zdorm') { setSt(a, 'fight'); a.cd = rand(0.3, 0.9); } }
+function zombiPanico(R) {   // la gente del local ve entrar zombies
+  let said = 0;
+  for (const a of R.actors) {
+    if (a.zb || a.st === 'ko') continue;
+    if (a.role === 'guard' || a.role === 'cop') { if (a.st === 'idle' || a.st === 'espera') { setSt(a, 'shoot'); a.cd = rand(0.3, 0.9); a.zbT = true; } }
+    else if (a.st === 'browse' || a.st === 'idle' || a.st === 'handsup' || a.st === 'pay' || a.st === 'done') { setSt(a, 'down'); if (said++ < 3) { const q = a; setTimeout(() => { if (room === R && q.st !== 'ko') roomSay(q, Z_GRITOS); }, 200 + said * 260); } }
+  }
+}
+function zombiRompe(R, grupo) {
+  const zb = R.zb; zb.rota++; zb.golpes = 0;
+  sfx('break'); sfx('crash'); shake = Math.max(shake, 0.45); showZone(zb.rota > 1 ? '¡ENTRAN MÁS ZOMBIES!' : '¡ROMPIERON LA PUERTA!');
+  burst(0, 1.2, R.D / 2 - 0.2, 0x8a6a4a, 8, 2.4);
+  const ids = [];
+  grupo.forEach((f, k) => {
+    f.dentro = true;
+    zombiActor(R, f.tipo, (k - (grupo.length - 1) / 2) * 0.8, R.D / 2 - 0.6 - (k % 2) * 0.5, f.p.rig.o, false);
+    if (zInv()) { if (f.p.net != null) ids.push(f.p.net); } else sacarDeEscena(f.p);
+  });
+  if (ids.length) zombiAvisa(ids);
+  zombiDespierta(R); zombiPanico(R); zb.pan = true;
+}
+function zombiAvisa(ids) { netEnviar({ t: 'zentra', ids }); }   // el invitado le avisa al anfitrión cuáles entraron al local (los saca de la calle)
+function zombiSala(dt) {
+  const R = room, zb = R && R.zb; if (!zb) return;
+  // afuera: llegan, golpean y de a tres rompen la puerta
+  let llegaron = 0; const listos = [];
+  for (const f of zb.fuera) {
+    if (f.dentro) continue;
+    if (!zInv() && (f.p.state === 'ko' || peds.indexOf(f.p) < 0)) { f.dentro = true; continue; }
+    f.t -= dt; if (f.t <= 0) { llegaron++; if (listos.length < 3) listos.push(f); }
+  }
+  if (llegaron > 0) {
+    zb.golpeT -= dt;
+    if (zb.golpeT <= 0) {
+      zb.golpeT = rand(0.7, 1.4) / Math.min(2, 0.6 + llegaron * 0.4); zb.golpes++;
+      sfx('thud'); sfx('clank'); shake = Math.max(shake, 0.1 + Math.min(0.15, llegaron * 0.03));
+      pop(pick(Z_PUERTA), rand(-0.5, 0.5), rand(1.6, 2.5), R.D / 2 - 0.3, 'ko');
+      if (!zb.aviso) { zb.aviso = true; showZone(llegaron >= 3 ? '¡ESTÁN GOLPEANDO LA PUERTA!' : 'UN ZOMBIE GOLPEA LA PUERTA'); }
+      if (llegaron >= 3 && zb.golpes >= 4) zombiRompe(R, listos);
+    }
+    if (llegaron < 3) zb.golpes = Math.min(zb.golpes, 2);   // con menos de tres no alcanza para romperla
+  }
+  // adentro
+  const hay = zombiHay(R);
+  if (zb.ruido) { zb.ruido = false; zombiDespierta(R); }
+  if (hay && !zb.pan && R.actors.some(a => a.zb && a.st !== 'zdorm' && a.st !== 'ko')) { zb.pan = true; zombiPanico(R); }
+  for (let i = R.actors.length - 1; i >= 0; i--) {
+    const a = R.actors[i], r = a.rig;
+    if (a.zb) {
+      const q = a.zb;
+      if (a.st === 'ko') { if (a.koT > 6) { const k = Math.max(0.02, 1 - (a.koT - 6) / 1.2); r.g.scale.setScalar(k); if (a.koT > 7.2) { R.scene.remove(r.g); R.actors.splice(i, 1); } } continue; }
+      if (a.st === 'zdorm') {   // quieto en el fondo, hasta que te ve o te oye
+        if (a.hitT <= 0) { walkPose(r, 0, 0); r.body.rotation.x = 0.2; r.body.rotation.y = Math.sin(elapsed * 0.8 + a.phase) * 0.3; r.armL.rotation.x = r.armR.rotation.x = 0.15; }
+        const d = Math.hypot(R.px - a.x, R.pz - a.z);
+        if (a.hitT > 0 || (d < 7 && !muroEntre(R, a.x, a.z, R.px, R.pz)) || d < 2.2) { setSt(a, 'fight'); roomSay(a, Z_GRU); sfx('hurt'); }
+        continue;
+      }
+      q.mT -= dt;
+      if (q.mT <= 0) {   // a quién va: a vos o a la persona más cercana
+        q.mT = rand(0.4, 0.7);
+        const dj = player.down ? 1e9 : Math.hypot(R.px - a.x, R.pz - a.z), c = cercano(R, a, o => !o.zb && !o.infT);
+        a.foe = c && Math.hypot(c.x - a.x, c.z - a.z) < dj - 0.5 ? c : null;
+        if (a.st !== 'fight' && a.st !== 'atk') setSt(a, 'fight');
+      }
+      if (a.foe && a.foe.st === 'ko' && !a.foe.zb && !a.foe.infT) a.foe.infT = rand(4, 7);   // lo mordió: se va a levantar convertido
+      if (a.st === 'fight' && a.hitT <= 0) { r.armL.rotation.x = 1.35 + Math.sin(elapsed * 5 + a.phase) * 0.12; r.armR.rotation.x = 1.4 + Math.cos(elapsed * 4.3 + a.phase) * 0.12; r.armL.rotation.z = 0.12; r.armR.rotation.z = -0.12; r.body.rotation.x = 0.16; }
+      if (a.st === 'atk') q.at = true; else if (q.at) { q.at = false; a.cd += 0.9; }   // adentro muerden un poco más espaciado: estás encerrado
+      q.gT -= dt; if (q.gT <= 0) { q.gT = rand(4, 9); roomSay(a, Z_GRU); }
+    } else if (a.infT > 0 && a.st === 'ko') {
+      a.infT -= dt;
+      if (a.infT <= 0) {
+        R.scene.remove(r.g); R.actors.splice(i, 1);
+        const z = zombiActor(R, 'comun', a.x, a.z, r.o, false); z.hitT = 0.7; pop('¡SE LEVANTÓ!', a.x, 2.8, a.z, 'ko'); sfx('hurt');
+      }
+    } else if (!hay && zb.pan && !R.heist && !R.hostil && !R.copsIn && a.st === 'down') setSt(a, a.role === 'customer' ? 'browse' : 'idle');   // pasó el susto
+  }
+  if (!hay && zb.pan && !R.actors.some(a => a.infT > 0)) zb.pan = false;
+}
+function zombiAguantaSala(R, a, fx, fz) {   // dentro de roomKO: los duros aguantan varios golpes mortales
+  const q = a.zb;
+  if (a.st === 'zdorm') setSt(a, 'fight');
+  if (q.arm > 0) { q.arm--; a.hp = 1; a.flashT = 0.14; flash(a.rig, true); a.hitT = 0.25; a.kbx = fx * 2.2; a.kbz = fz * 2.2; pop(pick(['¡AGUANTA!', '¡SIGUE DE PIE!', '¡DALE OTRA!']), a.x, 2.9 * a.rig.s, a.z); return true; }
+  return false;
+}
+function zombiSaleLocal(R, s) {   // al salir: los que golpeaban están en la puerta y los de adentro te siguen
+  const zb = R.zb; if (!zb) return;
+  const nx = s.nx || 0, nz = s.nz || 0, rx = -nz, rz = nx; let k = 0, alguno = false;
+  const pon = (p, kk) => { const sg = kk % 2 ? 1 : -1, l = 1.5 + (kk >> 1) * 0.9; p.x = s.x + rx * sg * l + nx * rand(0.6, 1.6); p.z = s.z + rz * sg * l + nz * rand(0.6, 1.6); clampWalk(p); p.rig.g.position.set(p.x, hgt(p.x, p.z), p.z); const q = p.zombi; q.ve = true; q.sabe = 12; q.lx = player.x; q.lz = player.z; q.zT = rand(0.5, 1); p.cd = rand(0.9, 1.6); };
+  if (!zInv()) {
+    for (const f of zb.fuera) if (!f.dentro && f.t <= 0 && f.p.zombi && f.p.state !== 'ko' && peds.indexOf(f.p) >= 0) { pon(f.p, k++); alguno = true; }
+    let m = 0;
+    for (const a of R.actors) if (a.zb && a.st !== 'ko' && a.st !== 'zdorm' && m < 4) { m++; const p = makeZombi(a.zb.tipo, s.x, s.z, a.rig.o); p.hp = Math.max(1, a.hp); p.zombi.arm = a.zb.arm; pon(p, k++); alguno = true; }
+  } else alguno = zb.fuera.some(f => !f.dentro && f.t <= 0);
+  if (alguno) { player.invuln = Math.max(player.invuln, 1.2); showZone('¡TE ESTABAN ESPERANDO EN LA PUERTA!'); }
+}
+function zombiGuardia(R, a) {   // dentro de updateRoomActors: el guardia o policía que tira elige al zombie más cercano; si no queda ninguno, se calma
+  const c = cercano(R, a, o => !!o.zb && o.st !== 'zdorm');
+  if (c) { a.foe = c; if (Math.random() < 0.2) roomSay(a, Z_TIROS); } else { setSt(a, 'idle'); a.cd = 1; a.zbT = false; }
+}
 function roomCamera() {
   const R = room, viewYaw = camYaw + camLook, cfx = -Math.sin(viewYaw), cfz = -Math.cos(viewYaw), m = 0.25, back = clamp(rayoMuros(R, R.px, R.pz, -cfx, -cfz, true) - 0.3, 0.7, 3.8);
   const cx = clamp(R.px - cfx * back, R.b[0] + m, R.b[1] - m), cz = clamp(R.pz - cfz * back, R.b[2] + m, R.D / 2 - m), close = 1 - clamp(Math.hypot(cx - R.px, cz - R.pz) / 3, 0, 1);
@@ -12799,7 +12938,7 @@ function netMsg(m) {
     else if (typeof m.x === 'number' && typeof m.z === 'number' && isFinite(m.x + m.z) && state === 'play') { net.eco = true; try { explosion(m.x, m.z, clamp(+m.R || 6, 2, 12), false, null, typeof m.y === 'number' && isFinite(m.y) ? m.y : null); } finally { net.eco = false; } }
     return;
   }
-  if (net.ok && net.host && ['golpe', 'ko', 'dcar', 'heat', 'alarma', 'pick', 'soltar', 'tomar', 'dejar'].includes(m.t)) { if (state !== 'menu' && state !== 'over') netDeInvitado(m); return; }
+  if (net.ok && net.host && ['golpe', 'ko', 'dcar', 'heat', 'alarma', 'pick', 'soltar', 'tomar', 'dejar', 'zentra'].includes(m.t)) { if (state !== 'menu' && state !== 'over') netDeInvitado(m); return; }
   if (net.ok && !net.host && ['w', 'dano', 'premio', 'pop', 'idauto', 'noauto', 'av'].includes(m.t)) { netDeAnfitrion(m); return; }
   if (m.t === 'hola' && net.host) {
     net.ok = true; net.visto = performance.now(); net.sabeP = new Map(); net.sabeC = new Map(); netChipTxt('SALA ' + net.code + ' · JUGADOR 2 CONECTADO');
@@ -13072,6 +13211,7 @@ function netKO(p, kb, fx, fz, aw) {   // lo desmayó el invitado: acá cae y all
 }
 function netDeInvitado(m) {   // avisos del invitado
   const fin = v => typeof v === 'number' && isFinite(v);
+  if (m.t === 'zentra') { if (Array.isArray(m.ids)) for (const id of m.ids.slice(0, 6)) { const p = netPedDe(id); if (p && p.zombi) sacarDeEscena(p); } return; }
   if (m.t === 'golpe') {
     const p = netPedDe(m.id); if (!p || p.state === 'ko' || !fin(m.dmg) || !fin(m.fx) || !fin(m.fz)) return;
     cortarLlamada(p); cancelScript(p); p.hp -= clamp(m.dmg, 0, 12); p.flashT = 0.12; flash(p.rig, true);
