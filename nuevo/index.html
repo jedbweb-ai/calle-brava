@@ -4773,7 +4773,7 @@ function piezaPers(nombre, mapa, uv) {
   return new THREE.Mesh(G.geo, G.mats.map(n => mapa[n]));
 }
 const rodillaDe = t => t < 0 ? Math.min(0.5, -t * 0.3) : t < 0.7 ? t * 0.8 : t < 1.2 ? 0.56 - (t - 0.7) * 0.52 : Math.min(1, 0.3 + (t - 1.2) * 2.4);   // caminando se dobla la que va adelante; sentado (1,5) queda doblada; la patada casi derecha
-const codoDe = t => { const a = Math.abs(t); return a < 0.6 ? 0.12 + a * 0.5 : a < 1.2 ? 0.42 - (a - 0.6) * 0.53 : 0.1; };
+const codoDe = t => { const a = Math.abs(t); return a < 0.6 ? 0.12 + a * 0.5 : a < 1.2 ? 0.42 - (a - 0.6) * 0.6 : Math.max(0, 0.06 - (a - 1.2) * 0.3); };   // el brazo estirado al frente (apuntar, piña) o arriba queda derecho
 function makePerson(o) {
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
   const s = o.scale || 1, w = (o.wide || 1) * (o.female ? 0.9 : 1); body.scale.setScalar(s);
@@ -4783,7 +4783,8 @@ function makePerson(o) {
   const PM = PERSONA && settings.personas, mapa = PM && { remera: shirt, remeraF: shirtF, piel: skin, cara: face, pantalon: pants, zapato: shoe, pelo: hair, cinto: mat(0x2b2228) };
   const pz = (n, m, uv) => piezaPers(n, m || mapa, uv), ancho = m => { m.scale.x = w; return m; };
   if (PM) {
-    body.add(ancho(pz(o.female ? 'torsoF' : 'torso', null, UV_TORSO)), pz('cuello'));
+    const tor = ancho(pz(o.female ? 'torsoF' : 'torso', null, UV_TORSO)), fase = Math.random() * 6.3; body.add(tor, pz('cuello'));
+    tor.onBeforeRender = () => { tor.scale.z = 1 + 0.028 * Math.sin(performance.now() * 0.0021 + fase); };   // respira
     body.add(ancho(o.skirt ? pz('pollera', { pantalon: mat(o.skirt) }) : pz('cinto')));
   } else {
   const torso = box(0.56 * w, 0.66, 0.32, [shirt, shirt, shirt, shirt, shirtF, shirtF]); torso.position.y = 1.27; body.add(torso);
@@ -4802,28 +4803,37 @@ function makePerson(o) {
     if (hs === 'pony') hb(0.12, 0.44, 0.12, 0, 0.2, 0.31, 0.3);
     if (hs === 'bun') hb(0.22, 0.2, 0.22, 0, 0.6, 0.12);
   }
-  if (o.hat) {
+  if (PM) {   // accesorios de Blender
+    if (o.hat) head.add(pz('gorra', { color: mat(o.hat) }));
+    if (o.bandana) head.add(pz('bandana', { color: mat(o.bandana) }));
+    if (o.shades) head.add(pz('anteojos'));
+    if (o.backpack) body.add(pz('mochila', { color: mat(o.backpack), cinto: mapa.cinto }));
+    if (o.bag) body.add(ancho(pz('bolso', { color: mat(o.bag) })));
+    if (o.hood) head.add(pz('capucha'));
+  }
+  if (o.hat && !PM) {
     const cap = box(0.46, 0.12, 0.46, mat(o.hat)); cap.position.y = 0.52; head.add(cap);
     const brim = box(0.44, 0.04, 0.2, mat(o.hat)); brim.position.set(0, 0.47, -0.3); head.add(brim);
   }
-  if (o.bandana) { const bd = box(0.44, 0.1, 0.44, mat(o.bandana)); bd.position.y = 0.4; head.add(bd); const kn = box(0.12, 0.16, 0.08, mat(o.bandana)); kn.position.set(0, 0.36, 0.25); head.add(kn); }
-  if (o.shades) { const sg = box(0.36, 0.09, 0.03, mat(0x111111)); sg.position.set(0, 0.27, -0.215); head.add(sg); }
+  if (o.bandana && !PM) { const bd = box(0.44, 0.1, 0.44, mat(o.bandana)); bd.position.y = 0.4; head.add(bd); const kn = box(0.12, 0.16, 0.08, mat(o.bandana)); kn.position.set(0, 0.36, 0.25); head.add(kn); }
+  if (o.shades && !PM) { const sg = box(0.36, 0.09, 0.03, mat(0x111111)); sg.position.set(0, 0.27, -0.215); head.add(sg); }
   if (o.sunhat) {
     const br = new THREE.Mesh(brimGeo, mat(o.sunhat)); br.position.y = 0.47; head.add(br);
     const cr = new THREE.Mesh(crownGeo, mat(o.sunhat)); cr.position.y = 0.58; head.add(cr);
   }
-  if (o.backpack) { const bp = box(0.42, 0.5, 0.2, mat(o.backpack)); bp.position.set(0, 1.3, 0.27); body.add(bp); }
-  if (o.bag) { const bg = box(0.12, 0.3, 0.34, mat(o.bag)); bg.position.set(-0.36 * w, 0.98, 0); body.add(bg); const st = box(0.04, 0.6, 0.04, mat(o.bag)); st.position.set(-0.3 * w, 1.35, 0); body.add(st); }
+  if (o.backpack && !PM) { const bp = box(0.42, 0.5, 0.2, mat(o.backpack)); bp.position.set(0, 1.3, 0.27); body.add(bp); }
+  if (o.bag && !PM) { const bg = box(0.12, 0.3, 0.34, mat(o.bag)); bg.position.set(-0.36 * w, 0.98, 0); body.add(bg); const st = box(0.04, 0.6, 0.04, mat(o.bag)); st.position.set(-0.3 * w, 1.35, 0); body.add(st); }
   if (o.camera) { const cm = box(0.2, 0.14, 0.1, mat(0x1d1b2e)); cm.position.set(0.08, 1.25, -0.2); body.add(cm); }
-  if (o.hood) { const hd = box(0.5, 0.2, 0.18, shirt); hd.position.set(0, 0.06, 0.2); head.add(hd); }
+  if (o.hood && !PM) { const hd = box(0.5, 0.2, 0.18, shirt); hd.position.set(0, 0.06, 0.2); head.add(hd); }
   const arms = [], legs = [];
   for (const sx of [-1, 1]) {
     const a = new THREE.Group(); a.position.set(sx * 0.37 * w, 1.54, 0); body.add(a);
     const l = new THREE.Group(); l.position.set(sx * 0.14, 0.94, 0); body.add(l);
     if (PM) {   // brazo y pierna en dos tramos: el de abajo va en un grupo que se dobla solo (se acomoda al dibujar, según el giro del hombro o la cadera)
       const mA = o.sleeveless ? { remera: skin, remeraF: skin } : o.short ? { remera: shirt, remeraF: skin } : { remera: shirt, remeraF: shirt };
-      const codo = new THREE.Group(), fa = ancho(pz('antebrazo', mA)); codo.position.y = PERSONA.codo; codo.add(fa, pz('mano')); a.add(ancho(pz('brazo', mA)), codo);
-      fa.onBeforeRender = () => { codo.rotation.x = a.children.length > 2 ? 0 : codoDe(a.rotation.x); };   // con algo en la mano (arma, celular) el brazo queda derecho: esas cosas cuelgan del hombro
+      const codo = new THREE.Group(), zocalo = new THREE.Group(), fa = ancho(pz('antebrazo', mA)); codo.position.y = PERSONA.codo; zocalo.position.y = -PERSONA.codo; codo.add(fa, pz('mano'), zocalo); a.add(ancho(pz('brazo', mA)), codo);
+      a.add = (...h) => { zocalo.add(...h); return a; }; a.remove = (...h) => { zocalo.remove(...h); return a; };   // lo que el juego le cuelga al brazo (arma, celular, handy) va al antebrazo, con las mismas coordenadas de siempre, así sigue a la mano cuando se dobla el codo
+      fa.onBeforeRender = () => { codo.rotation.x = codoDe(a.rotation.x); };
       const mL = { pantalon: bare ? skin : pants }, fl = bare ? 0.86 : 1, rod = new THREE.Group(), pi = pz('pierna', mL), mu = pz('muslo', o.shorts ? { pantalon: pants } : mL);
       mu.scale.set(o.shorts ? 1.1 : fl, 1, o.shorts ? 1.1 : fl); pi.scale.set(fl, 1, fl); rod.position.y = PERSONA.rodilla; rod.add(pi, pz('pie')); l.add(mu, rod);
       pi.onBeforeRender = () => { rod.rotation.x = -rodillaDe(l.rotation.x); };
