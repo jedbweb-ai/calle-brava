@@ -4774,6 +4774,23 @@ function piezaPers(nombre, mapa, uv) {
 }
 const rodillaDe = t => t < 0 ? Math.min(0.5, -t * 0.3) : t < 0.7 ? t * 0.8 : t < 1.2 ? 0.56 - (t - 0.7) * 0.52 : Math.min(1, 0.3 + (t - 1.2) * 2.4);   // caminando se dobla la que va adelante; sentado (1,5) queda doblada; la patada casi derecha
 const codoDe = t => { const a = Math.abs(t); return a < 0.6 ? 0.12 + a * 0.5 : a < 1.2 ? 0.42 - (a - 0.6) * 0.6 : Math.max(0, 0.06 - (a - 1.2) * 0.3); };   // el brazo estirado al frente (apuntar, piña) o arriba queda derecho
+const parpGeo = new THREE.PlaneGeometry(0.082, 0.064), vCab = new THREE.Vector3();
+function vidaCabeza(g, head, cab, skull, skin) {   // la cabeza con vida: mira al jugador si pasa cerca, si no pasea la mirada; parpadea, y caído queda con los ojos cerrados
+  const fase = Math.random() * 6.3, parp = [-1, 1].map(sx => { const m = new THREE.Mesh(parpGeo, skin); m.position.set(sx * 0.081, 0.263, -0.2015); m.rotation.y = PI - sx * 0.22; m.visible = false; cab.add(m); return m; });
+  let prox = 1 + Math.random() * 4, cerr = 0, ult = 0;
+  skull.onBeforeRender = () => {
+    const t = performance.now() / 1000, dt = Math.min(0.1, t - ult), e = head.matrixWorld.elements, up = e[5] / (Math.hypot(e[4], e[5], e[6]) || 1), yo = g === player.rig.g; ult = t;
+    let obj = yo ? 0 : 0.22 * Math.sin(t * 0.37 + fase) + 0.1 * Math.sin(t * 0.9 + fase * 2);
+    if (!yo && up > 0.8 && player.rig.g.visible) {
+      vCab.setFromMatrixPosition(player.rig.g.matrixWorld); head.worldToLocal(vCab); const d = Math.hypot(vCab.x, vCab.z), a = Math.atan2(-vCab.x, -vCab.z);
+      if (d > 0.4 && d < 6 && Math.abs(a) < 1.25) obj = a * 0.85;
+    }
+    if (up < 0.5) obj = 0;
+    cab.rotation.y += (obj - cab.rotation.y) * Math.min(1, dt * 5);
+    prox -= dt; if (prox < 0) { cerr = 0.13; prox = 1.5 + Math.random() * 4.5; } cerr -= dt;
+    parp[0].visible = parp[1].visible = up < 0.5 || cerr > 0;
+  };
+}
 function makePerson(o) {
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
   const s = o.scale || 1, w = (o.wide || 1) * (o.female ? 0.9 : 1); body.scale.setScalar(s);
@@ -4793,8 +4810,10 @@ function makePerson(o) {
   else { const bl = box(0.57 * w, 0.07, 0.33, mat(0x2b2228)); bl.position.y = 0.955; body.add(bl); }
   }
   const head = new THREE.Group(); head.position.y = 1.6; body.add(head);
-  if (PM) { head.add(pz('cabeza', null, UV_CARA)); if (!o.bald) head.add(pz('pelo_' + (PERSONA['pelo_' + o.hairStyle] ? o.hairStyle : 'short'))); }
-  else { const skull = box(0.4, 0.42, 0.4, [skin, skin, skin, skin, skin, face]); skull.position.y = 0.24; head.add(skull); }
+  if (PM) {   // todo lo de la cabeza (pelo, gorra, casco que le agregue el juego) va en un grupo de adentro que gira solo para mirar
+    const cab = new THREE.Group(), skull = pz('cabeza', null, UV_CARA); head.add(cab); head.add = (...h) => { cab.add(...h); return head; }; head.remove = (...h) => { cab.remove(...h); return head; };
+    head.add(skull); vidaCabeza(g, head, cab, skull, skin); if (!o.bald) head.add(pz('pelo_' + (PERSONA['pelo_' + o.hairStyle] ? o.hairStyle : 'short')));
+  } else { const skull = box(0.4, 0.42, 0.4, [skin, skin, skin, skin, skin, face]); skull.position.y = 0.24; head.add(skull); }
   if (!o.bald && !PM) {
     const hs = o.hairStyle || 'short', hb = (w2, h2, d2, x, y, z, rx) => { const b = box(w2, h2, d2, hair); b.position.set(x, y, z); if (rx) b.rotation.x = rx; head.add(b); };
     hb(0.44, 0.14, 0.44, 0, 0.48, 0);
