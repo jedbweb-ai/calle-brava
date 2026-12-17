@@ -2516,7 +2516,8 @@ const barkMat = lam(barkCv, 0x8a6044, 2, 1), palmBarkMat = lam(palmBarkCv, 0xb89
 /* árboles, palmeras y faroles hechos con Blender (nuevo/calle.js; fuente en nuevo/blender/calle.py). Opción "árboles y faroles con más detalle". */
 const CALLE = window.CALLE || null, geosModelo = new Map();
 const frondMat2 = lam(frondCv, 0x5fb85a); frondMat2.side = THREE.DoubleSide;
-const farolMat = new THREE.MeshPhongMaterial({ color: 0x2b2a36, specular: 0x555a66, shininess: 40 });
+const farolMat = new THREE.MeshPhongMaterial({ color: 0x2b2a36, specular: 0x555a66, shininess: 40 }), postMat = new THREE.MeshPhongMaterial({ color: 0x4a4c58, specular: 0x666a76, shininess: 40 });
+const papeleroMat = new THREE.MeshLambertMaterial({ color: 0x2f6a4a }), vidrioCalle = new THREE.MeshPhongMaterial({ color: 0x9fc4d8, transparent: true, opacity: 0.35, specular: 0xffffff, shininess: 120, depthWrite: false, side: THREE.DoubleSide });
 const piezaCalle = (partes, m) => new THREE.Mesh(geoModelo(partes).geo, m);
 const calleOn = () => CALLE && settings.calle;
 function mecer(m, amp) {   // la copa se mece con el viento (solo mientras se dibuja)
@@ -2599,7 +2600,7 @@ function makeProp(type, x, z, nx, nz, leafMat) {
     }
     const nut = box(0.3, 0.3, 0.3, mat(0x6b4a36)); nut.position.set(0.25, 4.7, 0); content.add(nut);
   } else {
-    if (CM) { const A = nx || nz ? CALLE.farol : CALLE.farolPlaza, a = new THREE.Group(); a.add(piezaCalle(A.metal, farolMat), piezaCalle(A.luz, lampHeadMat)); a.rotation.y = Math.atan2(-nx, -nz); content.add(a); len = A.alto; } else {
+    if (CM) { const A = nx || nz ? CALLE.farol : CALLE.farolPlaza, a = new THREE.Group(); a.add(piezaCalle(A.metal, farolMat), piezaCalle(A.luz, lampHeadMat)); if ((nx || nz) && Math.abs(Math.round(x * 1.7 + z * 2.3)) % 3 === 0) a.add(piezaCalle(CALLE.papelero.chapa, papeleroMat)); a.rotation.y = Math.atan2(-nx, -nz); content.add(a); len = A.alto; } else {
     const pole = new THREE.Mesh(poleGeo, mat(0x2b2838)); pole.position.y = 2.1; content.add(pole);
     const head = box(0.5, 0.22, 0.5, lampHeadMat); head.position.set(nx * 0.4, 4.15, nz * 0.4); content.add(head); }
     const charco = new THREE.Mesh(luzPisoGeo, luzPisoMat); charco.position.set(nx * 1.3, 0.07, nz * 1.3); charco.renderOrder = 2; g.add(charco);
@@ -3502,13 +3503,16 @@ function buildPlaza(g, x0, z0, rng, bprops, feria) {
   const p1 = tbox(28, 0.14, 2.6, sandPath, 4); p1.position.set(cx, 0.07, cz); g.add(p1);
   const p2 = tbox(2.6, 0.14, 28, sandPath, 4); p2.position.set(cx, 0.07, cz); g.add(p2);
   const ring = new THREE.Mesh(new THREE.CylinderGeometry(4.6, 4.6, 0.15, 24), sandPath); ring.position.set(cx, 0.08, cz); g.add(ring);
+  const CM = calleOn();
+  if (CM) { const f = piezaCalle(CALLE.fuente.piedra, stoneMat); f.position.set(cx, 0, cz); g.add(f); const water = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.3, 0.08, 24), fountMat); water.position.set(cx, 0.7, cz); g.add(water); } else {
   const base = new THREE.Mesh(new THREE.CylinderGeometry(2.5, 2.6, 0.7, 20), stoneMat); base.position.set(cx, 0.35, cz); g.add(base);
   const water = new THREE.Mesh(new THREE.CylinderGeometry(2.15, 2.15, 0.08, 20), fountMat); water.position.set(cx, 0.68, cz); g.add(water);
   const col = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.4, 1.7, 10), stoneMat); col.position.set(cx, 1.4, cz); g.add(col);
-  const bowl = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 0.6, 0.35, 16), stoneMat); bowl.position.set(cx, 2.3, cz); g.add(bowl);
+  const bowl = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 0.6, 0.35, 16), stoneMat); bowl.position.set(cx, 2.3, cz); g.add(bowl); }
   const top = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, 0.06, 16), basic(0x8fdcf0)); top.position.set(cx, 2.48, cz); g.add(top);
   for (const [dx, dz, ry] of [[-6.5, 2.2, 0], [6.5, -2.2, PI], [2.2, 6.5, PI / 2], [-2.2, -6.5, -PI / 2]].slice(feria === 'recital' ? 4 : feria ? 2 : 0)) {
     const bg = new THREE.Group(); bg.position.set(cx + dx, 0, cz + dz); bg.rotation.y = ry;
+    if (CM) { bg.add(piezaCalle(CALLE.bancoPlaza.madera, woodMat), piezaCalle(CALLE.bancoPlaza.metal, farolMat)); g.add(bg); continue; }
     const seat = box(2.2, 0.12, 0.6, woodMat); seat.position.y = 0.5; bg.add(seat);
     const back = box(2.2, 0.5, 0.1, woodMat); back.position.set(0, 0.8, 0.28); bg.add(back);
     for (const lx of [-0.9, 0.9]) { const leg = box(0.1, 0.5, 0.5, mat(0x2b2838)); leg.position.set(lx, 0.25, 0); bg.add(leg); }
@@ -4494,10 +4498,19 @@ const semM = { poste: mat(0x3a3a44), caja: mat(0x1d1b26), off: [mat(0x4a1c1c), m
 function ponerSemaforo(b) {
   const cx = b.i * P, cz = b.j * P; if (!b.g || !semEn(cx, cz)) return;
   const fijo = new THREE.Group(), lit = { z: [0, 1, 2].map(() => new THREE.Group()), x: [0, 1, 2].map(() => new THREE.Group()) };
-  const medio = alongZ => (alongZ ? hwyX(cx, cz) : hwyZ(cz, cx)) ? HALF - 0.9 : ROAD;   // media calzada de la calle que va en ese sentido
+  const CM = calleOn(), medio = alongZ => (alongZ ? hwyX(cx, cz) : hwyZ(cz, cx)) ? HALF - 0.9 : ROAD;   // media calzada de la calle que va en ese sentido
   for (const [hx, hz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
     const az = hz !== 0, rx = -hz, rz = hx, lado = medio(az) + 0.7, atras = medio(!az) + 0.7, x = cx - hx * atras + rx * lado, z = cz - hz * atras + rz * lado, y = hgt(x, z), ry = Math.atan2(hx, hz), brazo = Math.min(7.5, lado - LANE);
     const pon = (G, m, dr, yy, df) => { m.position.set(x - rx * dr - hx * df, y + yy, z - rz * dr - hz * df); m.rotation.y = ry; G.add(m); };
+    if (CM) {
+      const S_ = CALLE.semaforo, br = piezaCalle(S_.brazo, postMat); br.scale.x = brazo + 0.25;
+      pon(fijo, piezaCalle(S_.poste, postMat), 0, 0, 0); pon(fijo, br, 0, 5.2, 0); pon(fijo, piezaCalle(S_.codo, postMat), 0, 5.2, 0);
+      for (const [dr, yc, k, d0] of [[brazo, 4.5, 1, 0], [0, 2.75, 0.72, 0.2]]) {
+        const cb = piezaCalle(S_.cabeza, semM.caja); cb.scale.setScalar(k); pon(fijo, cb, dr, yc, d0);
+        for (let q = 0; q < 3; q++) { const yy = yc + (1 - q) * 0.4 * k, l0 = piezaCalle(S_.lente, semM.off[q]), l1 = piezaCalle(S_.lente, semM.on[q]); l0.scale.setScalar(k); l1.scale.setScalar(k * 1.08); pon(fijo, l0, dr, yy, d0 + 0.13 * k); pon(lit[az ? 'z' : 'x'][q], l1, dr, yy, d0 + 0.142 * k); }
+      }
+      continue;
+    }
     pon(fijo, box(0.2, 5.3, 0.2, semM.poste), 0, 2.65, 0); pon(fijo, box(0.42, 0.5, 0.42, semM.caja), 0, 0.25, 0); pon(fijo, box(brazo, 0.13, 0.13, semM.poste), brazo / 2, 5.2, 0);
     for (const [dr, yc, k] of [[brazo, 4.55, 1], [0.02, 2.75, 0.72]]) {   // la cabeza colgada sobre el carril y una repetidora en el poste
       pon(fijo, box(0.46 * k, 1.3 * k, 0.3, semM.caja), dr, yc, dr ? 0 : 0); pon(fijo, box(0.62 * k, 0.06, 0.4, semM.caja), dr, yc + 0.68 * k, 0.05);
@@ -4531,9 +4544,15 @@ function paradaDe(i, j, s) {   // ¿la cara s de la cuadra (i, j) tiene parada? 
 function armarParada(g, pd) {
   const G = new THREE.Group(), gris = mat(0x3a3a44), rojo = mat(0xc8442e), crema = mat(0xf2ead8);
   const pon = (m, x, y, z) => { m.position.set(x, y, z); G.add(m); return m; };
+  if (calleOn()) {
+    const A = CALLE.parada, [cx_, cz_] = A.cartel;
+    G.add(piezaCalle(A.metal, postMat), piezaCalle(A.techo, rojo), piezaCalle(A.vidrio, vidrioCalle), piezaCalle(A.banco, woodMat));
+    pon(box(0.95, 0.75, 0.07, labelMat('PARADA', '#1f5a8a', '#ffffff')), cx_, 2.85, cz_); pon(box(0.95, 0.34, 0.07, labelMat('LÍNEA 60', '#ffc93c', '#1d1b2e')), cx_, 2.28, cz_);
+  } else {
   for (const z of [-1.3, 1.3]) pon(box(0.1, 2.5, 0.1, gris), 0.3, 1.25, z);
   pon(box(1.5, 0.08, 3.3, rojo), -0.3, 2.52, 0); pon(box(1.56, 0.14, 0.08, crema), -0.3, 2.44, -1.65); pon(box(1.56, 0.14, 0.08, crema), -0.3, 2.44, 1.65); pon(box(0.08, 0.14, 3.3, crema), 0.45, 2.44, 0);
   pon(box(0.1, 3.1, 0.1, gris), 0.3, 1.55, 2.1); pon(box(0.95, 0.75, 0.07, labelMat('PARADA', '#1f5a8a', '#ffffff')), 0.3, 2.85, 2.1); pon(box(0.95, 0.34, 0.07, labelMat('LÍNEA 60', '#ffc93c', '#1d1b2e')), 0.3, 2.28, 2.1);
+  }
   fusionarGrupo(G); G.position.set(pd.x, hgt(pd.x, pd.z), pd.z); G.rotation.y = Math.atan2(pd.dx, pd.dz); g.add(G);
 }
 function makeBlock(i, j) {
