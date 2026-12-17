@@ -5278,16 +5278,22 @@ function geoModelo(partes) {   // partes de modelos.js -> una geometría con un 
   geosModelo.set(partes, G = { geo, mats }); return G;
 }
 const mallaModelo = (partes, bm, o) => { const G = geoModelo(partes); return new THREE.Mesh(G.geo, G.mats.map(n => n === 'pintura' ? bm : n === 'techo' || n === 'franja' ? (o && o[n]) || bm : MAT_MODELO[n])); };
-function autoModelo(g, M, col, o) {   // arma el auto con el modelo: carrocería + 4 ruedas que giran (g.userData.ruedas); o = { techo, franja } si van de otro color
-  g.add(mallaModelo(M.malla, pintura(col), o));
-  g.userData.ruedas = M.ruedas.map(p => { const eje = new THREE.Group(), w = mallaModelo(M.rueda); eje.position.set(p[0], p[1], p[2]); if (p[0] < 0) w.rotation.y = PI; eje.add(w); g.add(eje); return { eje, w, del: p[2] < 0 }; });
+function autoModelo(g, M, col, o) {   // arma el vehículo con el modelo: carrocería + ruedas que giran (g.userData.ruedas); o = { techo, franja } si van de otro color
+  const bm = pintura(col); g.add(mallaModelo(M.malla, bm, o));
+  const rueda = (p, padre) => { const eje = new THREE.Group(), w = mallaModelo(M.rueda); eje.position.set(p[0], p[1], p[2]); if (p[0] < 0) w.rotation.y = PI; eje.add(w); padre.add(eje); return { eje, w, del: p[2] < 0 && !M.horquilla }; };
+  if (M.horquilla) {   // moto: horquilla, manubrio y rueda de adelante giran juntos (g.userData.dir)
+    const dir = new THREE.Group(), h = mallaModelo(M.horquilla, bm, o); dir.position.z = M.eje; h.position.z = -M.eje; dir.add(h); g.add(dir); g.userData.dir = dir;
+    g.userData.ruedas = [rueda([0, M.ruedas[0][1], M.ruedas[0][2] - M.eje], dir), rueda(M.ruedas[1], g)];
+  } else g.userData.ruedas = M.ruedas.map(p => rueda(p, g));
   g.userData.radio = M.radio;
+  return M.alto_malla ? mallaModelo(M.alto_malla, bm, o) : null;   // colectivo: la parte de arriba va aparte (se esconde al viajar adentro)
 }
 function girarRuedas(c, dt) {   // ruedas que giran con la velocidad, las de adelante doblan, y la carrocería se hunde un poco al acelerar o frenar
   const R = c.g.userData.ruedas, w = dt > 0 ? angDiff(c.thAnt === undefined ? c.th : c.thAnt, c.th) / dt : 0, ac = dt > 0 ? (c.speed - (c.spAnt || 0)) / dt : 0; c.thAnt = c.th; c.spAnt = c.speed;
   const dobla = c.wreck ? 0 : clamp(w * 2.76 / Math.max(Math.abs(c.speed), 3), -0.55, 0.55) * (c.speed < 0 ? -1 : 1);
   c.dobla = (c.dobla || 0) + (dobla - (c.dobla || 0)) * Math.min(1, dt * 8); c.giro = ((c.giro || 0) - c.speed * dt / c.g.userData.radio) % (PI * 2);
   for (const r of R) { r.w.rotation.x = c.giro; if (r.del) r.eje.rotation.y = c.dobla; }
+  if (c.g.userData.dir) c.g.userData.dir.rotation.y = c.dobla * 0.7;   // moto: dobla la horquilla con el manubrio y la rueda
   c.sus = (c.sus || 0) + (clamp(ac * 0.0045, -0.04, 0.04) - (c.sus || 0)) * Math.min(1, dt * 5); if (!c.aire) c.g.rotation.x += c.sus;
 }
 
@@ -5378,7 +5384,7 @@ function buildCar(g, type, bm, skin) {
   const wheels = (r, x, zf, zb) => { for (const sx of [-1, 1]) for (const z of [zf, zb]) { const w = new THREE.Mesh(wheelGeo, wheelMats); w.scale.set(r / 0.36, 1, r / 0.36); w.rotation.z = PI / 2; w.position.set(sx * x, r, z); g.add(w); } };
   const lights = (y, zf, zb, x = 0.6) => { ZF = zf; ZB = zb; for (const sx of [-1, 1]) { add(0.42, 0.16, 0.06, headMat, sx * x, y, zf); add(0.42, 0.14, 0.06, tailMat, sx * x, y, zb); } const pl = pick(plateMats), py = Math.max(0.32, y - 0.2); add(0.52, 0.17, 0.05, pl, 0, py, zf + 0.012); add(0.52, 0.17, 0.05, pl, 0, py, zb - 0.012); };
   const M = settings.modelos && MODELOS[type === 'taxi' || type === 'policia' ? 'comun' : type];
-  if (M) {   // modelo hecho con Blender (nuevo/modelos.js); taxi y patrullero son el auto común con otros colores y sus agregados
+  if (M && type !== 'colectivo') {   // el colectivo usa su modelo más abajo (tiene interior)   // modelo hecho con Blender (nuevo/modelos.js); taxi y patrullero son el auto común con otros colores y sus agregados
     const pl = pick(plateMats), am = pintura(0xffc93c);
     if (type === 'taxi') { autoModelo(g, M, bm.color.getHex(), { techo: am, franja: am }); add(0.7, 0.24, 0.3, labelMat('TAXI', '#ffc93c', '#1d1b2e'), 0, M.alto + 0.1, 0.1); }
     else if (type === 'policia') {
@@ -5418,19 +5424,26 @@ function buildCar(g, type, bm, skin) {
   } else if (type === 'colectivo') {
     /* colectivo de línea (14/12/2026): con interior para viajar de pasajero. Abajo (siempre a la vista): piso, paredes bajas, asientos, puesto del chofer.
        Arriba (userData.top, se esconde cuando viajás adentro): ventanas, techo y cartel. Puertas del lado derecho (userData.puertas, se esconden al abrir). Adelante = -z */
-    const base = new THREE.Group(), top = new THREE.Group(), W = 2.6, L = 9.6, h = L / 2, F = 0.5, xl = W / 2 - 0.04, crema = mat(0xf2ead8), gris = mat(0x6c6a78), tapiz = mat(0x2f6f8f), css = hex6(bm.color.getHex());
+    const base = new THREE.Group(), top = new THREE.Group(), W = 2.6, L = 9.6, h = L / 2, F = 0.5, xl = W / 2 - 0.04, xi = xl - (M ? 0.05 : 0), hi = h - (M ? 0.12 : 0.04),   // con el modelo de Blender, las paredes de cajas quedan como forro de adentro
+       crema = mat(0xf2ead8), gris = mat(0x6c6a78), tapiz = mat(0x2f6f8f), css = hex6(bm.color.getHex());
     const B = (m, x, y, z) => { m.position.set(x, y, z); base.add(m); return m; }, T = (m, x, y, z) => { m.position.set(x, y, z); top.add(m); return m; };
     B(box(W - 0.2, 0.32, L - 0.3, dark), 0, 0.33, 0); B(box(W - 0.1, 0.06, L - 0.1, mat(0x8d8478)), 0, F - 0.03, 0);
     const d0 = [-4.35, -3.05], d1 = [0.6, 1.9], tramos = [[-h, d0[0]], [d0[1], d1[0]], [d1[1], h]], asientos = [];
-    B(box(0.08, 1.0, L, bm), -xl, F + 0.5, 0); B(box(0.1, 0.12, L, crema), -xl - 0.01, F + 0.97, 0);
-    for (const [a, b] of tramos) { B(box(0.08, 1.0, b - a, bm), xl, F + 0.5, (a + b) / 2); B(box(0.1, 0.12, b - a, crema), xl + 0.01, F + 0.97, (a + b) / 2); T(box(0.05, 1.0, b - a, glassMat), xl, F + 1.5, (a + b) / 2); }
-    T(box(0.05, 1.0, L, glassMat), -xl, F + 1.5, 0);
-    for (const sz of [-1, 1]) { B(box(W, 1.0, 0.08, bm), 0, F + 0.5, sz * (h - 0.04)); B(box(W + 0.06, 0.2, 0.16, dark), 0, 0.5, sz * (h + 0.03)); }
+    B(box(0.08, 1.0, L - (M ? 0.2 : 0), bm), -xi, F + 0.5, 0); if (!M) B(box(0.1, 0.12, L, crema), -xl - 0.01, F + 0.97, 0);
+    for (const [a, b] of tramos) { const a1 = M ? Math.max(a, -hi) : a, b1 = M ? Math.min(b, hi) : b; B(box(0.08, 1.0, b1 - a1, bm), xi, F + 0.5, (a1 + b1) / 2); if (!M) { B(box(0.1, 0.12, b - a, crema), xl + 0.01, F + 0.97, (a + b) / 2); T(box(0.05, 1.0, b - a, glassMat), xl, F + 1.5, (a + b) / 2); } }
+    if (!M) T(box(0.05, 1.0, L, glassMat), -xl, F + 1.5, 0);
+    for (const sz of [-1, 1]) { B(box(W - (M ? 0.2 : 0), 1.0, 0.08, bm), 0, F + 0.5, sz * hi); if (!M) B(box(W + 0.06, 0.2, 0.16, dark), 0, 0.5, sz * (h + 0.03)); }
+    if (M) {   // carrocería de Blender: la parte de abajo queda siempre a la vista y la de arriba (ventanas y techo) va en top
+      const cr = pintura(0xf2ead8), alto = autoModelo(g, M, bm.color.getHex(), { techo: cr, franja: cr }); top.add(alto);
+      T(box(W - 0.16, 0.04, L - 0.3, crema), 0, M.alto - 0.1, 0); T(box(1.9, 0.3, 0.05, labelMat('60 · CENTRO', '#12101a', '#ffc93c')), 0, M.alto - 0.3, -h - 0.06); T(box(1.7, 0.2, 2.6, gris), 0, M.alto + 0.06, 0.8);
+      const pl = pick(plateMats); for (const q of M.patente) add(0.5, 0.16, 0.02, pl, q[0], q[1], q[2]);
+    } else {
     for (const sx of [-1, 1]) { T(box(0.1, 0.5, L, crema), sx * xl, F + 2.25, 0); for (let z = -h + 0.06; z <= h; z += 1.58) T(box(0.11, 1.0, 0.14, crema), sx * xl, F + 1.5, z); }
-    T(box(W - 0.3, 1.0, 0.05, glassMat), 0, F + 1.5, -h + 0.04); T(box(W, 0.5, 0.1, crema), 0, F + 2.25, -h + 0.05); T(box(2.1, 0.4, 0.06, labelMat('60 · CENTRO', '#12101a', '#ffc93c')), 0, F + 2.25, -h - 0.02);
-    T(box(W, 0.5, 0.1, crema), 0, F + 2.25, h - 0.05); T(box(W - 0.6, 0.8, 0.05, glassMat), 0, F + 1.55, h - 0.04); T(box(W, 0.22, 0.1, bm), 0, F + 1.1, h - 0.05);
-    T(box(W + 0.06, 0.12, L + 0.06, crema), 0, F + 2.56, 0); T(box(1.7, 0.24, 2.6, gris), 0, F + 2.74, 0.8);
-    for (const sx of [-1, 1]) B(box(0.03, 0.42, 2.4, labelMat('LÍNEA 60', css, '#fff4e2')), sx * (xl + 0.05), F + 0.45, 3.2);
+      T(box(W - 0.3, 1.0, 0.05, glassMat), 0, F + 1.5, -h + 0.04); T(box(W, 0.5, 0.1, crema), 0, F + 2.25, -h + 0.05); T(box(2.1, 0.4, 0.06, labelMat('60 · CENTRO', '#12101a', '#ffc93c')), 0, F + 2.25, -h - 0.02);
+      T(box(W, 0.5, 0.1, crema), 0, F + 2.25, h - 0.05); T(box(W - 0.6, 0.8, 0.05, glassMat), 0, F + 1.55, h - 0.04); T(box(W, 0.22, 0.1, bm), 0, F + 1.1, h - 0.05);
+      T(box(W + 0.06, 0.12, L + 0.06, crema), 0, F + 2.56, 0); T(box(1.7, 0.24, 2.6, gris), 0, F + 2.74, 0.8);
+    }
+    for (const sx of [-1, 1]) B(box(0.03, 0.42, 2.4, labelMat('LÍNEA 60', css, '#fff4e2')), sx * (xl + (M ? 0.055 : 0.05)), F + 0.45, 3.2);
     for (const pz of [-3.7, 1.25]) B(box(0.45, 0.07, 1.2, chrome), W / 2 + 0.18, 0.3, pz);                      // estribos
     const banco = (x, z) => { B(box(0.6, 0.45, 0.5, tapiz), x, F + 0.225, z); B(box(0.6, 0.6, 0.1, tapiz), x, F + 0.72, z + 0.28); asientos.push({ x, z }); };
     for (let z = -2.5; z <= 4.1; z += 1.05) banco(-0.92, z);
@@ -5443,7 +5456,7 @@ function buildCar(g, type, bm, skin) {
     const puertas = [];
     for (const pz of [-3.7, 1.25]) { const p = new THREE.Group(); for (const dz of [-0.33, 0.33]) { const m = box(0.06, 1.85, 0.6, glassMat); m.position.set(0, 0, dz); p.add(m); const k = box(0.08, 1.9, 0.07, crema); k.position.set(0, 0, dz * 2); p.add(k); } const k = box(0.08, 0.1, 1.3, crema); k.position.y = 0.95; p.add(k); p.position.set(xl, F + 0.95, pz); g.add(p); puertas.push(p); }
     g.userData.top = top; g.userData.puertas = puertas; g.userData.asientos = asientos;
-    wheels(0.5, 1.22, -3.1, 3.0); lights(0.85, -h - 0.11, h + 0.11, 0.95);
+    if (!M) { wheels(0.5, 1.22, -3.1, 3.0); lights(0.85, -h - 0.11, h + 0.11, 0.95); }
   } else if (type === 'grua') {   // grúa con garra (16/12/2026): camión con brazo hacia adelante y una garra colgando (userData.garra, cable, dedos)
     const gris = mat(0x6c6a78), naranja = basic(0xff8a2a);
     add(2.3, 0.45, 7.0, dark, 0, 0.8, 0.1);
