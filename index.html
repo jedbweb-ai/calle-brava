@@ -917,7 +917,7 @@ const luzPisoGeo = new THREE.CircleGeometry(3.4, 18); luzPisoGeo.rotateX(-PI / 2
 const faroGeo = new THREE.PlaneGeometry(1, 1); faroGeo.rotateX(-PI / 2);
 for (const m of [faroMat, luzPisoMat]) { m.polygonOffset = true; m.polygonOffsetFactor = -8; m.polygonOffsetUnits = -8; }   // que la luz se vea también arriba de las vías y de la calle del tren (que van pintadas con polygonOffset)
 const CIERRA_NOCHE = new Set(['panaderia', 'joyeria', 'cambio', 'oficinas', 'muni', 'muniG', 'almacen', 'farmacia', 'bancoC', 'bancoM', 'bancoG']);
-const cerradoNoche = s => esNoche() && !s.trasera && CIERRA_NOCHE.has(s.kind);
+const cerradoNoche = s => !zombi && esNoche() && !s.trasera && CIERRA_NOCHE.has(s.kind);
 const CIELO_DIA = new THREE.Color(SKY), CIELO_NOCHE = new THREE.Color(0x151a36), HEMI_DIA = new THREE.Color(0xffe9cf), HEMI_NOCHE = new THREE.Color(0x8ea2dc), SOL_DIA = new THREE.Color(0xffd2a0), SOL_NOCHE = new THREE.Color(0x9fb4ff);
 function aplicarCielo() {
   const k = nocheK; scene.background.copy(CIELO_DIA).lerp(CIELO_NOCHE, k); scene.fog.color.copy(scene.background);
@@ -5837,7 +5837,7 @@ function updateCars(dt) {
     if (Math.abs(c.speed) > 3 && state === 'play') {
       const sg = Math.sign(c.speed);
       for (const p of peds) {
-        if (p.state === 'ko' || (c.nivel || 0) !== 0) continue;
+        if (p.state === 'ko' || (c.nivel || 0) !== (p.nivel || 0)) continue;   // cada auto pisa solo a los de su piso (arriba de la autopista puede haber zombies)
         if ((c.state === 'respond' || c.state === 'medic') && (p.gang || p.cop || p.medic)) continue;   // los refuerzos y las ambulancias que llegan no pisan a los que están peleando
         const ox = p.x - c.x, oz = p.z - c.z, ah = ox * fx + oz * fz, sd = ox * rx + oz * rz;
         if (Math.abs(ah) < c.hl && Math.abs(sd) < c.hw) {
@@ -10485,7 +10485,6 @@ function roomSay(a, list) { pop(Array.isArray(list) ? pick(list) : list, a.x, 2.
 const heistEl = document.getElementById('heist'), heistTxt = document.getElementById('heistTxt'), heistBar = document.getElementById('heistBar'), heistSub = document.getElementById('heistSub');
 function enterBiz(s) {
   if (state !== 'play' || player.car || player.air || player.down || room) return;
-  if (zombi && esNoche()) { pop('TRABADO POR DENTRO: DE NOCHE NO ABRE NADIE', s.x, 2.6, s.z, 'got'); sfx('click'); return; }
   bajarTabla(true);
   const t = robbedAt.get(s.id);
   if (t !== undefined && elapsed - t < 150) { pop('¡CERRADO! VOLVÉ MÁS TARDE', s.x, 2.6, s.z, 'got'); sfx('click'); return; }
@@ -11744,7 +11743,11 @@ function zombiTipo() {
   if (r > 0.9) return 'poli';
   return 'comun';
 }
-function zombiLugar(dmin, dmax) {   // un lugar libre alrededor del jugador, sobre una calle
+function zombiLugar(dmin, dmax) {   // un lugar libre alrededor del jugador, sobre una calle (o arriba de la autopista, si el jugador anda por ahí)
+  if (player.nivel && !player.rampa && Math.random() < 0.7) {
+    const x = clamp(player.x + (Math.random() < 0.5 ? 1 : -1) * rand(dmin, dmax), -AU.x1 + 20, AU.x1 - 20), z = AU.z + rand(-AU.hw + 1.2, AU.hw - 1.2), e = auElev(x);
+    if (e !== null && e > 4 && !cars.some(c => c.nivel && Math.hypot(c.x - x, c.z - z) < 3.5)) return { x, z, y: e };
+  }
   for (let k = 0; k < 8; k++) {
     const a = rand(0, PI * 2), d = rand(dmin, dmax); let x = player.x + Math.cos(a) * d, z = player.z + Math.sin(a) * d;
     if (!enSierra(x, z)) { if (Math.random() < 0.5) x = nearest(x) + rand(-8.5, 8.5); else z = nearest(z) + rand(-8.5, 8.5); }
@@ -11753,7 +11756,7 @@ function zombiLugar(dmin, dmax) {   // un lugar libre alrededor del jugador, sob
   }
   return null;
 }
-function zombiNace() { const s = zombiLugar(30, 46); if (!s) return null; const p = makeZombi(zombiTipo(), s.x, s.z); if (faseCiclo === 'noche') { p.zombi.sabe = 14; p.zombi.lx = player.x; p.zombi.lz = player.z; } return p; }
+function zombiNace() { const s = zombiLugar(30, 46); if (!s) return null; const p = makeZombi(zombiTipo(), s.x, s.z); if (s.y) { p.nivel = 1; p.y = s.y; p.dx = Math.random() < 0.5 ? 1 : -1; p.dz = 0; } if (faseCiclo === 'noche') { p.zombi.sabe = 14; p.zombi.lx = player.x; p.zombi.lz = player.z; } return p; }
 function zombiSobreviviente() {   // gente que sigue viva: unos corren, otros andan armados y les tiran a los zombies
   const s = zombiLugar(24, 40); if (!s) return;
   const r = Math.random(), dir = Math.abs(s.x - nearest(s.x)) < HALF ? [0, Math.random() < 0.5 ? 1 : -1] : [Math.random() < 0.5 ? 1 : -1, 0];
@@ -11789,7 +11792,7 @@ function zombiMira(p, dist) {   // percepción, unas 4 veces por segundo: ¿sabe
 }
 function zombiRumbo(p, gx, gz, libre) {   // hacia dónde camina: derecho si ve el lugar; si no, por las calles (a lo largo de la suya hasta la esquina y ahí dobla)
   const ex = gx - p.x, ez = gz - p.z, d = Math.hypot(ex, ez) || 1, q = p.zombi;
-  if (libre || d < 7 || enSierra(p.x, p.z) || fuera(p.x, p.z, 0)) return [ex / d, ez / d];
+  if (libre || d < 7 || p.nivel || enSierra(p.x, p.z) || fuera(p.x, p.z, 0)) return [ex / d, ez / d];
   const ox = p.x - nearest(p.x), oz = p.z - nearest(p.z), enV = Math.abs(ox) < HALF, enH = Math.abs(oz) < HALF;
   if (enV && enH) { if (!q.enInt) { q.enInt = true; q.eje = Math.abs(ex) > Math.abs(ez) ? 'x' : 'z'; q.s = Math.sign(q.eje === 'x' ? ex : ez) || 1; } }
   else {   // en mitad de una cuadra: elige para qué lado ir y lo mantiene hasta la esquina (si no, duda en el lugar)
@@ -11819,7 +11822,7 @@ function zombiPed(p, dt, dist, tx, tz) {   // un zombie de pie (lo llama updateP
   else if (obj === 2) { if (od < 1.25) { paso = 0; pega = true; } }
   const x0 = p.x, z0 = p.z;
   p.x += ux * paso + q.sx * dt * 2.2; p.z += uz * paso + q.sz * dt * 2.2;
-  clampWalk(p);
+  clampWalk(p); nivelEntidad(p, 0.4);   // también suben y caminan por la autopista (barandas y rampas, igual que el jugador)
   if (!obj && !(q.sabe > 0) && paso > 0 && Math.hypot(p.x - x0, p.z - z0) < paso * 0.25) { p.dx = -p.dx; p.dz = -p.dz; }   // se topó con algo: da la vuelta
   const anda = paso > 0.0005;
   if (anda) p.phase += dt * (2.6 + v * 1.7);
@@ -12085,7 +12088,7 @@ function updatePeds(dt) {
         r.g.rotation.y = faceTo(mx, mz);
       }
     }
-    r.g.position.set(p.x, hgt(p.x, p.z) + hRampa(p.x, p.z) + (p.sk ? p.sk.y : 0), p.z);
+    r.g.position.set(p.x, p.nivel ? p.y : hgt(p.x, p.z) + hRampa(p.x, p.z) + (p.sk ? p.sk.y : 0), p.z);
     if (dist > 75) removePed(i);
   }
 }
