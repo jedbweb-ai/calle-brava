@@ -4700,7 +4700,8 @@ const WEAPONS = {
   bate:   { name: 'Bate',   dmg: 3, range: 2.2, dur: 0.40, uses: 18, price: 60 },
   cano:   { name: 'Caño',   dmg: 4, range: 2.2, dur: 0.44, uses: 22, price: 110 },
   espada: { name: 'Espada', dmg: 5, range: 2.5, dur: 0.42, uses: 30, price: 200, cleave: true },
-  katana: { name: 'Katana', dmg: 7, range: 2.7, dur: 0.36, uses: 40, price: 350, cleave: true }
+  katana: { name: 'Katana', dmg: 7, range: 2.7, dur: 0.36, uses: 40, price: 350, cleave: true },
+  motosierra: { name: 'Motosierra', dmg: 9, range: 2.5, dur: 0.3, uses: 80, price: 0, cleave: true }   // solo en el modo zombies (objeto raro)
 };
 function makeWeapon(key) {
   const g = new THREE.Group();
@@ -4709,6 +4710,7 @@ function makeWeapon(key) {
   if (key === 'sarten') { add(new THREE.BoxGeometry(0.06, 0.45, 0.06), mat(0x2b2b2b), -0.15); add(new THREE.CylinderGeometry(0.24, 0.2, 0.06, 14), mat(0x3a3a44), -0.58, PI / 2); }
   if (key === 'bate') add(new THREE.CylinderGeometry(0.075, 0.035, 1.05, 10), mat(0xd9b27a), -0.42);
   if (key === 'cano') add(new THREE.CylinderGeometry(0.05, 0.05, 1.1, 8), mat(0x8d97a3), -0.45);
+  if (key === 'motosierra') { add(new THREE.BoxGeometry(0.26, 0.34, 0.2), mat(0xe07a1e), -0.12); add(new THREE.BoxGeometry(0.1, 0.12, 0.24), mat(0x2b2b2b), 0.1); add(new THREE.BoxGeometry(0.1, 0.8, 0.03), mat(0x8d97a3), -0.68); add(new THREE.BoxGeometry(0.13, 0.84, 0.015), mat(0x2b2b2b), -0.68); }
   if (key === 'espada' || key === 'katana') {
     const k = key === 'katana';
     add(new THREE.BoxGeometry(0.06, 0.3, 0.06), mat(k ? 0x1d1b2e : 0x6b4a36), 0);
@@ -4723,6 +4725,7 @@ const WEAPON_ICON = {
   bate: '<path d="M8 30 27 7" stroke="#d9b27a" stroke-width="6" stroke-linecap="round"/><path d="M8 30 14 23" stroke="#a07040" stroke-width="3" stroke-linecap="round"/>',
   cano: '<path d="M8 30 28 6" stroke="#a9b3bf" stroke-width="5"/>',
   espada: '<path d="M12 26 29 5" stroke="#e8eef4" stroke-width="4"/><path d="M8 20 18 30" stroke="#d9a63a" stroke-width="4" stroke-linecap="round"/><path d="M6 32 12 26" stroke="#8a5a36" stroke-width="4"/>',
+  motosierra: '<rect x="4" y="18" width="14" height="12" rx="2" fill="#e07a1e"/><path d="M16 20 32 6" stroke="#8d97a3" stroke-width="5" stroke-linecap="round"/>',
   katana: '<path d="M11 27 30 4" stroke="#e8eef4" stroke-width="3"/><path d="M10 25 14 29" stroke="#c43a3a" stroke-width="4"/><path d="M5 33 11 27" stroke="#ddd" stroke-width="4"/>',
   botines: '<path d="M8 8h9v12l11 4v6H8z" fill="#2bb3a3"/><path d="M8 26h20" stroke="#fff4e2" stroke-width="2"/>',
   curita: '<rect x="5" y="13" width="26" height="10" rx="5" fill="#f1c9a5" transform="rotate(-30 18 18)"/><circle cx="18" cy="18" r="2" fill="#c98a6a"/>',
@@ -5580,8 +5583,8 @@ function driverOut(c, angry) {
   c.state = 'parked'; sfx('door');
   return p;
 }
-function spawnCar(parked, tipo) {
-  if (!parked && (!settings.traffic || zombi)) return;
+function spawnCar(parked, tipo, zOk) {
+  if (!parked && (!settings.traffic || (zombi && !zOk))) return;
   const [fx, fz] = DIRS[player.h];
   const own = Math.random() < 0.5, lejos = !own && Math.random() < 0.6;   // tu calle, la que cruza, o otra de alrededor
   const alongZ = own ? fx === 0 : lejos ? Math.random() < 0.5 : fx !== 0;
@@ -5644,8 +5647,8 @@ function spawnAutoAU() {   // un auto arriba de la autopista, adelante o atrás 
 function setupCars() {
   const [rx, rz] = right(), s = streetSpot(15, (rx || rz) * CURB);
   makeCar(s.x, s.z, faceTo(...DIRS[player.h]), 'parked');
-  for (let k = 0; k < 6; k++) spawnCar(false);   // la ciudad arranca con algo de tránsito
-  for (let k = 0; k < 6; k++) spawnCar(true);
+  for (let k = 0; k < 11; k++) spawnCar(false);   // la ciudad arranca con tránsito
+  for (let k = 0; k < 10; k++) spawnCar(true);
 }
 function enterCar(c) {
   if (state !== 'play' || player.car || player.down || c.wreck || cars.indexOf(c) < 0) return;
@@ -5873,7 +5876,7 @@ function updateCars(dt) {
           knockOut(p, Math.abs(c.speed) * 0.8, fx * sg, fz * sg, c.state === 'player');
           if (c.state === 'player') { addHeat(0.5); alarm(p.x, p.z, 15, false, p);
             if (job && job.stage === 'ride' && job.car === c) { job.combo = 0; pasajeroDice(pick(['¡UY, SE DESMAYÓ!', '¡UY! ¿ESTÁ BIEN ESE?', '¡LO PISASTE!'])); setTimeout(() => { if (job && job.stage === 'ride') pasajeroDice(pick(['...NO, LO MATASTE', '...BUENO, YA FUE. ¡SEGUÍ!', '...¿NO VAS A PARAR? ¡GROSO!'])); }, 1400); job.charlaT = 3; }
-          } else if (c.driver && !c.police && c.state !== 'medic' && c.state !== 'race' && c.state !== 'escort') incidenteNPC(c, p);
+          } else if (c.driver && !c.police && c.state !== 'medic' && c.state !== 'race' && c.state !== 'escort' && !zombi) incidenteNPC(c, p);
           c.speed *= p.zombi ? (p.zombi.tipo === 'gordo' ? 0.45 : 0.72) : 0.85;
           if (p.zombi && zombi) damageCar(c, c.maxHp * 0.018, false);   // atropellar zombies frena y rompe el auto
         }
@@ -6449,6 +6452,7 @@ const ATTACKS = {
 let kos = 0;
 const fwd = () => player.car || player.air ? DIRS[player.h] : [-Math.sin(player.aim), -Math.cos(player.aim)], right = () => { const [fx, fz] = fwd(); return [-fz, fx]; };
 function startAttack(kind) {
+  if (zombi && player.tren) { if (active() && !player.down) trenZGolpe(kind); return; }   // en un tren tomado se pelea distinto (pasillo angosto)
   if (!active() || player.attack || player.down || player.pas || player.pasA) return;
   if (kind === 'punch' && player.weapon) kind = 'swing';
   player.attack = { kind, t: 0, done: false, dur: kind === 'swing' ? WEAPONS[player.weapon].dur : ATTACKS[kind].dur };
@@ -6528,18 +6532,19 @@ function knockOut(p, kb, fx, fz, award = true) {
 function curaDios(dt) {   // modo Dios: un segundo después del golpe la vida vuelve a estar llena
   if (!(player.curaT > 0)) return;
   player.curaT -= dt;
-  if (player.curaT <= 0 && settings.dios && !zombi && player.hp < player.maxHp) { player.hp = player.maxHp; drawHearts(); sfx('pick'); pop('♥ CURADO', room ? room.px : player.x, 2.3, room ? room.pz : player.z, 'cash'); }
+  if (player.curaT <= 0 && settings.dios && player.hp < player.maxHp) { player.hp = player.maxHp; drawHearts(); sfx('pick'); pop('♥ CURADO', room ? room.px : player.x, 2.3, room ? room.pz : player.z, 'cash'); }
 }
-function hurtPlayer(dmg) {
+function hurtPlayer(dmg, dentro) {
   if (net.foco) { netDanoOtro(dmg); return; }
-  if (player.invuln > 0 || !active() || player.car || player.air || player.pas || player.pasA || player.tren || player.bus || player.futbol) return;   // jugando al fútbol tampoco; adentro del tren no entra nada de afuera
-  player.hp = Math.max(settings.dios && !zombi ? 1 : 0, player.hp - dmg);
-  if (settings.dios && !zombi) player.curaT = 1;
+  if (player.invuln > 0 || !active() || player.car || player.air || player.pas || player.pasA || (player.tren && !dentro) || player.bus || player.futbol) return;   // jugando al fútbol tampoco; adentro del tren no entra nada de afuera
+  player.hp = Math.max(settings.dios ? 1 : 0, player.hp - dmg);
+  if (settings.dios) player.curaT = 1;
   player.invuln = 0.9; player.flashT = 0.15; flash(player.rig, true);
   shake = 0.35; sfx('hurt');
   hurtEl.style.opacity = 1; setTimeout(() => hurtEl.style.opacity = 0, 220);
   pop('-' + dmg, room ? room.px : player.x, 2.3, room ? room.pz : player.z, 'hurt');
   player.attack = null;
+  if (player.hp <= 0 && zombi && Z.suero > 0) { Z.suero--; player.hp = player.maxHp; player.invuln = 2.5; showZone('¡EL SUERO ANTIZOMBIE TE LEVANTÓ!'); sfx('pick'); }
   drawHearts();
   if (player.hp <= 0) { if (net.on) caerNet(); else gameOver(); }
 }
@@ -7184,7 +7189,7 @@ function tryShoot() {
     return;
   }
   player.gun.ammo--; shootCd = G.rate; shootPose = 0.3; addHeat(0.1); alarm(player.x, player.z, 28, true);
-  if (player.tren) trenAsalto(player.tren);   // un tiro adentro del tren = asalto
+  if (player.tren && !zombi) trenAsalto(player.tren);   // un tiro adentro del tren = asalto
   let [fx, fz] = shotDir(); const c = player.car || player.pas;   // from a car the gun comes out of the window, towards where the camera looks
   if (G.spread) { const a = rand(-G.spread, G.spread), ca = Math.cos(a), sa = Math.sin(a); [fx, fz] = [fx * ca - fz * sa, fx * sa + fz * ca]; }
   const [rx, rz] = [-fz, fx];
@@ -10583,7 +10588,8 @@ function leaveBiz(porAtras) {
   player.rig.g.position.set(player.x, hgt(player.x, player.z), player.z); player.rig.g.rotation.y = player.yaw;
   state = 'play'; player.walking = false; bF.classList.remove('on'); sfx('door'); curZone = null;
   if (H) robbedAt.set(R.spot.id, elapsed);
-  if (zombi && s === R.spot) zombiSaleLocal(R, s);   // por la puerta de atrás no te esperan
+  if (zombi && s === R.spot) zombiSaleLocal(R, s);
+  if (zombi) zombiOlorUsar();   // por la puerta de atrás no te esperan
   if (H && mision && mision.tipo === 'robar' && mision.stage === 'robar') { mision.stage = 'volver'; setTimeout(() => showZone('¡AHORA VOLVÉ CON EL JEFE!'), 1500); }
   if (!persigue()) return;
   if (R.copsIn && s.trasera) { forceWanted(Math.max(wanted.heat, (H ? B.heat + H.extra : 2) * 0.7)); showZone('¡SALISTE POR ATRÁS! RAJÁ'); }
@@ -11016,11 +11022,12 @@ function zombiEntraLocal(R, s) {
     else if (zInv() && p.net && p.rig.o && p.rig.o.zt && d < 30) zb.fuera.push({ p, t: Math.max(0.8, (d - 1.2) / (p.rig.o.zt === 'corredor' ? 5 : 1.8)), tipo: p.rig.o.zt });
   }
   zb.fuera.sort((a, b) => a.t - b.t);
+  const viv = zombiEsViv(R); if (viv && zombiEdificio(R, s)) return;   // edificio de departamentos: cada depto es distinto
   const atras = R.cuartos.slice(1).filter(c => c.r[1] - c.r[0] > 1.6 && c.r[3] - c.r[2] > 1.6 && !c.rampa);
   const tipo = zb.tipo = zombiTipoLocal(R, s), tomado = tipo === 'fondo' || tipo === 'frente' || tipo === 'arsenal';
   if (tomado) {   // local tomado: no queda nadie vivo
     for (const a of R.actors) R.scene.remove(a.rig.g); R.actors.length = 0;
-    const h = hashTxt(s.id + 'zn'), n = tipo === 'arsenal' ? 1 + h % 2 : 2 + h % 3, sal = R.cuartos[0] ? R.cuartos[0].r : [R.b[0], R.b[1], R.b[2], R.D / 2];
+    const h = hashTxt(s.id + 'zn'), n = (tipo === 'arsenal' ? 1 + h % 2 : 2 + h % 3) + (viv ? 1 + (h >> 3) % 2 : 0), sal = R.cuartos[0] ? R.cuartos[0].r : [R.b[0], R.b[1], R.b[2], R.D / 2];
     for (let k = 0; k < n; k++) {
       const t = k === 0 && Z.noche >= 3 && Math.random() < 0.25 ? 'gordo' : Math.random() < 0.2 ? 'poli' : 'comun';
       if (tipo === 'frente' || !atras.length) zombiActor(R, t, rand(sal[0] + 1, sal[1] - 1), rand(sal[2] + 1, Math.max(sal[2] + 1.2, sal[3] - 4)), null, true);
@@ -11029,7 +11036,7 @@ function zombiEntraLocal(R, s) {
     zb.dentro = n;
     setTimeout(() => { if (room === R && state === 'inside') showZone(tipo === 'frente' ? '¡ESTÁ LLENO DE ZOMBIES!' : tipo === 'arsenal' ? 'ALGUIEN DEJÓ ALGO ACÁ...' : 'NO HAY NADIE... SE ESCUCHA ALGO EN EL FONDO'); }, 1600);
   }
-  zombiDecor(R, tomado); zombiRefugio(R, s, tipo);
+  zombiDecor(R, tomado); zombiRefugio(R, s, tipo, viv ? 'raro' : null); if (viv) zombiCasa(R, s, tipo);
 }
 function zombiDespierta(R) { for (const a of R.actors) if (a.zb && a.st === 'zdorm') { setSt(a, 'fight'); a.cd = rand(0.3, 0.9); } }
 function zombiPanico(R) {   // la gente del local ve entrar zombies
@@ -11296,15 +11303,16 @@ function zombiCompra(R, que, precio) {
   else { addMoney(-precio); equipGun(que); }
   sfx('cash'); if (c && Math.random() < 0.6) roomSay(c, ['CUIDALA', 'QUE TE SIRVA, AMIGO', 'MATÁ UNOS CUANTOS POR MÍ', 'SUERTE AHÍ AFUERA']);
 }
-function zombiRefugio(R, s, tipo) {   // lo que se puede hacer adentro en el modo zombies (reemplaza a las cajas y lo robable)
+function zombiRefugio(R, s, tipo, raro) {   // lo que se puede hacer adentro en el modo zombies (reemplaza a las cajas y lo robable)
   const zb = R.zb; R.acciones = R.acciones.filter(k => /ATRÁS/.test(k.label));
   const vx = clamp(R.clerkSpots[0] ? R.clerkSpots[0].x : 0, R.b[0] + 2.4, R.b[1] - 2.4), vz = R.sinM ? -1.4 : R.cz + 1.0;
-  const hayV = () => !zombiHay(R) && R.actors.some(a => a.role === 'clerk' && a.st !== 'ko');
+  const hayV = () => !zombiDesp(R) && R.actors.some(a => a.role === 'clerk' && a.st !== 'ko');
   if (tipo === 'refugio') {
     const [it, pr] = Z_VENTA[hashTxt(s.id + 'zv' + Z.noche) % Z_VENTA.length], nom = (WEAPONS[it] || GUNS[it]).name.toUpperCase();
     accion(R, vx, vz, 'COMPRAR BALAS ($50 POR ARMA)', () => zombiCompra(R, 'balas', 50), hayV, 1.1);
     accion(R, vx - 1.8, vz, 'COMPRAR BOTIQUÍN ($90)', () => zombiCompra(R, 'botiquin', 90), hayV, 1.1);
-    accion(R, vx + 1.8, vz, 'COMPRAR ' + nom + ' ($' + pr + ')', () => zombiCompra(R, it, pr), hayV, 1.1);
+    if (raro === 'raro') { const ra = zombiRaroDe(s.id); accion(R, vx + 1.8, vz, 'COMPRAR ' + ra.nom + ' ($' + ra.pr + ')', () => { const c = R.actors.find(a => a.role === 'clerk'); zombiComprarRaro(ra, R.px, 2.5, R.pz, t => c && roomSay(c, t)); }, hayV, 1.1); }
+    else if (raro !== 'no') accion(R, vx + 1.8, vz, 'COMPRAR ' + nom + ' ($' + pr + ')', () => zombiCompra(R, it, pr), hayV, 1.1);
   } else if (tipo === 'arsenal') {
     const it = Z_ESPECIAL[hashTxt(s.id + 'ze') % Z_ESPECIAL.length], nom = (WEAPONS[it] || GUNS[it]).name.toUpperCase();
     const caja = box(1.1, 0.5, 0.6, mat(0x3f5a3a)); caja.position.set(vx, 0.25, vz + 0.2); R.scene.add(caja);
@@ -11312,11 +11320,213 @@ function zombiRefugio(R, s, tipo) {   // lo que se puede hacer adentro en el mod
   }
 }
 function zombiCharla(dt) {   // la gente del refugio habla de lo suyo
-  const R = room; if (!R || zombiHay(R)) return;
+  const R = room; if (!R || zombiDesp(R)) return;
   R.charlaT = (R.charlaT === undefined ? 3 : R.charlaT) - dt; if (R.charlaT > 0) return;
   R.charlaT = rand(5, 9);
-  const a = pick(R.actors.filter(o => !o.zb && o.st !== 'ko' && o.st !== 'down')); if (a) roomSay(a, Z_REF_CHARLA);
+  const vivos = R.actors.filter(o => !o.zb && o.st !== 'ko' && o.st !== 'down'), cerca = vivos.filter(o => Math.hypot(o.x - R.px, o.z - R.pz) < 12), a = pick(cerca.length ? cerca : vivos);
+  if (a) roomSay(a, a.zvende ? Z_VENDE_RARO : zombiEsViv(R) ? (R.zb.encerrado && Math.random() < 0.3 ? ['NO ABRAS EL BAÑO: ESTÁ EL ABUELO... CONVERTIDO'] : Z_CASA_CHARLA) : Z_REF_CHARLA);
 }
+/* ---------- MODO ZOMBIES: viviendas, objetos raros y trenes (17/12/2026, 3.ª tanda) ----------
+   Casas, casitas, mansiones y edificios de departamentos también son refugios: todos los cuartos desordenados (`zombiDecorCuartos`), gente que habla de lo que falta
+   (`Z_CASA_CHARLA`) y vendedores de OBJETOS RAROS (`Z_RAROS`: motosierra, chaleco antimordidas, suero antizombie, frasco de olor a zombie).
+   En un edificio cada departamento es distinto (`zombiEdificio`): tomado por zombies, con un vendedor, con gente, con una caja para revisar o vacío.
+   Trenes: cada noche unos son refugio (sobrevivientes + vendedor en el comedor) y otros están llenos de zombies (`trenZ*`). No hay más asalto al tren en este modo. */
+const Z_CASA_CHARLA = ['FALTA COMIDA...', 'NOS QUEDAN DOS LATAS DE ARVEJAS', 'NO HAY AGUA DESDE EL MARTES', 'NO ABRAS LAS VENTANAS', 'TAPIAMOS TODO CON LOS MUEBLES', 'LOS DEL FONDO SE CONVIRTIERON ANOCHE', 'ESCUCHÉ RUIDOS EN EL DEPTO DE AL LADO', 'SE ACABARON LAS VELAS', '¿TENÉS ALGO PARA COMER?', 'NO ME QUEDA NI UN FÓSFORO', 'MI VIEJA SALIÓ A BUSCAR REMEDIOS Y NO VOLVIÓ', 'HACE TRES DÍAS QUE COMEMOS ARROZ', 'NO PRENDAS LA LUZ, QUE VIENEN', 'DORMIMOS POR TURNOS'];
+const Z_VENDE_RARO = ['PSST... TENGO ALGO QUE NO VAS A VER EN NINGÚN LADO', 'ESTO NO SE CONSIGUE MÁS, AMIGO', 'TE LO CAMBIO POR PLATA, ME QUIERO IR DE ACÁ', 'MIRÁ LO QUE TENGO... ES ÚNICO', 'LO ARMÉ YO. FUNCIONA, CREEME'];
+const Z_RAROS = [
+  { id: 'motosierra', nom: 'MOTOSIERRA', pr: 900, ok: '¡MOTOSIERRA! CORTA A VARIOS DE UNA' },
+  { id: 'chaleco', nom: 'CHALECO ANTIMORDIDAS', pr: 650, ok: '+2 CORAZONES PARA SIEMPRE' },
+  { id: 'suero', nom: 'SUERO ANTIZOMBIE', pr: 500, ok: 'SI CAÉS, EL SUERO TE LEVANTA UNA VEZ' },
+  { id: 'olor', nom: 'FRASCO DE OLOR A ZOMBIE', pr: 380, ok: 'AL SALIR, 60 SEGUNDOS SIN QUE TE HUELAN' }
+];
+const zombiRaroDe = clave => Z_RAROS[hashTxt(clave + 'zr' + Z.noche) % Z_RAROS.length];
+function zombiComprarRaro(it, x, y, z, no) {   // devuelve true si lo compró
+  if (player.money < it.pr) { sfx('click'); no(['CON ESO NO TE ALCANZA, AMIGO', 'ESTO VALE $' + it.pr + ', NI UN PESO MENOS', 'MATÁ UNOS ZOMBIES Y VOLVÉ']); return false; }
+  if (it.id === 'motosierra') { if (player.weapon === 'motosierra' && player.uses >= WEAPONS.motosierra.uses) { sfx('click'); no(['YA TENÉS UNA NUEVITA']); return false; } equip('motosierra'); }
+  else if (it.id === 'chaleco') { if (player.maxHp >= 9) { sfx('click'); no(['NO TE ENTRA OTRO CHALECO ENCIMA']); return false; } player.maxHp += 2; player.hp = player.maxHp; drawHearts(); }
+  else if (it.id === 'suero') { if ((Z.suero || 0) >= 2) { sfx('click'); no(['CON DOS YA ESTÁS, NO TE PASES']); return false; } Z.suero = (Z.suero || 0) + 1; }
+  else if (it.id === 'olor') { if ((Z.olor || 0) >= 3) { sfx('click'); no(['YA LLEVÁS TRES FRASCOS']); return false; } Z.olor = (Z.olor || 0) + 1; }
+  addMoney(-it.pr); sfx('cash'); sfx('pick'); pop(it.ok, x, y, z, 'got'); return true;
+}
+function zombiOlorUsar() {   // al salir a la calle se abre un frasco, si llevás
+  if (!zombi || !(Z.olor > 0) || Z.olorT > 0) return;
+  Z.olor--; Z.olorT = 60; showZone('OLÉS A ZOMBIE: 60 SEGUNDOS SIN QUE TE DETECTEN');
+}
+const zombiEsViv = R => !!(R.B.hogar || R.kind === 'edificio' || R.kind === 'mansion');
+const zEnCuarto = (c, a) => a.x >= c.r[0] && a.x <= c.r[1] && a.z >= c.r[2] && a.z <= c.r[3];
+function zombiDecorCuartos(R, sucios) {   // desorden en todos los cuartos de una vivienda (no choca: cosas bajas y contra las paredes)
+  const g = new THREE.Group(), mad = mat(0x7a5232), osc = mat(0x4a3a2a), pap = mat(0xd8d2c0), man = mat(0x5a1414), ropa = [mat(0x4a6a8a), mat(0x8a4a4a), mat(0x5a7a4a), mat(0x7a6a4a)], lata = mat(0x9aa0a8), mugre = mat(0x3a3024);
+  const put = (w, h, d, m, x, y, z, ry, rz) => { const b = box(w, h, d, m); b.position.set(x, y, z); if (ry) b.rotation.y = ry; if (rz) b.rotation.z = rz; g.add(b); };
+  R.cuartos.forEach((c, i) => {
+    if (c.rampa) return;
+    const [x0, x1, z0, z1] = c.r, w = x1 - x0, d = z1 - z0, y = c.y || 0; if (w < 1.6 || d < 1.6) return;
+    for (let k = 0; k < 2 + Math.floor(w * d / 12); k++) put(rand(1.1, 2.2), 0.008, rand(0.9, 1.8), mugre, rand(x0 + 1, x1 - 1), y + 0.008, rand(z0 + 1, z1 - 1), rand(0, 3));   // mugre en el piso
+    for (let k = 0; k < 2; k++) put(rand(1.1, 1.6), 0.04, 0.14, k ? mad : osc, rand(x0 + 0.9, x1 - 0.9), y + 0.03, rand(z0 + 0.9, z1 - 0.9), rand(0, 3));   // tablas tiradas
+    for (let k = 0; k < (w * d > 30 ? 3 : w * d > 9 ? 2 : 0); k++) { const sx = rand(x0 + 0.8, x1 - 0.8), sz = rand(z0 + 0.8, z1 - 0.8), ry = rand(0, 6); put(0.42, 0.05, 0.42, osc, sx, y + 0.22, sz, ry, 1.45); put(0.42, 0.5, 0.05, osc, sx + 0.25, y + 0.06, sz, ry, 1.45); }   // sillas volcadas
+    if (w * d > 16) { const sx = rand(x0 + 1, x1 - 1), sz = rand(z0 + 1, z1 - 1), ry = rand(0, 6); put(0.9, 0.05, 0.6, mad, sx, y + 0.3, sz, ry, 1.2); put(0.06, 0.06, 0.6, osc, sx + 0.3, y + 0.5, sz, ry, 1.2); put(0.5, 0.35, 0.4, mat(0x9a7a4a), sx - 0.5, y + 0.175, sz + 0.4, ry); }   // mesita dada vuelta y una caja de cartón
+    const rx = () => rand(x0 + 0.5, x1 - 0.5), rz = () => rand(z0 + 0.5, z1 - 0.5), n = Math.min(5, 2 + Math.floor(w * d / 14));
+    for (let k = 0; k < n; k++) put(0.3, 0.012, 0.22, pap, rx(), y + 0.012, rz(), rand(0, 3));
+    for (let k = 0; k < 2; k++) put(rand(0.4, 0.7), 0.03, rand(0.3, 0.5), pick(ropa), rx(), y + 0.02, rz(), rand(0, 3));
+    for (let k = 0; k < 2; k++) put(0.09, 0.12, 0.09, lata, rx(), y + 0.06, rz(), rand(0, 3), Math.random() < 0.5 ? PI / 2 : 0);
+    const sg = Math.random() < 0.5 ? -1 : 1, xw = sg < 0 ? x0 + 0.12 : x1 - 0.12;
+    if (/pasillo|escalera|terraza|patio/.test(c.id)) { if (Math.random() < 0.5) put(0.5, 0.4, 0.4, mad, xw - sg * 0.2, y + 0.2, rz(), rand(-0.4, 0.4), 0.4); }
+    else {
+      put(0.14, 1.9, 0.05, mad, xw, y + 0.95, rz(), PI / 2, 0); put(0.05, 0.14, 1.5, osc, xw, y + rand(1.2, 1.7), (z0 + z1) / 2 + rand(-0.4, 0.4), 0, 0);   // tablas contra la pared
+      if (w * d > 12 && Math.random() < 0.6) { const zz = rand(z0 + 1.2, z1 - 1.2); put(0.8, 0.13, 1.8, pap, x0 + (sg < 0 ? w - 0.6 : 0.6), y + 0.065, zz); put(0.75, 0.05, 1.0, pick(ropa), x0 + (sg < 0 ? w - 0.6 : 0.6), y + 0.16, zz + 0.3); }   // colchón en el piso
+    }
+    if (sucios && (sucios === true || sucios.includes(c))) for (let k = 0; k < 2; k++) put(rand(0.6, 1.2), 0.012, rand(0.4, 0.8), man, rx(), y + 0.014, rz(), rand(0, 3));
+  });
+  R.scene.add(g); fusionarGrupo(g);
+  R.scene.traverse(o => { if (o.isLight) o.intensity *= 0.62; });   // luz más apagada: no hay casi corriente
+}
+function zombiVecino(R, c, k) {   // suma una persona viva en un cuarto
+  const x = (c.r[0] + c.r[1]) / 2 + (k ? 0.9 : -0.3), z = (c.r[2] + c.r[3]) / 2 + (k ? -0.7 : 0.5), a = roomActor(R, randomRig(Math.random() < 0.2), 'oficinista', x, z, rand(0, 6.28));
+  roomClamp(R, a, 0.3); a.home.x = a.x; a.home.z = a.z; return a;
+}
+function zombiVendedorRaro(R, a, clave) {   // esa persona vende un objeto raro y balas
+  const it = zombiRaroDe(clave); a.zvende = it;
+  const ok = () => a.st === 'idle' && R.actors.includes(a) && !R.actors.some(o => o.zb && o.st !== 'ko' && o.st !== 'zdorm');
+  accion(R, a.x, a.z, 'COMPRAR ' + it.nom + ' ($' + it.pr + ')', () => { if (zombiComprarRaro(it, R.px, 2.5, R.pz, t => roomSay(a, t))) roomSay(a, ['CUIDALO, NO HAY OTRO', 'QUE TE SIRVA, AMIGO', 'CON ESA PLATA ME VOY AL CAMPO']); }, ok, 1.5);
+  accion(R, a.x, a.z, 'COMPRARLE BALAS ($50 POR ARMA)', () => zombiCompra(R, 'balas', 50), () => ok() && Math.hypot(R.px - a.x, R.pz - a.z) > 1.5, 2.6);
+}
+function zombiCaja(R, x, z, y, clave) {   // una caja para revisar: plata, un arma especial o remedios
+  const h = hashTxt(clave + 'zc' + Z.noche) % 10, caja = box(0.9, 0.45, 0.55, mat(0x3f5a3a)); caja.position.set(x, y + 0.225, z); caja.rotation.y = rand(-0.5, 0.5); R.scene.add(caja);
+  let hecho = false;
+  accion(R, x, z, 'REVISAR LA CAJA', () => {
+    hecho = true; R.scene.remove(caja); sfx('pick'); R.zb.ruido = true;
+    if (h < 4) { const n = 120 + (hashTxt(clave) % 28) * 10; addMoney(n); sfx('cash'); pop('+$' + n, R.px, 2.5, R.pz, 'got'); }
+    else if (h < 7) { const it = Z_ESPECIAL[hashTxt(clave + 'e') % Z_ESPECIAL.length], nom = (WEAPONS[it] || GUNS[it]).name.toUpperCase(); if (WEAPONS[it]) equip(it); else { equipGun(it); player.gun.reserve = Math.min(GUNS[it].rocket ? MAX_COHETES - 1 : GUNS[it].ammo * MAX_CARG, player.gun.reserve + (GUNS[it].rocket ? 2 : GUNS[it].ammo)); updateShootBtn(); } pop('¡' + nom + '!', R.px, 2.5, R.pz, 'got'); }
+    else if (h < 9) { player.hp = player.maxHp; drawHearts(); for (const a of armasSinLlenar()) a.reserve = Math.min(GUNS[a.key].ammo * MAX_CARG, a.reserve + GUNS[a.key].ammo); updateShootBtn(); pop('REMEDIOS Y BALAS', R.px, 2.5, R.pz, 'got'); }
+    else { const it = zombiRaroDe(clave); zombiComprarRaro(Object.assign({}, it, { pr: 0 }), R.px, 2.5, R.pz, () => {}); }
+  }, () => !hecho, 1.5);
+}
+function zombiEdificio(R, s) {   // edificio de departamentos: devuelve false si el plano no tiene departamentos
+  const deptos = {}, zb = R.zb, n = Math.max(1, Z.noche);
+  for (const c of R.cuartos) { const m = /^(?:DEPTO\.|COCINA|BAÑO|DORMITORIO|LAVADERO) ([A-Z])$/.exec(c.nombre || ''); if (m) (deptos[m[1]] = deptos[m[1]] || []).push(c); }
+  const letras = Object.keys(deptos); if (letras.length < 2) return false;
+  const tomado = hashTxt(s.id + 'zb' + Z.noche) % 100 < 24; zb.tipo = tomado ? 'edifTomado' : 'edificio';
+  const rol = {}; let vend = 0;
+  for (const L of letras) { const h = hashTxt(s.id + 'zd' + L + Z.noche) % 100; rol[L] = tomado ? (h < 68 ? 'zombis' : 'caja') : h < 32 ? 'zombis' : h < 58 ? 'vende' : h < 76 ? 'gente' : h < 92 ? 'caja' : 'vacio'; if (rol[L] === 'vende') vend++; }
+  if (!tomado && !vend) rol[letras[hashTxt(s.id + 'zv') % letras.length]] = 'vende';
+  const sucios = [], quitar = a => { R.scene.remove(a.rig.g); R.actors.splice(R.actors.indexOf(a), 1); };
+  zombiRefugio(R, s, tomado ? 'x' : 'refugio', 'no');   // en el palier, el portero vende balas y botiquines
+  if (tomado) for (const a of R.actors.slice()) quitar(a);
+  for (const L of letras) {
+    const cs = deptos[L], liv = cs.find(c => /^DEPTO/.test(c.nombre)) || cs[0], dor = cs.find(c => /^DORMITORIO/.test(c.nombre)) || liv, y = liv.y || 0;
+    const gente = R.actors.filter(a => !a.zb && cs.some(c => zEnCuarto(c, a))), r = rol[L];
+    if (r === 'zombis' || r === 'caja' || r === 'vacio') for (const a of gente) quitar(a);
+    if (r === 'zombis') {
+      const k = 2 + hashTxt(s.id + L) % 2 + (n >= 3 ? 1 : 0); sucios.push(...cs);
+      for (let i = 0; i < k; i++) { const c = i === 0 ? liv : i === 1 ? dor : pick(cs), t = i === 0 && n >= 3 && Math.random() < 0.3 ? 'gordo' : Math.random() < 0.15 ? 'corredor' : 'comun'; zombiActor(R, t, (c.r[0] + c.r[1]) / 2 + rand(-0.8, 0.8), (c.r[2] + c.r[3]) / 2 + rand(-0.8, 0.8), null, true); zb.dentro++; }
+    } else if (r === 'caja') {
+      zombiCaja(R, (dor.r[0] + dor.r[1]) / 2, (dor.r[2] + dor.r[3]) / 2, y, s.id + L);
+      if (hashTxt(s.id + 'zk' + L) % 2) { sucios.push(liv); zombiActor(R, 'comun', (liv.r[0] + liv.r[1]) / 2, (liv.r[2] + liv.r[3]) / 2, null, true); zb.dentro++; }
+    } else if (r === 'vende' || r === 'gente') {
+      const en = gente.filter(a => zEnCuarto(liv, a)); if (!en.length) en.push(zombiVecino(R, liv, 0)); if (en.length < 2 && hashTxt(s.id + 'zg' + L) % 2) en.push(zombiVecino(R, liv, 1));
+      if (r === 'vende') zombiVendedorRaro(R, en[0], s.id + L);
+    }
+  }
+  if (tomado) {   // nadie vivo: además, alguno suelto por los pasillos
+    const pas = R.cuartos.filter(c => /^pasillo/.test(c.id) && !c.rampa && c.r[1] - c.r[0] > 1.6 && c.r[3] - c.r[2] > 1.6);
+    for (let i = 0; i < Math.min(2, pas.length); i++) { const c = pas[(hashTxt(s.id) + i) % pas.length]; zombiActor(R, 'comun', (c.r[0] + c.r[1]) / 2, (c.r[2] + c.r[3]) / 2 + rand(-1, 1), null, true); zb.dentro++; }
+    setTimeout(() => { if (room === R && state === 'inside') showZone('EDIFICIO TOMADO · NO QUEDA NADIE VIVO'); }, 1600);
+  } else setTimeout(() => { if (room === R && state === 'inside') showZone('EDIFICIO REFUGIO · OJO: ALGUNOS DEPTOS ESTÁN TOMADOS'); }, 1600);
+  zombiDecor(R, tomado); zombiDecorCuartos(R, tomado ? true : sucios);
+  return true;
+}
+function zombiCasa(R, s, tipo) {   // casa, casita o mansión: desorden en todos los cuartos; si hay gente, el dueño vende un objeto raro y hay familia atrás
+  zombiDecorCuartos(R, tipo === 'fondo' || tipo === 'frente' || tipo === 'arsenal');
+  if (tipo !== 'refugio' && tipo !== 'gente') return;
+  const atras = R.cuartos.slice(1).filter(c => !c.rampa && !/pasillo|bano|patio|escalera|garage/.test(c.id) && c.r[1] - c.r[0] > 2.4 && c.r[3] - c.r[2] > 2.4);
+  for (let k = 0; k < Math.min(2, atras.length); k++) { const c = atras[(hashTxt(s.id) + k) % atras.length]; if (!R.actors.some(a => zEnCuarto(c, a))) zombiVecino(R, c, 0); }
+  const banos = R.cuartos.filter(c => /^bano/.test(c.id) && !R.actors.some(a => zEnCuarto(c, a)));
+  if (banos.length && hashTxt(s.id + 'zx' + Z.noche) % 100 < 28) { const c = banos[0]; zombiActor(R, 'comun', (c.r[0] + c.r[1]) / 2, (c.r[2] + c.r[3]) / 2, null, true); R.zb.dentro++; R.zb.encerrado = true; }   // "al abuelo lo tenemos encerrado en el baño"
+}
+
+/* --- trenes del modo zombies --- */
+const TRENZ_CHARLA = ['EL TREN NO PARA NUNCA: ACÁ NO SUBEN', 'VIVIMOS ARRIBA DEL TREN DESDE EL LUNES', '¿VISTE MUCHOS EN LA ESTACIÓN?', 'NOS QUEDA POCA COMIDA', 'EN EL COMEDOR VENDEN COSAS, FIJATE', 'NO ABRAN LAS VENTANILLAS', 'OTRO TREN PASÓ LLENO DE ESOS BICHOS', 'SI BAJÁS, VOLVÉ ANTES DE LA NOCHE'];
+const trenZTipo = t => (trenes.indexOf(t) + Math.max(0, Z.noche)) % 5 % 2 === 1 ? 'zombis' : 'refugio';   // de cinco trenes, dos van llenos de zombies; cambia cada noche
+function trenZClave(t) { return zombi ? 'z' + Z.noche : 'n'; }
+function trenZArmar(t) {   // la gente (o los zombies) de un tren, en el modo zombies
+  t.gente = true; t.sent = []; t.zs = []; t.zt = trenZTipo(t); t.zT = 3; t.zCaja = false; t.zLimpio = false; t.zGolpe = 0;
+  if (t.zt === 'refugio') {
+    const sentar = (a, rig, brazos) => { const r = rig, c = t.cars[a.q]; r.g.position.set(a.x, TREN_PISO, a.z); r.g.rotation.y = a.mira > 0 ? PI : 0; walkPose(r, 0, 0); r.body.position.y = -0.45 * (r.s || 1); r.legL.rotation.x = r.legR.rotation.x = 1.5; r.armL.rotation.x = r.armR.rotation.x = brazos; if (r.shadow) r.shadow.visible = false; c.gente.add(r.g); t.sent.push({ a, rig }); };
+    for (const a of t.libres.slice()) { if (a.cab) { sentar(a, staffRig(0x2b3a67), 1.15); a.ocupado = true; } else if (Math.random() < 0.26) { sentar(a, randomRig(Math.random() < 0.2), 0.35); a.ocupado = true; } }
+    t.libres = t.libres.filter(a => !a.ocupado);
+    const vend = randomRig(true), Vc = VAGONES.find(V => V.t === 'comedor'), cm = t.cars[VAGONES.indexOf(Vc)]; vend.g.position.set(1.62, TREN_PISO, Vc.c - Vc.barra); vend.g.rotation.y = PI / 2; walkPose(vend, 0, 0); vend.armR.rotation.x = 1.1; if (vend.shadow) vend.shadow.visible = false; cm.gente.add(vend.g); t.sent.push({ a: { u: Vc.barra, v: 1.62 }, rig: vend, mozo: 1 });
+    for (const dir of [1, -1]) { const rig = randomRig(false); if (rig.shadow) rig.shadow.visible = false; t.g2.add(rig.g); t.cam.push({ rig, dir, u: rand(VAGONES[1].u0 + 3, TREN_L - 3), ph: rand(0, 6), pausa: 0 }); }
+    return;
+  }
+  const n = Math.max(1, Z.noche), cuantos = Math.min(12, 7 + n);
+  for (let k = 0; k < cuantos; k++) {
+    const tipo = k === 0 && n >= 3 ? 'gordo' : Math.random() < 0.18 ? 'corredor' : Math.random() < 0.12 ? 'poli' : 'comun', T = Z_TIPO[tipo], rig = makePerson(zombiOpc(tipo));
+    if (rig.shadow) rig.shadow.visible = false; t.g2.add(rig.g); rig.head.rotation.z = rand(-0.35, 0.35);
+    t.zs.push({ rig, tipo, u: k < 2 ? rand(2.4, 5) : rand(VAGONES[1].u0 + 2, TREN_L - 2), v: rand(-0.5, 0.5), hp: T.hp + T.arm * 2, dmg: T.dmg, cash: Math.round(rand(T.cash[0], T.cash[1])), vel: tipo === 'corredor' ? 3.4 : tipo === 'gordo' ? 1.2 : 1.9, cd: rand(0.4, 1), ph: rand(0, 6), des: false, ko: 0, hit: 0 });
+  }
+}
+function trenZUpd(t, dt) {   // por cuadro, con el jugador adentro de ese tren
+  const o = trenTmp;
+  if (t.zt === 'refugio') {
+    t.zT -= dt;
+    if (t.zT <= 0) { t.zT = rand(4.5, 8); const l = t.sent.filter(q => !q.a.cab && Math.abs(q.a.u - player.tu) < 13); if (l.length) { const q = pick(l); trenMundo(t, q.a.u, q.a.v, o); pop(pick(q.mozo ? Z_VENDE_RARO : TRENZ_CHARLA), o.x, 2.9, o.z, 'talk'); } }
+    return;
+  }
+  t.zGolpe -= dt; let vivos = 0;
+  for (let i = t.zs.length - 1; i >= 0; i--) {
+    const z = t.zs[i], r = z.rig;
+    if (z.ko > 0) { z.ko += dt; trenMundo(t, z.u, z.v, o); r.g.position.set(o.x, o.y + 0.2, o.z); r.g.rotation.x = -PI / 2; if (z.ko > 6) { t.g2.remove(r.g); t.zs.splice(i, 1); } continue; }
+    vivos++;
+    const du = player.tu - z.u, ad = Math.abs(du);
+    if (!z.des && (ad < 9 || z.hit > 0)) { z.des = true; trenMundo(t, z.u, z.v, o); pop(pick(Z_GRU), o.x, 2.8, o.z, 'ko'); sfx('hurt'); }
+    if (z.hit > 0) { z.hit -= dt; if (z.hit <= 0) flash(r, false); }
+    if (z.des) {
+      const va = trenAncho(z.u);
+      if (ad > 0.95) { z.u += Math.sign(du) * z.vel * dt; z.v += (clamp(player.tv, -0.5, 0.5) * (ad < 3 ? 1 : 0) + (i % 3 - 1) * 0.3 - z.v) * Math.min(1, dt * 3); z.ph += dt * z.vel * 3.2; walkPose(r, z.ph, 0.7); }
+      else { walkPose(r, 0, 0); z.cd -= dt; if (z.cd <= 0) { z.cd = 1.25; r.body.rotation.x = 0.5; hurtPlayer(z.dmg, true); } }
+      z.u = clamp(z.u, TREN_UMIN, TREN_UMAX); z.v = clamp(z.v, -va, va);
+      for (const w of t.zs) if (w !== z && !w.ko && Math.abs(w.u - z.u) < 0.55 && Math.abs(w.v - z.v) < 0.4) z.u -= Math.sign(du || 1) * dt * 1.5;   // no se enciman
+      r.armL.rotation.x = r.armR.rotation.x = 1.45 + Math.sin(elapsed * 5 + z.ph) * 0.12; if (z.cd < 1.1) r.body.rotation.x = 0.16;
+    } else { walkPose(r, 0, 0); r.body.rotation.x = 0.2; r.body.rotation.y = Math.sin(elapsed * 0.8 + z.ph) * 0.3; }
+    trenMundo(t, z.u, z.v, o); r.g.position.set(o.x, o.y, o.z); r.g.rotation.x = 0; r.g.rotation.y = z.des ? faceTo(player.x - o.x, player.z - o.z) : faceTo(o.fx, o.fz) + z.ph;
+  }
+  if (!vivos && !t.zLimpio) { t.zLimpio = true; addMoney(250); sfx('cash'); showZone('¡LIMPIASTE EL TREN! +$250 · REVISÁ EL COMEDOR'); }
+}
+function trenZDano(t, z, dmg, fuerte) {   // le pegaste a un zombie del tren
+  const o = trenTmp; trenMundo(t, z.u, z.v, o); z.hp -= dmg; z.des = true; z.hit = 0.14; flash(z.rig, true); z.u -= Math.sign(player.tu - z.u || 1) * (fuerte ? 0.9 : 0.4);
+  if (z.hp > 0) { sfx('hurt'); return; }
+  z.ko = 0.01; flash(z.rig, false); kos++; koEl.textContent = kos; addMoney(z.cash); sfx('crash'); pop('+$' + z.cash, o.x, 2.6, o.z, 'got'); z.rig.body.rotation.set(0, 0, 0);
+}
+function trenZTiro(t, b, nx, nz) {   // tu bala adentro del tren: al zombie que se cruce (a los sobrevivientes no les hace nada)
+  const o = trenTmp;
+  for (const z of t.zs || []) { if (z.ko) continue; trenMundo(t, z.u, z.v, o); if (segDist(o.x, o.z, b.x, b.z, nx, nz) < 0.5) { pop('¡BANG!', o.x, 2.4, o.z); trenZDano(t, z, Math.max(4, (b.dmg || 10) * 0.5), false); return true; } }
+  return false;
+}
+function trenZGolpe(kind) {   // piña, patada o arma de mano adentro de un tren tomado
+  const t = player.tren; if (!t || !t.zs || t.zGolpe > 0) return;
+  const W = kind !== 'kick' && player.weapon ? WEAPONS[player.weapon] : null; t.zGolpe = W ? W.dur + 0.1 : 0.42;
+  const al = W ? W.range : 1.7; let n = 0; sfx('whiff');
+  for (const z of t.zs.slice().sort((a, b) => Math.abs(a.u - player.tu) - Math.abs(b.u - player.tu))) {
+    if (z.ko || Math.abs(z.u - player.tu) > al) continue;
+    trenZDano(t, z, W ? W.dmg : kind === 'kick' ? 3 : 2, true); n++; if (!W || !W.cleave || n >= 3) break;
+  }
+  if (n) { sfx('punch'); shake = Math.max(shake, 0.15); if (W) { player.uses--; if (player.uses <= 0) { equip(null); pop('¡SE ROMPIÓ!', player.x, 2.6, player.z, 'hit'); } else updateAttackBtn(); } }
+}
+function trenZCtx(t, V) {   // lo que se puede hacer en el comedor, en el modo zombies; devuelve [texto, función] o null
+  if (V.t !== 'comedor' || Math.abs(player.tu - V.barra) > 1.7) return null;
+  if (t.zt === 'refugio') {
+    const it = zombiRaroDe('tren' + trenes.indexOf(t));
+    if (player.tu < V.barra) return ['COMPRAR BALAS ($50 POR ARMA)', () => { let n = 0; for (const a of armasSinLlenar()) { if (player.money < 50) break; addMoney(-50); a.reserve = Math.min(GUNS[a.key].ammo * MAX_CARG, a.reserve + GUNS[a.key].ammo); n++; } if (n) { sfx('cash'); updateShootBtn(); pop('+' + n + ' CARGADOR' + (n > 1 ? 'ES' : ''), player.x, 2.6, player.z, 'got'); } else { sfx('click'); pop(armasSinLlenar().length ? 'NO TE ALCANZA' : 'NO PODÉS CARGAR MÁS', player.x, 2.6, player.z, 'hit'); } }];
+    return ['COMPRAR ' + it.nom + ' ($' + it.pr + ')', () => zombiComprarRaro(it, player.x, 2.6, player.z, l => pop(pick(l), player.x, 3.0, player.z, 'talk'))];
+  }
+  if (t.zLimpio && !t.zCaja) return ['REVISAR LA BARRA DEL COMEDOR', () => { t.zCaja = true; sfx('pick'); const it = Z_ESPECIAL[(trenes.indexOf(t) + Z.noche) % Z_ESPECIAL.length], nom = (WEAPONS[it] || GUNS[it]).name.toUpperCase(); if (WEAPONS[it]) equip(it); else { equipGun(it); player.gun.reserve = Math.min(GUNS[it].rocket ? MAX_COHETES - 1 : GUNS[it].ammo * MAX_CARG, player.gun.reserve + (GUNS[it].rocket ? 2 : GUNS[it].ammo * 2)); updateShootBtn(); } pop('¡' + nom + '!', player.x, 2.6, player.z, 'got'); }];
+  return null;
+}
+function trenZBaja(t) {   // bajaste de un tren refugio: a veces un sobreviviente armado baja con vos
+  if (!zombi || t.zt !== 'refugio' || zInv() || Math.random() > 0.4 || peds.filter(p => p.sv && p.sv.sigue).length >= 3) return;
+  const p = makeSobreviviente(player.x + rand(-1.5, 1.5), player.z + rand(-1.5, 1.5), Math.random() < 0.7 ? 'pistola' : 'melee');
+  if (p && p.sv) { p.sv.amigo = true; p.sv.sigue = true; p.sv.dijo = true; pop(pick(['¡VOY CON VOS, AMIGO!', 'TE ACOMPAÑO, DE A DOS ES MEJOR', '¡ESPERAME, BAJO CON VOS!']), p.x, 2.8, p.z, 'talk'); }
+}
+const zombiDesp = R => R.actors.some(a => a.zb && a.st !== 'ko' && a.st !== 'zdorm');
 function roomCamera() {
   const R = room, viewYaw = camYaw + camLook, cfx = -Math.sin(viewYaw), cfz = -Math.cos(viewYaw), m = 0.25, back = clamp(rayoMuros(R, R.px, R.pz, -cfx, -cfz, true) - 0.3, 0.7, 3.8);
   const cx = clamp(R.px - cfx * back, R.b[0] + m, R.b[1] - m), cz = clamp(R.pz - cfz * back, R.b[2] + m, R.D / 2 - m), close = 1 - clamp(Math.hypot(cx - R.px, cz - R.pz) / 3, 0, 1);
@@ -11904,7 +12114,7 @@ function startGame(z) {
   while (peds.length) removePed(0);
   while (pickups.length) scene.remove(pickups.pop().g);
   kos = 0; koEl.textContent = 0; elapsed = 0; spawnT = 2.5; itemT = 4;
-  player.hp = player.maxHp; player.invuln = 0; player.curaT = 0; player.attack = null; player.down = 0; player.kickBonus = 0;
+  player.maxHp = 5; player.hp = player.maxHp; player.invuln = 0; player.curaT = 0; player.attack = null; player.down = 0; player.kickBonus = 0;
   player.money = 3500; player.earned = 0; addMoney(0);   // se arranca con $3500 en el bolsillo
   player.rig.body.rotation.set(0, 0, 0); player.rig.body.position.y = 0;
   medicEv = null; medicExtra.length = 0; medicCd = 12; policeCallCd = 0;
@@ -12163,7 +12373,7 @@ function zombiRuido(x, z, rad) {   // un tiro, un choque o una explosión: los z
   for (const p of peds) if (p.zombi && p.state !== 'ko' && Math.hypot(p.x - x, p.z - z) < rad) { const q = p.zombi; q.sabe = Math.max(q.sabe, 12); q.lx = x; q.lz = z; }
 }
 function zombiMira(p, dist) {   // percepción, unas 4 veces por segundo: ¿sabe dónde está el jugador?, ¿tiene a alguien vivo más cerca?
-  const q = p.zombi, alc = state === 'play' && !player.down && !player.air && !player.tren && !player.bus && !player.juego && mismaAltura(p, player);
+  const q = p.zombi, alc = state === 'play' && !(Z.olorT > 0) && !player.down && !player.air && !player.tren && !player.bus && !player.juego && mismaAltura(p, player);
   q.los = alc && dist < 42 && losClear(p.x, p.z, player.x, player.z);
   q.ve = alc && (dist < 13 || q.los || (faseCiclo === 'noche' && dist < 62));   // de cerca te huelen; de noche la horda sabe dónde estás
   if (q.ve) { q.lx = player.x; q.lz = player.z; q.sabe = 12; }
@@ -12276,9 +12486,9 @@ function zombiCaido(p, i, dt) {   // en el piso: el zombie desaparece al rato; e
   return true;
 }
 function zombiAuto() {   // autos abandonados en medio de la calle (algunos, quemados)
-  if (cars.filter(c => c.tirado && !c.fila).length >= 10) return;
-  const [fx, fz] = DIRS[player.h], d = rand(34, 52) * (Math.random() < 0.7 ? 1 : -1), lat = rand(-ROAD + 1.4, ROAD - 1.4);
-  const x = fx === 0 ? nearest(player.x) + lat : player.x + fx * d, z = fx === 0 ? player.z + fz * d : nearest(player.z) + lat;
+  if (cars.filter(c => c.tirado && !c.fila).length >= 16) return;
+  const aZ = Math.random() < 0.5, cen = nearest((aZ ? player.x : player.z) + pick([-1, 0, 0, 1]) * P), al = (aZ ? player.z : player.x) + rand(24, 78) * (Math.random() < 0.5 ? 1 : -1), lat = rand(-ROAD + 1.4, ROAD - 1.4);   // en tu calle o en las de al lado
+  const x = aZ ? cen + lat : al, z = aZ ? al : cen + lat; if (Math.hypot(x - player.x, z - player.z) < 26) return;
   if (fuera(x, z, 4) || onHwy(x, z) || solidAt(x, z) || (VIA.listo && viaDist(x, z) < 6)) return;
   for (const c of cars) if (Math.hypot(c.x - x, c.z - z) < 7) return;
   const c = makeCar(x, z, rand(0, PI * 2), 'parked'); c.tirado = true;
@@ -12327,6 +12537,7 @@ function zombiReloj(dt) {   // el reloj del modo: día → atardecer → noche �
 }
 function zombiUpdate(dt) {   // por cuadro, con la partida andando: hace aparecer zombies, sobrevivientes y autos tirados
   let vivos = 0, sob = 0, cerca = 99;
+  if (Z.olorT > 0) { Z.olorT -= dt; if (Z.olorT <= 0) showZone('SE TE FUE EL OLOR A ZOMBIE'); }
   for (const p of peds) { if (p.state === 'ko') continue; if (p.zombi) { vivos++; const d = Math.hypot(p.x - player.x, p.z - player.z); if (d < cerca) cerca = d; } else if (!p.net) sob++; }
   Z.vivos = vivos; Z.cerca = cerca;
   const n = Math.max(1, Z.noche), max = DESKTOP ? 56 : 36, f = faseCiclo;
@@ -12335,15 +12546,16 @@ function zombiUpdate(dt) {   // por cuadro, con la partida andando: hace aparece
   if (Z.spT <= 0) { if (vivos < tope) zombiNace(); Z.spT = f === 'noche' ? Math.max(0.2, 0.7 - 0.1 * n) : f === 'dia' ? rand(1, 2) : 0.6; }
   Z.supT -= dt;
   if (Z.supT <= 0) { Z.supT = rand(5, 9); if (sob < (f === 'noche' ? 4 : 6)) zombiSobreviviente(); }
-  Z.autoT -= dt; if (Z.autoT <= 0) { Z.autoT = rand(1.2, 2.5); if (Math.random() < 0.25) zombiFila(); else zombiAuto(); }
+  Z.autoT -= dt; if (Z.autoT <= 0) { Z.autoT = rand(0.6, 1.4); if (Math.random() < 0.25) zombiFila(); else zombiAuto(); }
   Z.gruT -= dt;
   if (Z.gruT <= 0) { Z.gruT = rand(1.6, 3.6); if (cerca < 28 && ac && settings.sound) { const v = 0.16 * (1 - cerca / 30), f0 = rand(62, 96); tone('sawtooth', f0, f0 * rand(0.55, 0.8), rand(0.5, 0.9), v); noise(260, 0.5, v * 0.6); } }
 }
 function zombiEmpezar() {   // al arrancar una partida del modo
-  Object.assign(Z, { noche: 0, hechas: 0, t: 0, spT: 0.5, supT: 5, gruT: 2, autoT: 0.5, vivos: 0, cerca: 99 });
+  Object.assign(Z, { noche: 0, hechas: 0, t: 0, spT: 0.5, supT: 5, gruT: 2, autoT: 0.5, vivos: 0, cerca: 99, suero: 0, olor: 0, olorT: 0 });
   reloj = 0.2; faseCiclo = 'dia'; nocheK = 0; aplicarCielo();
   for (let k = 0; k < 7; k++) { const s = zombiLugar(22, 44); if (s) makeZombi(k < 6 ? 'comun' : 'poli', s.x, s.z); }
-  for (let k = 0; k < 7; k++) zombiAuto();
+  for (let k = 0; k < 20; k++) zombiAuto();
+  for (let k = 0; k < 10; k++) spawnCar(true);
   zombiFila();
   if (player.gun) { player.gun.reserve = Math.max(player.gun.reserve, GUNS[player.gun.key].ammo * 4); updateShootBtn(); }   // arrancás con 4 cargadores de más
   setTimeout(() => { if (zombi && state === 'play') showZone('CIUDAD INFECTADA · AGUANTÁ TODAS LAS NOCHES QUE PUEDAS'); }, 700);
@@ -12779,7 +12991,8 @@ function ponerTren(t) {
 }
 function trenTecho(t) { for (const o of trenes) { for (const c of o.cars) { c.top.visible = o !== t; c.gente.visible = o === t; } o.g2.visible = o === t; } }
 function trenGente(t) {   // la gente de adentro se arma la primera vez que subís a esa formación
-  if (t.gente) return; t.gente = true; t.sent = [];
+  if (t.gKey !== trenZClave(t)) { if (t.gente && player.tren !== t) trenReset(t); t.gKey = trenZClave(t); }   // cambió el modo o la noche: se arma de nuevo
+  if (t.gente) return; if (zombi) { trenZArmar(t); return; } t.gente = true; t.sent = [];
   const sentar = (a, rig, brazos) => {
     const r = rig, c = t.cars[a.q]; r.g.position.set(a.x, TREN_PISO, a.z); r.g.rotation.y = a.mira > 0 ? PI : 0; walkPose(r, 0, 0); r.body.position.y = -0.45 * (r.s || 1); r.legL.rotation.x = r.legR.rotation.x = 1.5;
     r.armL.rotation.x = r.armR.rotation.x = brazos; if (r.shadow) r.shadow.visible = false; c.gente.add(r.g); t.sent.push({ a, rig });
@@ -12844,6 +13057,7 @@ function trenFrena(b, nx, nz) {   // ¿esta bala (o cohete) choca contra la pare
   const de = b.tren || null; return trenEn((b.x + nx) / 2, (b.z + nz) / 2) !== de || trenEn(nx, nz) !== de;
 }
 function trenTiro(t, b, nx, nz) {   // un tiro adentro del tren: le pega al pasajero que se cruce
+  if (zombi) return trenZTiro(t, b, nx, nz);
   const o = trenTmp; let dio = null;
   for (const w of t.cam) { if (w.ko) continue; trenMundo(t, w.u, w.dir * 0.4, o); if (segDist(o.x, o.z, b.x, b.z, nx, nz) < 0.5) { w.ko = true; dio = w; break; } }
   if (!dio) for (const q of t.sent || []) { if (q.ko) continue; trenMundo(t, q.a.u, q.a.v, o); if (segDist(o.x, o.z, b.x, b.z, nx, nz) < 0.42) { q.ko = true; q.rig.g.rotation.z = (q.a.v > 0 ? -1 : 1) * 0.55; q.rig.armL.rotation.x = q.rig.armR.rotation.x = 0.1; dio = q; break; } }
@@ -12893,6 +13107,7 @@ function trenAsaltoUpd(t, dt) {
 function trenReset(t) {   // después de un asalto, la gente de esa formación se arma de nuevo la próxima vez que subas
   for (const q of t.sent || []) if (q.rig.g.parent) q.rig.g.parent.remove(q.rig.g);
   for (const w of t.cam) t.g2.remove(w.rig.g);
+  for (const z of t.zs || []) t.g2.remove(z.rig.g); t.zs = []; t.zt = null;
   t.sent = []; t.cam = []; for (const a of t.todos) a.ocupado = false; t.libres = t.todos.slice(); t.gente = false; t.asalto = null;
 }
 function trenChoca(t) {   // el tren es sólido: corre a la gente y a los autos de las vías (y si viene andando, lastima)
@@ -12988,7 +13203,7 @@ function trenSalir(porPuerta, sg) {   // a la calle: por la puerta más cercana 
     const o = trenMundo(t, V.pu, sg * (TREN_W / 2 + 1.0), trenTmp); player.x = o.x; player.z = o.z; sfx('door');
   }
   if (player.tsent) { player.tsent.ocupado = false; player.tsent = null; r.body.position.y = 0; }
-  player.tren = null; player.nivel = 0; player.y = 0; player.vf = player.vs = 0; trenTecho(null); r.g.visible = true; if (t.asalto) trenReset(t);
+  player.tren = null; player.nivel = 0; player.y = 0; player.vf = player.vs = 0; trenTecho(null); r.g.visible = true; if (t.asalto) trenReset(t); if (zombi && porPuerta) { trenZBaja(t); zombiOlorUsar(); }
   if (porPuerta) { r.g.position.set(player.x, yDe(player), player.z); if (t.en !== null) showZone('ESTACIÓN ' + ESTACIONES[t.en].n); }
 }
 function trenJugador(dt) {   // adentro del tren: caminar por el pasillo, sentarse, pedir algo, bajar
@@ -13011,12 +13226,13 @@ function trenJugador(dt) {   // adentro del tren: caminar por el pasillo, sentar
   if (player.invuln > 0) { player.invuln -= dt; r.g.visible = player.invuln <= 0 || Math.floor(player.invuln * 14) % 2 === 0; } else r.g.visible = true;
   if (player.flashT > 0) { player.flashT -= dt; if (player.flashT <= 0) flash(r, false); }
   r.g.rotation.y = player.yaw; r.g.position.set(o.x, o.y, o.z);
-  trenAsaltoUpd(t, dt);
+  if (zombi) trenZUpd(t, dt); else trenAsaltoUpd(t, dt);
   /* qué se puede hacer acá */
   const parado = t.en !== null && t.wait > 0.4, V = trenVagon(player.tu); let cerca = 1e9; for (const W of VAGONES) cerca = Math.min(cerca, Math.abs(W.pu - player.tu));
   if (S) setCtx('LEVANTARTE', () => { S.ocupado = false; player.tsent = null; r.body.position.y = 0; player.tv = clamp(S.v, -0.6, 0.6); sfx('clank'); });
   else if (parado && cerca < 2.7) { const sg = Math.abs(player.tv) > 0.3 ? Math.sign(player.tv) : (fx * c.fz - fz * c.fx) >= 0 ? 1 : -1; setCtx('BAJAR DEL TREN · ' + ESTACIONES[t.en].n, () => trenSalir(true, sg)); }
-  else if (V.t === 'comedor' && Math.abs(player.tu - V.barra) < 1.5 && player.tv > -0.2) setCtx('PEDIR ALGO EN EL COMEDOR ($30)', () => {
+  else if (zombi && trenZCtx(t, V)) { const k = trenZCtx(t, V); setCtx(k[0], k[1]); }
+  else if (!zombi && V.t === 'comedor' && Math.abs(player.tu - V.barra) < 1.5 && player.tv > -0.2) setCtx('PEDIR ALGO EN EL COMEDOR ($30)', () => {
     if (player.money < 30) { pop('NO TE ALCANZA', player.x, 2.6, player.z, 'hit'); sfx('click'); return; }
     addMoney(-30); if (player.hp < player.maxHp) { player.hp = Math.min(player.maxHp, player.hp + 2); drawHearts(); }
     sfx('cash'); pop(pick(['CAFÉ CON MEDIALUNAS', 'UN TOSTADO Y UNA GASEOSA', 'MILANESA AL PASO', 'UN CORTADO']), player.x, 2.6, player.z, 'got');
@@ -13025,7 +13241,7 @@ function trenJugador(dt) {   // adentro del tren: caminar por el pasillo, sentar
     let lib = null, m = 1.0; for (const a of t.libres) { if (a.ocupado) continue; const d = Math.hypot(a.u - player.tu, (a.v - player.tv) * 0.6); if (d < m) { m = d; lib = a; } }
     if (lib) setCtx('SENTARTE', () => { lib.ocupado = true; player.tsent = lib; player.vf = player.vs = 0; player.walking = false; input.fwd = false; sfx('clank'); }); else setCtx(null);
   }
-  const prox = ESTACIONES[t.next], tx = t.asalto && !t.asalto.fin ? 'ASALTO AL TREN · BOTÍN $' + t.asalto.total + ' · PASÁ AL LADO DE CADA UNO PARA QUE TE DÉ LA PLATA' : parado ? 'ESTACIÓN ' + ESTACIONES[t.en].n + (cerca < 2.7 ? ' · PUERTAS ABIERTAS' : ' · PARA BAJAR ANDÁ A UNA PUERTA') : (V.t === 'loco' ? 'LOCOMOTORA' : V.t === 'comedor' ? 'VAGÓN COMEDOR' : 'TREN') + ' · ' + Math.round(t.v * 3.6) + ' KM/H · PRÓXIMA: ' + prox.n;
+  const prox = ESTACIONES[t.next], tx = zombi ? (t.zt === 'zombis' ? (t.zLimpio ? 'TREN LIMPIO' : 'TREN TOMADO · ' + t.zs.filter(z => !z.ko).length + ' ZOMBIES · PIÑA, PATADA O TIROS') : 'TREN REFUGIO · EN EL COMEDOR VENDEN COSAS') + (parado ? ' · ESTACIÓN ' + ESTACIONES[t.en].n + (cerca < 2.7 ? ' · PUERTAS ABIERTAS' : '') : ' · PRÓXIMA: ' + prox.n) : t.asalto && !t.asalto.fin ? 'ASALTO AL TREN · BOTÍN $' + t.asalto.total + ' · PASÁ AL LADO DE CADA UNO PARA QUE TE DÉ LA PLATA' : parado ? 'ESTACIÓN ' + ESTACIONES[t.en].n + (cerca < 2.7 ? ' · PUERTAS ABIERTAS' : ' · PARA BAJAR ANDÁ A UNA PUERTA') : (V.t === 'loco' ? 'LOCOMOTORA' : V.t === 'comedor' ? 'VAGÓN COMEDOR' : 'TREN') + ' · ' + Math.round(t.v * 3.6) + ' KM/H · PRÓXIMA: ' + prox.n;
   if (hintEl.textContent !== tx) hintEl.textContent = tx; hintEl.hidden = false;
 }
 function ctxTren() {   // a pie, al lado de un tren parado en una estación
@@ -13034,7 +13250,7 @@ function ctxTren() {   // a pie, al lado de un tren parado en una estación
     if (t.en === null || t.wait < 0.5) continue;
     const L = trenLocal(t, player.x, player.z, trenTmp); if (L.d > 0.5 || Math.abs(L.v) > TREN_W / 2 + 2.6) continue;
     let V = null, m = 3.4; for (const W of VAGONES) if (Math.abs(W.pu - L.u) < m) { m = Math.abs(W.pu - L.u); V = W; }
-    if (V) { const sg = L.v >= 0 ? 1 : -1; return ['SUBIR AL TREN', () => trenSubir(t, V, sg)]; }
+    if (V) { const sg = L.v >= 0 ? 1 : -1; return [zombi && trenZTipo(t) === 'zombis' ? 'SUBIR AL TREN (SE ESCUCHAN GRUÑIDOS)' : 'SUBIR AL TREN', () => trenSubir(t, V, sg)]; }
   }
   return null;
 }
@@ -13621,12 +13837,12 @@ function frame(now) {
       netFocoAzar();
       const cerca = sep ? cars.filter(c => Math.hypot(c.x - player.x, c.z - player.z) < 110) : cars;
       const moving = cerca.filter(c => c.state !== 'parked' && c.state !== 'player' && c.state !== 'otro').length, parked = cerca.length - moving;
-      const tope = (DESKTOP ? 10 : 7) * (curZone === 'paseo' || curZone === 'casitas' ? 0.45 : 1);   // más tránsito (en el celular, menos, para que no se trabe)
-      if (zombi) { /* sin tránsito */ }
+      const tope = (DESKTOP ? 16 : 9) * (curZone === 'paseo' || curZone === 'casitas' ? 0.45 : 1);   // más tránsito (en el celular, menos, para que no se trabe)
+      if (zombi) { if (moving < (DESKTOP ? 3 : 2) && Math.random() < 0.35) spawnCar(false, undefined, true); }   // modo zombies: sin tránsito, pero algún sobreviviente pasa escapando en auto
       else if (player.nivel && cars.filter(c => c.state === 'au').length < 4) spawnAutoAU();
       else if (moving < tope) spawnCar(false);
-      if (parked < (DESKTOP ? 11 : 7) && Math.random() < 0.6) spawnCar(true);   // con la calle ancha hay lugar: más autos estacionados contra el cordón
-      netFocoFin(); carT = rand(0.8, 1.6) * (sep ? 0.5 : 1);
+      if ((zombi ? cars.filter(c => c.state === 'parked' && !c.tirado).length < (DESKTOP ? 12 : 7) : parked < (DESKTOP ? 16 : 9)) && Math.random() < 0.7) spawnCar(true);   // con la calle ancha hay lugar: más autos estacionados contra el cordón
+      netFocoFin(); carT = rand(0.5, 1.1) * (sep ? 0.5 : 1);
     }
   } else if (state === 'inside') {
     elapsed += dt;
