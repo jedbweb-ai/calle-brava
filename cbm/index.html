@@ -280,6 +280,7 @@ body.menu-open #hud,body.menu-open #controls,body.menu-open #hint,body.menu-open
     <h1>Calle<br>Brava</h1>
     <p class="tag">Recorré la ciudad a las piñas, asaltá kioscos y bancos, manejá lo que encuentres, volá desde el aeropuerto y escapale a la policía.</p>
     <button id="play" class="big">JUGAR</button>
+    <button id="playZ" class="big" style="background:#b6d94a">MODO ZOMBIES</button>
     <button id="netBtn" class="big ghost small" style="margin-top:8px">INVITAR A ALGUIEN (DE A DOS)</button>
     <div class="row2">
       <button id="howBtn" class="big ghost small">CÓMO SE JUEGA</button>
@@ -297,6 +298,7 @@ body.menu-open #hud,body.menu-open #controls,body.menu-open #hint,body.menu-open
     <div style="display:flex;flex-direction:column;gap:8px">
       <button id="netCopy" class="big small" hidden>COPIAR EL LINK</button>
       <button id="netGo" class="big small" hidden>EMPEZAR A JUGAR</button>
+      <button id="netGoZ" class="big small" style="background:#b6d94a" hidden>EMPEZAR EN MODO ZOMBIES</button>
       <button id="netX" class="big ghost small">CERRAR</button>
     </div>
   </div>
@@ -424,7 +426,9 @@ const hash = (i, j) => (Math.imul(i, 73856093) ^ Math.imul(j, 19349663) ^ 0x5bd1
 const settings = { police: true, persecucion: false, heli: false, gangs: true, races: true, traffic: true, sound: true, mouseSens: 1, sombras: false, detalle: false, horizonte: false, ciclo: false, nocheFija: false, dios: true };   // los tres de gráficos vienen apagados
 try { Object.assign(settings, JSON.parse(localStorage.getItem('calle-brava-m-settings') || '{}')); } catch (e) {}
 settings.races = true;
-const persigue = () => settings.police && settings.persecucion;   // la policía busca al jugador solo con la opción prendida
+let zombi = false;   // MODO ZOMBIES (17/12/2026): partida de ciudad infectada (ver la sección "MODO ZOMBIES", antes de updatePeds)
+const Z_CLAVE = 'calle-brava-m-zbest', Z_CIELO_D = new THREE.Color(0x6f7a5c), Z_CIELO_N = new THREE.Color(0x0b120d), Z_LUZ = new THREE.Color(0xb9d49a), Z_TMP = new THREE.Color();
+const persigue = () => settings.police && settings.persecucion && !zombi;   // la policía busca al jugador solo con la opción prendida
 if (!settings.v5) { settings.heli = false; settings.v5 = 1; try { localStorage.setItem('calle-brava-m-settings', JSON.stringify(settings)); } catch (e) {} }   // el helicóptero ahora viene apagado
 
 /* ---------- city grid ----------
@@ -929,14 +933,16 @@ const luzPisoGeo = new THREE.CircleGeometry(3.4, 18); luzPisoGeo.rotateX(-PI / 2
 const faroGeo = new THREE.PlaneGeometry(1, 1); faroGeo.rotateX(-PI / 2);
 for (const m of [faroMat, luzPisoMat]) { m.polygonOffset = true; m.polygonOffsetFactor = -8; m.polygonOffsetUnits = -8; }   // que la luz se vea también arriba de las vías y de la calle del tren (que van pintadas con polygonOffset)
 const CIERRA_NOCHE = new Set(['panaderia', 'joyeria', 'cambio', 'oficinas', 'muni', 'muniG', 'almacen', 'farmacia', 'bancoC', 'bancoM', 'bancoG']);
-const cerradoNoche = s => esNoche() && !s.trasera && CIERRA_NOCHE.has(s.kind);
+const cerradoNoche = s => !zombi && esNoche() && !s.trasera && CIERRA_NOCHE.has(s.kind);
 const CIELO_DIA = new THREE.Color(SKY), CIELO_NOCHE = new THREE.Color(0x151a36), HEMI_DIA = new THREE.Color(0xffe9cf), HEMI_NOCHE = new THREE.Color(0x8ea2dc), SOL_DIA = new THREE.Color(0xffd2a0), SOL_NOCHE = new THREE.Color(0x9fb4ff);
 function aplicarCielo() {
   const k = nocheK; scene.background.copy(CIELO_DIA).lerp(CIELO_NOCHE, k); scene.fog.color.copy(scene.background);
   hemi.color.copy(HEMI_DIA).lerp(HEMI_NOCHE, k); if (k > 0 && !faroMat.map) { faroMat.map = texOf(faroMat.userData.cv); faroMat.needsUpdate = true; }
   hemi.intensity = 0.95 - 0.42 * k; luzPisoMat.opacity = 0.34 * k; luzPisoMat.visible = k > 0.03; faroMat.opacity = 0.6 * k; faroMat.visible = k > 0.03; sun.color.copy(SOL_DIA).lerp(SOL_NOCHE, k); sun.intensity = 0.75 - 0.53 * k;
+  if (zombi) { scene.background.lerp(Z_TMP.copy(Z_CIELO_D).lerp(Z_CIELO_N, k), 0.62); scene.fog.color.copy(scene.background); hemi.color.lerp(Z_LUZ, 0.4); sun.intensity *= 0.8; }   // modo zombies: cielo verdoso y apagado
 }
 function updateCiclo(dt) {
+  if (zombi && !netInv()) { zombiReloj(dt); return; }
   if (netInv() && net.nk != null) { if (Math.abs(net.nk - nocheK) > 0.003 || (net.nk === 0) !== (nocheK === 0)) { nocheK = net.nk; aplicarCielo(); } return; }
   if (settings.nocheFija) { if (nocheK !== 1) { nocheK = 1; faseCiclo = 'noche'; aplicarCielo(); } return; }
   if (!settings.ciclo) { if (nocheK) { nocheK = 0; reloj = 0; faseCiclo = 'dia'; aplicarCielo(); } return; }
@@ -4159,7 +4165,7 @@ function updateFutbol(dt) {
   for (const C of canchas) {
     const d = Math.hypot(C.x - player.x, C.z - player.z);
     if (C.on && d > 95 && !futMio(C)) futbolApagar(C);
-    else if (!C.on && d < 70) futbolArmar(C);
+    else if (!C.on && d < 70 && !zombi) futbolArmar(C);
     if (C.on) futbolSim(C, dt);
   }
   const P0 = player.futbol; if (!P0) return;
@@ -4761,6 +4767,11 @@ function faceTex(skin, kind, hair) {   // painted face for the front of the head
   if (fem) { g.fillStyle = '#c4455a'; g.fillRect(25, 46, 14, 4.5); g.fillStyle = '#8a2a3a'; g.fillRect(25, 48, 14, 1); }
   else { g.fillStyle = '#4a2420'; g.fillRect(25, kind === 'tough' ? 49 : 48, 14, 2.5); if (kind === 'tough') { g.fillRect(23, 51, 3, 2); g.fillRect(38, 51, 3, 2); g.fillStyle = 'rgba(120,30,30,.6)'; g.fillRect(50, 14, 2, 14); } }
   if (kind === 'f2' || kind === 'gl') { g.strokeStyle = '#1d1b2e'; g.lineWidth = 2.5; g.strokeRect(10, 21, 18, 15); g.strokeRect(36, 21, 18, 15); g.fillStyle = '#1d1b2e'; g.fillRect(28, 26, 8, 2.5); }
+  if (kind === 'z') {   // zombie: ojos en blanco, ojeras y la boca abierta con sangre
+    for (const ex of [19, 45]) { g.fillStyle = '#e9e6c8'; g.fillRect(ex - 6, 24, 12, 9); g.fillStyle = '#7a1a1a'; g.fillRect(ex - 1, 27, 2.5, 3); g.fillStyle = 'rgba(30,10,30,.5)'; g.fillRect(ex - 8, 33, 16, 4); }
+    g.fillStyle = '#2a0e0e'; g.fillRect(22, 45, 20, 9); g.fillStyle = '#e9e6c8'; for (let k = 0; k < 4; k++) g.fillRect(24 + k * 4.5, 45, 3, 2.5);
+    g.fillStyle = 'rgba(140,20,20,.8)'; g.fillRect(27, 54, 5, 9); g.fillRect(36, 54, 3, 6); g.fillRect(7, 8, 8, 13); g.fillRect(48, 36, 6, 4);
+  }
   return (faceTexs[key] = texOf(c));
 }
 const SHIRT_TEX = ['tee', 'stripes', 'buttons', 'print', 'jacket', 'plaid'].map(kind => {   // light greys that the shirt colour multiplies
@@ -4897,8 +4908,9 @@ const SCREAMS = ['¡AAAH!', '¡SOCORRO!', '¡POLICÍA!', '¡CORRAN!', '¡ESTÁ L
 function alarm(x, z, rad, shot, except) {
   if (netInv() && !net.eco) netEnviar({ t: 'alarma', x: Math.round(x), z: Math.round(z), rad, shot: shot ? 1 : 0 });
   let said = 0;
+  if (zombi) zombiRuido(x, z, shot ? 55 : rad + 10);
   for (const p of peds) {
-    if (p === except || p.state === 'ko' || p.cop || p.gang || p.angry || p.scared > 0 || p.phone > 0 || p.medic || Math.hypot(p.x - x, p.z - z) > rad) continue;
+    if (p.zombi || p === except || p.state === 'ko' || p.cop || p.gang || p.angry || p.scared > 0 || p.phone > 0 || p.medic || Math.hypot(p.x - x, p.z - z) > rad) continue;
     if (p.mood !== 'fight' && !p.tough && policeCallCd <= 0 && persigue() && Math.random() < 0.3 - 0.17 * nocheK) { policeCallCd = 12; startPhone(p, 'pol', x, z); continue; }
     if (p.mood === 'fight' && (!shot || p.tough)) { p.angry = true; p.cd = 0.6; p.speed = Math.max(p.speed, 2.2); p.post = null; if (said++ < 2) pop(pick(TAUNTS), p.x, 2.7 * p.rig.s, p.z, 'talk'); }
     else if (p.mood === 'flee' || shot) { p.scared = rand(6, 10); p.post = null; if (said++ < 2) pop(pick(SCREAMS), p.x, 2.7 * p.rig.s, p.z, 'talk'); }
@@ -4907,7 +4919,7 @@ function alarm(x, z, rad, shot, except) {
 function asustar(x, z, rad) {   // algo que no hizo el jugador: la gente grita y se aleja, pero nadie te denuncia ni te busca pelea
   let said = 0;
   for (const p of peds) {
-    if (p.state === 'ko' || p.cop || p.gang || p.foe || p.culpable || p.manos || p.phone > 0 || p.medic || p.angry || Math.hypot(p.x - x, p.z - z) > rad) continue;
+    if (p.zombi || p.state === 'ko' || p.cop || p.gang || p.foe || p.culpable || p.manos || p.phone > 0 || p.medic || p.angry || Math.hypot(p.x - x, p.z - z) > rad) continue;
     p.scared = rand(5, 8); p.post = null; if (said++ < 2) pop(pick(SCREAMS), p.x, 2.7 * p.rig.s, p.z, 'talk');
   }
 }
@@ -5569,7 +5581,7 @@ function driverOut(c, angry) {
   return p;
 }
 function spawnCar(parked, tipo) {
-  if (!parked && !settings.traffic) return;
+  if (!parked && (!settings.traffic || zombi)) return;
   const [fx, fz] = DIRS[player.h];
   const own = Math.random() < 0.5, lejos = !own && Math.random() < 0.6;   // tu calle, la que cruza, o otra de alrededor
   const alongZ = own ? fx === 0 : lejos ? Math.random() < 0.5 : fx !== 0;
@@ -5853,7 +5865,7 @@ function updateCars(dt) {
     if (Math.abs(c.speed) > 3 && state === 'play') {
       const sg = Math.sign(c.speed);
       for (const p of peds) {
-        if (p.state === 'ko' || (c.nivel || 0) !== 0) continue;
+        if (p.state === 'ko' || (c.nivel || 0) !== (p.nivel || 0)) continue;   // cada auto pisa solo a los de su piso (arriba de la autopista puede haber zombies)
         if ((c.state === 'respond' || c.state === 'medic') && (p.gang || p.cop || p.medic)) continue;   // los refuerzos y las ambulancias que llegan no pisan a los que están peleando
         const ox = p.x - c.x, oz = p.z - c.z, ah = ox * fx + oz * fz, sd = ox * rx + oz * rz;
         if (Math.abs(ah) < c.hl && Math.abs(sd) < c.hw) {
@@ -5862,7 +5874,8 @@ function updateCars(dt) {
           if (c.state === 'player') { addHeat(0.5); alarm(p.x, p.z, 15, false, p);
             if (job && job.stage === 'ride' && job.car === c) { job.combo = 0; pasajeroDice(pick(['¡UY, SE DESMAYÓ!', '¡UY! ¿ESTÁ BIEN ESE?', '¡LO PISASTE!'])); setTimeout(() => { if (job && job.stage === 'ride') pasajeroDice(pick(['...NO, LO MATASTE', '...BUENO, YA FUE. ¡SEGUÍ!', '...¿NO VAS A PARAR? ¡GROSO!'])); }, 1400); job.charlaT = 3; }
           } else if (c.driver && !c.police && c.state !== 'medic' && c.state !== 'race' && c.state !== 'escort') incidenteNPC(c, p);
-          c.speed *= 0.85;
+          c.speed *= p.zombi ? (p.zombi.tipo === 'gordo' ? 0.45 : 0.72) : 0.85;
+          if (p.zombi && zombi) damageCar(c, c.maxHp * 0.018, false);   // atropellar zombies frena y rompe el auto
         }
       }
       if (!player.car && !player.air && !player.down && player.invuln <= 0 && (player.nivel || 0) === (c.nivel || 0)) {
@@ -6469,7 +6482,8 @@ function resolveHit(kind) {
     else {
       p.state = 'hit'; p.t = 0.32; p.kbx = fx * kb; p.kbz = fz * kb; addHeat(p.cop ? 2 : 0.15, p.cop);
       if (p.gang) aggroGang(p.gang, p);
-      if (p.mood === 'flee' && !p.cop && !p.gang && !p.angry) { if (!(p.scared > 0)) setTimeout(() => pop(pick(['¡NO ME PEGUES!', '¡AY! ¡SOCORRO!', '¡DEJAME!']), p.x, 2.7 * p.rig.s, p.z, 'talk'), 250); p.scared = 9; p.post = null; }
+      if (p.zombi) { /* los zombies no se asustan ni se enojan */ }
+      else if (p.mood === 'flee' && !p.cop && !p.gang && !p.angry) { if (!(p.scared > 0)) setTimeout(() => pop(pick(['¡NO ME PEGUES!', '¡AY! ¡SOCORRO!', '¡DEJAME!']), p.x, 2.7 * p.rig.s, p.z, 'talk'), 250); p.scared = 9; p.post = null; }
       else if (!p.angry) {
         p.post = null; p.angry = true; p.speed *= 1.2; p.cd = 0.5;
         setTimeout(() => pop(pick(['¿¡QUÉ TE PASA!?', '¡AHORA VAS A VER!', '¡EY, LOCO!']), p.x, 2.7 * p.rig.s, p.z, 'talk'), 250);
@@ -6488,6 +6502,7 @@ function resolveHit(kind) {
 }
 function knockOut(p, kb, fx, fz, award = true) {
   if (netPup(p)) { if (!net.eco && p.state !== 'ko') { netEnviar({ t: 'ko', id: p.net, kb, fx, fz, aw: award ? 1 : 0 }); p.state = 'ko'; p.koLocal = performance.now(); } return; }
+  if (p.zombi && zombiAguanta(p, fx, fz)) return;
   if (award) cortarLlamada(p);
   cancelScript(p); p.attended = false; if (p.rig.g.visible === false) p.rig.g.visible = true;
   p.state = 'ko'; p.koT = 0; p.kbx = fx * kb; p.kbz = fz * kb;
@@ -6495,7 +6510,7 @@ function knockOut(p, kb, fx, fz, award = true) {
   if (award) { kos++; koEl.textContent = kos; addHeat(p.cop ? 2.5 : 1, p.cop); }
   if (p.gang && award) { aggroGang(p.gang, p); repBanda(p.gang, -12); for (const o of otrasBandas(p.gang)) repBanda(o, 3, true); contarBaja(p); }
   setTimeout(() => sfx('ko'), 90);
-  pop('¡DESMAYADO!', p.x, 2.9, p.z, 'ko');
+  pop(p.zombi ? pick(['¡ABAJO!', '¡UNO MENOS!', '¡SPLAT!']) : '¡DESMAYADO!', p.x, 2.9, p.z, 'ko');
   if (award) setTimeout(() => { addMoney(p.cash); sfx('cash'); pop('+$' + p.cash, p.x, 1.6, p.z, 'cash'); }, 380);
   if (p.weapon) { hold(p.rig, null); dropPickup(p.weapon, p.x + rand(-0.6, 0.6), p.z + rand(-0.6, 0.6)); }
   else if (p.military && Math.random() < 0.35) dropPickup('fusil', p.x + rand(-0.6, 0.6), p.z + rand(-0.6, 0.6));
@@ -6512,13 +6527,13 @@ function knockOut(p, kb, fx, fz, award = true) {
 function curaDios(dt) {   // modo Dios: un segundo después del golpe la vida vuelve a estar llena
   if (!(player.curaT > 0)) return;
   player.curaT -= dt;
-  if (player.curaT <= 0 && settings.dios && player.hp < player.maxHp) { player.hp = player.maxHp; drawHearts(); sfx('pick'); pop('♥ CURADO', room ? room.px : player.x, 2.3, room ? room.pz : player.z, 'cash'); }
+  if (player.curaT <= 0 && settings.dios && !zombi && player.hp < player.maxHp) { player.hp = player.maxHp; drawHearts(); sfx('pick'); pop('♥ CURADO', room ? room.px : player.x, 2.3, room ? room.pz : player.z, 'cash'); }
 }
 function hurtPlayer(dmg) {
   if (net.foco) { netDanoOtro(dmg); return; }
   if (player.invuln > 0 || !active() || player.car || player.air || player.pas || player.pasA || player.tren || player.bus || player.futbol) return;   // jugando al fútbol tampoco; adentro del tren no entra nada de afuera
-  player.hp = Math.max(settings.dios ? 1 : 0, player.hp - dmg);
-  if (settings.dios) player.curaT = 1;
+  player.hp = Math.max(settings.dios && !zombi ? 1 : 0, player.hp - dmg);
+  if (settings.dios && !zombi) player.curaT = 1;
   player.invuln = 0.9; player.flashT = 0.15; flash(player.rig, true);
   shake = 0.35; sfx('hurt');
   hurtEl.style.opacity = 1; setTimeout(() => hurtEl.style.opacity = 0, 220);
@@ -6917,7 +6932,7 @@ window.addEventListener('keydown', e => {
   if (bateriaOn && TECLAS_BAT[k]) { e.preventDefault(); if (!e.repeat) golpeBateria(TECLAS_BAT[k]); return; }   // tocando la batería, las flechas son los parches
   if (bateriaOn && (k === 'f' || k === 'e' || k === 'enter')) { if (!e.repeat) cerrarBateria(); return; }
   if (state === 'shop') { if (k === 'escape') leaveShop(); return; }
-  if ((k === 'enter' || k === ' ') && (state === 'menu' || state === 'over')) { e.preventDefault(); startGame(); return; }
+  if ((k === 'enter' || k === ' ') && (state === 'menu' || state === 'over')) { e.preventDefault(); startGame(state === 'over' && zombi); return; }
   if (e.repeat) return;
   if (k === 'arrowleft' || k === 'a') sidePress('l');
   else if (k === 'arrowright' || k === 'd') sidePress('r');
@@ -7037,7 +7052,7 @@ function damageCar(c, n, byPlayer) {
   if (c && c.state === 'otro') return;
   if (c && c.net && !c.mio && netInv()) { if (byPlayer && !net.eco && n > 0) netEnviar({ t: 'dcar', id: c.net, n: Math.round(n * 10) / 10 }); return; }
   if (!c || c.wreck || !(n > 0)) return;
-  if (c === player.car || c === player.bus || c === player.pas || c.state === 'otro' || c.jug) return;   // el auto donde va un jugador no se rompe
+  if (!zombi && (c === player.car || c === player.bus || c === player.pas || c.state === 'otro' || c.jug)) return;   // el auto donde va un jugador no se rompe
   c.hp -= n; if (byPlayer) c.byPlayer = true;
   if (c.hp <= 0) explodeCar(c);
 }
@@ -11014,7 +11029,7 @@ function nearestHospital(x, z) {   // the ambulance always heads for the closest
   return best;
 }
 function offerJob(c) {
-  if (!player.car || player.car !== c || race || challenge || job || state !== 'play') return;
+  if (zombi || !player.car || player.car !== c || race || challenge || job || state !== 'play') return;
   const J = JOB_INFO[c.type];
   document.getElementById('jobTitle').textContent = J.title; document.getElementById('jobText').textContent = J.text;
   jobOffer = c; input.l = input.r = input.brake = false; player.gas = false; bF.classList.remove('on');
@@ -11517,10 +11532,10 @@ function openPause() {
   renderToggles(); dibujarRep(); pauseOv.hidden = false;
 }
 function closePause() { pauseOv.hidden = true; if (state === 'pause') state = resumeState; lockMouse(); }
-function updateBest() { document.getElementById('bestLine').textContent = best ? 'Tu récord: ' + best + ' desmayados' : ''; }
+function updateBest() { document.getElementById('bestLine').textContent = [best ? 'Tu récord: ' + best + ' desmayados' : '', Z.best ? 'Zombies: ' + Z.best + (Z.best === 1 ? ' noche' : ' noches') : ''].filter(Boolean).join(' · '); }
 pauseBtn.addEventListener('click', openPause);
 document.getElementById('resumeBtn').addEventListener('click', closePause);
-document.getElementById('quitBtn').addEventListener('click', () => { pauseOv.hidden = true; closeRoom(); state = 'menu'; document.body.classList.add('menu-open'); menuEl.hidden = false; pauseBtn.hidden = true; updateBest(); });
+document.getElementById('quitBtn').addEventListener('click', () => { pauseOv.hidden = true; closeRoom(); state = 'menu'; if (zombi) { zombi = false; aplicarCielo(); } document.body.classList.add('menu-open'); menuEl.hidden = false; pauseBtn.hidden = true; updateBest(); });
 document.getElementById('optBtn').addEventListener('click', () => { document.getElementById('netPausa').hidden = true; renderToggles(); document.getElementById('resumeBtn').textContent = 'VOLVER'; document.getElementById('quitBtn').hidden = true; pauseOv.hidden = false; });
 document.getElementById('howBtn').addEventListener('click', () => { helpOv.hidden = false; });
 document.getElementById('helpBtn2').addEventListener('click', () => { helpOv.hidden = false; });
@@ -11539,8 +11554,9 @@ window.addEventListener('keydown', e => {
 let state = 'menu', spawnT = 0, itemT = 0, overT = 0, carT = 0;
 let best = 0;
 try { best = +localStorage.getItem('calle-brava-m-best') || 0; } catch (e) {}
-const menuEl = document.getElementById('menu'), overEl = document.getElementById('over');
-function startGame() {
+const menuEl = document.getElementById('menu'), overEl = document.getElementById('over'), koLbl = document.querySelector('#hud .lcol .lbl');
+function startGame(z) {
+  zombi = z === true; koLbl.textContent = zombi ? 'Zombies' : 'Desmayados';
   setCorrer(false); quitarTabla(player); tablaHintT = 0;
   reloj = 0;   // cada partida arranca de día (salvo con "De noche" prendido)
   player.nivel = 0; player.tren = null; player.tsent = null; player.bus = null; player.bsent = null; player.juego = null; if (player.futbol) futbolDejar(true); if (VIA.listo) trenTecho(null);
@@ -11566,6 +11582,7 @@ function startGame() {
   const s = streetSpot(5, lateralOf(player.x, player.z, DIRS[player.h][0]) - 1.2); dropPickup('palo', s.x, s.z);
   { const q = streetSpot(11, lateralOf(player.x, player.z, DIRS[player.h][0]) - 2.2); dropPickup('skate', q.x, q.z); }   // un skate cerca del arranque
   setupCars(); carT = 2; curZone = null;
+  if (zombi) zombiEmpezar(); else aplicarCielo();
 }
 function gameOver() {
   pauseBtn.hidden = true;
@@ -11574,9 +11591,14 @@ function gameOver() {
   document.getElementById('fKo').textContent = kos;
   document.getElementById('fCash').textContent = '$' + player.earned;
   document.getElementById('fBest').textContent = best;
+  const L = overEl.querySelectorAll('.scoreline span');   // en el modo zombies el cartel cuenta noches
+  overEl.querySelector('h2').innerHTML = zombi ? '¡Te<br>comieron!' : '¡Te dejaron<br>knock-out!';
+  L[0].textContent = zombi ? 'Zombies' : 'Desmayados'; L[1].textContent = zombi ? 'Noches' : 'Plata ganada'; L[2].textContent = zombi ? 'Récord de noches' : 'Récord';
+  if (zombi) { document.getElementById('fCash').textContent = Z.hechas; document.getElementById('fBest').textContent = Z.best; }
 }
-document.getElementById('play').addEventListener('click', () => { if (sala && !net.ok) unirseSala(); else startGame(); });
-document.getElementById('again').addEventListener('click', startGame);
+document.getElementById('play').addEventListener('click', () => { if (sala && !net.ok) unirseSala(); else startGame(false); });
+document.getElementById('playZ').addEventListener('click', () => { if (sala && !net.ok) unirseSala(); else startGame(true); });
+document.getElementById('again').addEventListener('click', () => startGame(zombi));
 drawHearts();
 
 /* ---------- update ---------- */
@@ -11734,6 +11756,265 @@ function updatePlayer(dt) {
   } else { setCtx(null); hintEl.hidden = true; }
 }
 
+/* ---------- MODO ZOMBIES (17/12/2026): ciudad infectada ----------
+   Se entra con el botón MODO ZOMBIES del menú (`zombi` = true; `Z` = estado de la partida). La ciudad es la misma, pero no hay tránsito, policía, bandas ni vida de locales:
+   la calle es de los zombies (peatones con `p.zombi`) y de unos pocos sobrevivientes. El reloj propio (`zombiReloj`, desde `updateCiclo`) marca las rondas:
+   de día hay pocos y lentos; cada noche hay más, más rápidos y de más tipos. Se cuenta cuántas noches aguantás. No vale el Modo Dios. */
+const Z = { noche: 0, hechas: 0, t: 0, spT: 0, supT: 6, gruT: 2, autoT: 3, cerca: 0, vivos: 0, best: 0 };
+try { Z.best = +localStorage.getItem(Z_CLAVE) || 0; } catch (e) {}
+const Z_DIA = 110, Z_TARDE = 14, Z_NOCHE = 150, Z_ALBA = 14;   // segundos de cada parte de la ronda
+const Z_PIEL = [0x7f9a6a, 0x8aa07a, 0x6f8a72, 0x9aa88a, 0x7a8f8a, 0x8f9a72];
+const Z_TIPO = {
+  comun:    { hp: 3,  arm: 0, dmg: 1, auto: 4,  cash: [5, 14] },
+  corredor: { hp: 2,  arm: 0, dmg: 1, auto: 3,  cash: [10, 20] },
+  gordo:    { hp: 12, arm: 4, dmg: 2, auto: 11, cash: [40, 70] },
+  poli:     { hp: 5,  arm: 1, dmg: 1, auto: 5,  cash: [20, 40] }
+};
+const Z_GRU = ['GRRRR...', 'AAARGH', 'UUUGH...', 'RRRAAGH', 'CEREBROOO...', 'HHHHH...'];
+const Z_GRITOS = ['¡ZOMBIES!', '¡CORRAN!', '¡ME QUIEREN COMER!', '¡AYUDA!', '¡NO, NO, NO!', '¡ESTÁN POR TODOS LADOS!'];
+const Z_TIROS = ['¡TOMÁ, PODRIDO!', '¡ATRÁS!', '¡A LA CABEZA!', '¡NO PASAN!', '¡VENGAN DE A UNO!'];
+const zSucio = c => { const k = new THREE.Color(c); k.multiplyScalar(0.62); k.lerp(Z_MUGRE, 0.28); return k.getHex(); }, Z_MUGRE = new THREE.Color(0x3d4a34);
+function zombiOpc(tipo, o0) {   // las opciones de makePerson de un zombie (si viene de un mordido, conserva su ropa y su pelo)
+  const fem = Math.random() < 0.45;
+  const o = o0 ? Object.assign({}, o0) : { female: fem, hair: pick(HAIRS), style: (Math.random() * 6) | 0, short: Math.random() < 0.6, shirt: pick(SHIRTS), pants: pick(PANTS), hairStyle: fem ? pick(['long', 'pony', 'bun', 'bob']) : 'short' };
+  if (!o0 && fem && Math.random() < 0.3) o.skirt = pick([0x2f3a5a, 0x1d1b2e, 0xc43a5c]);
+  if (!o0 && tipo === 'poli') Object.assign(o, { shirt: 0x24345c, pants: 0x1d2440, hat: 0x1d2440, female: false, hairStyle: 'short', skirt: 0, short: false });
+  if (!o0 && tipo === 'gordo') Object.assign(o, { wide: 1.45, scale: 1.22, female: false, hairStyle: 'short', skirt: 0, bald: Math.random() < 0.5, sleeveless: true });
+  if (!o0 && tipo === 'corredor') Object.assign(o, { sleeveless: Math.random() < 0.5, shorts: !o.female && Math.random() < 0.5 });
+  o.skin = pick(Z_PIEL); o.face = 'z'; o.shirt = zSucio(o.shirt); o.pants = zSucio(o.pants); if (o.skirt) o.skirt = zSucio(o.skirt);
+  o.sunhat = 0; o.camera = 0; o.shades = 0; o.zt = tipo;
+  return o;
+}
+function makeZombi(tipo, x, z, o0) {
+  const T = Z_TIPO[tipo], n = Math.max(1, Z.noche), rig = makePerson(zombiOpc(tipo, o0));
+  const v = tipo === 'corredor' ? rand(5, 5.7) + Math.min(0.7, 0.12 * n) : tipo === 'gordo' ? rand(1.4, 1.7) : Math.min(3, rand(1.2, 1.9) + 0.12 * n + (tipo === 'poli' ? 0.3 : 0));
+  const dir = Math.abs(x - nearest(x)) < HALF ? [0, Math.random() < 0.5 ? 1 : -1] : [Math.random() < 0.5 ? 1 : -1, 0];
+  const p = makePed(rig, x, z, dir[0], dir[1], { speed: v });
+  p.zombi = { tipo, arm: T.arm, zT: rand(0, 0.3), ph: rand(0, 6), ve: false, los: false, sabe: 0, lx: x, lz: z, presa: null, eje: null, enInt: false, sx: 0, sz: 0, sube: 0, gT: rand(2, 9), s: 0, quieto: 0, ux: x, uz: z };
+  p.hp = T.hp; p.dmg = T.dmg; p.cash = Math.round(rand(T.cash[0], T.cash[1])); p.tried = true; p.mood = 'fight'; p.tough = tipo === 'gordo'; p.lane = 0;
+  rig.head.rotation.z = rand(-0.35, 0.35); rig.head.rotation.x = rand(-0.1, 0.25);
+  return p;
+}
+function zombiTipo() {
+  const n = Math.max(1, Z.noche), noche = faseCiclo === 'noche' || faseCiclo === 'tarde', r = Math.random();
+  if (n >= 3 && r < Math.min(0.14, 0.05 + 0.02 * (n - 3))) return 'gordo';
+  if (n >= 2 && r < 0.14 + (noche ? Math.min(0.32, 0.1 * (n - 1)) : 0.04)) return 'corredor';
+  if (r > 0.9) return 'poli';
+  return 'comun';
+}
+function zombiLugar(dmin, dmax) {   // un lugar libre alrededor del jugador, sobre una calle (o arriba de la autopista, si el jugador anda por ahí)
+  if (player.nivel && !player.rampa && Math.random() < 0.7) {
+    const x = clamp(player.x + (Math.random() < 0.5 ? 1 : -1) * rand(dmin, dmax), -AU.x1 + 20, AU.x1 - 20), z = AU.z + rand(-AU.hw + 1.2, AU.hw - 1.2), e = auElev(x);
+    if (e !== null && e > 4 && !cars.some(c => c.nivel && Math.hypot(c.x - x, c.z - z) < 3.5)) return { x, z, y: e };
+  }
+  for (let k = 0; k < 8; k++) {
+    const a = rand(0, PI * 2), d = rand(dmin, dmax); let x = player.x + Math.cos(a) * d, z = player.z + Math.sin(a) * d;
+    if (!enSierra(x, z)) { if (Math.random() < 0.5) x = nearest(x) + rand(-8.5, 8.5); else z = nearest(z) + rand(-8.5, 8.5); }
+    if (Math.hypot(x - player.x, z - player.z) < dmin - 4 || (fuera(x, z, 6) && !enSierra(x, z)) || solidAt(x, z) || onHwy(x, z)) continue;
+    return { x, z };
+  }
+  return null;
+}
+function zombiNace() { const s = zombiLugar(30, 46); if (!s) return null; const p = makeZombi(zombiTipo(), s.x, s.z); if (s.y) { p.nivel = 1; p.y = s.y; p.dx = Math.random() < 0.5 ? 1 : -1; p.dz = 0; } if (faseCiclo === 'noche') { p.zombi.sabe = 14; p.zombi.lx = player.x; p.zombi.lz = player.z; } return p; }
+function zombiSobreviviente() {   // gente que sigue viva: unos corren, otros andan armados y les tiran a los zombies
+  const s = zombiLugar(24, 40); if (!s) return;
+  const r = Math.random(), dir = Math.abs(s.x - nearest(s.x)) < HALF ? [0, Math.random() < 0.5 ? 1 : -1] : [Math.random() < 0.5 ? 1 : -1, 0];
+  let rig, armado = false;
+  if (r < 0.42) rig = randomRig(false);
+  else if (r < 0.66) { rig = randomRig(Math.random() < 0.4); darPistola(rig); armado = true; }
+  else if (r < 0.86) { rig = copRig(); armado = true; }
+  else { rig = gangRig(pick(Object.keys(GANGS))); if (!rig.metra && !rig.pistolMesh) darPistola(rig); armado = true; }
+  const p = makePed(rig, s.x, s.z, dir[0], dir[1], {});
+  p.tried = true; p.vivoZ = true; p.hp = armado ? 7 : 4; if (armado) { p.pistol = true; p.mood = 'fight'; } else p.mood = 'flee';
+}
+function zombiRuido(x, z, rad) {   // un tiro, un choque o una explosión: los zombies de alrededor van a ver qué pasó
+  for (const p of peds) if (p.zombi && p.state !== 'ko' && Math.hypot(p.x - x, p.z - z) < rad) { const q = p.zombi; q.sabe = Math.max(q.sabe, 12); q.lx = x; q.lz = z; }
+}
+function zombiMira(p, dist) {   // percepción, unas 4 veces por segundo: ¿sabe dónde está el jugador?, ¿tiene a alguien vivo más cerca?
+  const q = p.zombi, alc = state === 'play' && !player.down && !player.air && !player.tren && !player.bus && !player.juego && mismaAltura(p, player);
+  q.los = alc && dist < 42 && losClear(p.x, p.z, player.x, player.z);
+  q.ve = alc && (dist < 13 || q.los || (faseCiclo === 'noche' && dist < 62));   // de cerca te huelen; de noche la horda sabe dónde estás
+  if (q.ve) { q.lx = player.x; q.lz = player.z; q.sabe = 12; }
+  let best = q.ve ? Math.min(dist - 0.5, 11) : 11, pr = null, sx = 0, sz = 0;
+  for (const o of peds) {
+    if (o === p || o.state === 'ko') continue;
+    const dx = o.x - p.x, dz = o.z - p.z, d = Math.hypot(dx, dz);
+    if (o.zombi) { if (d < 0.95 && d > 0.001) { sx -= dx / d * (0.95 - d); sz -= dz / d * (0.95 - d); } continue; }
+    if (d > 17 || o.net) continue;
+    if (d < best) { best = d; pr = o; }
+    if (o.pistol || o.cop) { if (!vivoNPC(o.foe) && !o.angry) { o.foe = p; o.post = null; if (Math.random() < 0.12) pop(pick(Z_TIROS), o.x, 2.7 * o.rig.s, o.z, 'talk'); } }
+    else if (d < 10 && !o.zhuye && !o.medic) { o.zhuye = p; o.post = null; o.sentado = false; o.salta = false; o.entrar = null; o.rig.body.position.y = 0; if (Math.random() < 0.3) pop(pick(Z_GRITOS), o.x, 2.7 * o.rig.s, o.z, 'talk'); }
+  }
+  q.presa = pr; q.sx = sx; q.sz = sz;
+  if (Math.hypot(p.x - q.ux, p.z - q.uz) < 0.06) { if (++q.quieto > 7) { q.quieto = 0; q.s = -q.s; } } else q.quieto = 0;   // trabado un par de segundos: prueba para el otro lado
+  q.ux = p.x; q.uz = p.z;
+}
+function zombiRumbo(p, gx, gz, libre) {   // hacia dónde camina: derecho si ve el lugar; si no, por las calles (a lo largo de la suya hasta la esquina y ahí dobla)
+  const ex = gx - p.x, ez = gz - p.z, d = Math.hypot(ex, ez) || 1, q = p.zombi;
+  if (libre || d < 7 || p.nivel || enSierra(p.x, p.z) || fuera(p.x, p.z, 0)) return [ex / d, ez / d];
+  const ox = p.x - nearest(p.x), oz = p.z - nearest(p.z), enV = Math.abs(ox) < HALF, enH = Math.abs(oz) < HALF;
+  if (enV && enH) { if (!q.enInt) { q.enInt = true; q.eje = Math.abs(ex) > Math.abs(ez) ? 'x' : 'z'; q.s = Math.sign(q.eje === 'x' ? ex : ez) || 1; } }
+  else {   // en mitad de una cuadra: elige para qué lado ir y lo mantiene hasta la esquina (si no, duda en el lugar)
+    const e = enV ? 'z' : enH ? 'x' : null; if (!e) return [ex / d, ez / d];
+    if (q.enInt || q.eje !== e || !q.s) { q.eje = e; const de = e === 'z' ? ez : ex, v = e === 'z' ? p.z : p.x; q.s = Math.abs(de) > HALF ? Math.sign(de) : (Math.sign(nearest(v) - v) || 1); }
+    q.enInt = false;
+  }
+  return q.eje === 'z' ? [Math.abs(ox) > 7 ? clamp(-ox * 0.02, -0.2, 0.2) : 0, q.s] : [q.s, Math.abs(oz) > 7 ? clamp(-oz * 0.02, -0.2, 0.2) : 0];
+}
+function zombiPed(p, dt, dist, tx, tz) {   // un zombie de pie (lo llama updatePeds en lugar de la lógica de peatón)
+  const r = p.rig, q = p.zombi; q.ph += dt;
+  if (q.sube > 0) {   // un mordido que se levanta
+    q.sube -= dt; const k = Math.max(0, q.sube / 1.3); r.body.rotation.set((PI / 2) * k, 0, 0); r.body.position.y = 0.14 * k * r.s;
+    r.armL.rotation.set(-1.4, 0, 0.2); r.armR.rotation.set(-1.6, 0, -0.2); r.legL.rotation.x = r.legR.rotation.x = 0; return;
+  }
+  q.zT -= dt; if (q.zT <= 0) { q.zT = rand(0.2, 0.32); zombiMira(p, dist); }
+  if (q.presa && !vivoNPC(q.presa)) q.presa = null;
+  const pr = q.presa, car = player.car && cars.indexOf(player.car) >= 0 ? player.car : null;
+  let gx, gz, v = p.speed * (faseCiclo === 'noche' ? 1.12 : 1), libre = false, obj = 0;   // obj: 1 = el jugador, 2 = un sobreviviente
+  if (pr) { gx = pr.x; gz = pr.z; libre = true; obj = 2; }
+  else if (q.ve) { gx = player.x; gz = player.z; libre = q.los || dist < 9; obj = 1; }
+  else if (q.sabe > 0) { q.sabe -= dt; gx = q.lx; gz = q.lz; if (Math.hypot(gx - p.x, gz - p.z) < 2) q.sabe = 0; v *= 0.8; }
+  else { gx = p.x + p.dx * 20; gz = p.z + p.dz * 20; v = Math.min(v, 1.6) * 0.5; libre = true; if (Math.random() < dt * 0.05) { p.dx = -p.dx; p.dz = -p.dz; } }
+  const [ux, uz] = zombiRumbo(p, gx, gz, libre), od = Math.hypot(gx - p.x, gz - p.z);
+  let paso = v * dt, pega = false;
+  if (obj === 1) { const lim = car ? car.hl + 0.75 : 1.1; if (od < lim) { paso = 0; pega = true; } else paso = Math.min(paso, od - lim + 0.02); }
+  else if (obj === 2) { if (od < 1.25) { paso = 0; pega = true; } }
+  const x0 = p.x, z0 = p.z;
+  p.x += ux * paso + q.sx * dt * 2.2; p.z += uz * paso + q.sz * dt * 2.2;
+  clampWalk(p); nivelEntidad(p, 0.4);   // también suben y caminan por la autopista (barandas y rampas, igual que el jugador)
+  if (!obj && !(q.sabe > 0) && paso > 0 && Math.hypot(p.x - x0, p.z - z0) < paso * 0.25) { p.dx = -p.dx; p.dz = -p.dz; }   // se topó con algo: da la vuelta
+  const anda = paso > 0.0005;
+  if (anda) p.phase += dt * (2.6 + v * 1.7);
+  walkPose(r, p.phase, anda ? (q.tipo === 'corredor' ? 0.85 : 0.5) : 0.04);
+  if (q.tipo !== 'corredor') r.legR.rotation.x *= 0.4;   // rengo
+  const bal = Math.sin(q.ph * 1.9) * 0.12;
+  r.armL.rotation.set(-1.32 + bal, 0, 0.14); r.armR.rotation.set(-1.52 - bal, 0, -0.12);
+  r.body.rotation.set(q.tipo === 'corredor' ? 0.4 : 0.2, Math.sin(q.ph * 1.3) * 0.13, Math.sin(p.phase) * 0.07);
+  r.g.rotation.y = faceTo(ux, uz);
+  if (pega && p.cd <= 0) {
+    if (obj === 2) {   // muerde a un sobreviviente: si lo baja, a los pocos segundos se levanta como zombie
+      p.cd = rand(0.8, 1.2); pr.hp -= p.dmg; r.body.rotation.x = 0.55; pop('¡ÑAM!', pr.x, 2.4, pr.z); pr.flashT = 0.15; flash(pr.rig, true);
+      if (pr.hp <= 0) { const d = od || 1; knockOut(pr, 1.5, (pr.x - p.x) / d, (pr.z - p.z) / d, false); pr.infect = rand(4, 7); q.presa = null; }
+    } else if (car) {   // le pega al auto donde vas
+      p.cd = rand(0.6, 1); r.armL.rotation.x = r.armR.rotation.x = -2.5; sfx('clank'); shake = Math.max(shake, 0.12); burst(p.x + ux * 0.6, 1.3, p.z + uz * 0.6, 0xb8a99a, 2, 1.2);
+      damageCar(car, Z_TIPO[q.tipo].auto, false); if (Math.abs(car.speed) > 2) car.speed *= 0.9;
+    } else if (!player.futbol && mismaAltura(p, player)) { p.state = 'atk'; p.t = 0; p.hitDone = false; }
+  }
+  q.gT -= dt;
+  if (q.gT <= 0) { q.gT = rand(5, 12); if (dist < 26) pop(pick(Z_GRU), p.x, 2.7 * r.s, p.z); }
+}
+function zombiHuir(p, dt) {   // un sobreviviente sin arma escapa del zombie que tiene cerca
+  const z = p.zhuye, r = p.rig;
+  if (!vivoNPC(z)) { p.zhuye = null; return false; }
+  const ex = p.x - z.x, ez = p.z - z.z, d = Math.hypot(ex, ez) || 1;
+  if (d > 24) { p.zhuye = null; r.body.rotation.x = 0; return false; }
+  let ux = ex / d, uz = ez / d;
+  if (!enSierra(p.x, p.z)) { const ox = p.x - nearest(p.x), oz = p.z - nearest(p.z), enV = Math.abs(ox) < HALF, enH = Math.abs(oz) < HALF; if (enV && !enH) { ux = 0; uz = Math.sign(ez) || 1; } else if (enH && !enV) { uz = 0; ux = Math.sign(ex) || 1; } }
+  if (p.zfrio == null) p.zfrio = Math.random() < 0.3;   // algunos se quedan duros del miedo
+  if (p.zfrio && d < 9) { walkPose(r, 0, 0); r.armL.rotation.set(-2.8, 0, 0.3); r.armR.rotation.set(-2.8, 0, -0.3); r.body.rotation.x = -0.12; r.g.rotation.y = faceTo(-ux, -uz); if (Math.random() < dt * 0.25) pop(pick(Z_GRITOS), p.x, 2.7 * r.s, p.z, 'talk'); return true; }
+  const st = 3.2 * dt; p.x += ux * st; p.z += uz * st; clampWalk(p);
+  p.phase += dt * 12; walkPose(r, p.phase, 0.9); r.body.rotation.x = 0.18;
+  r.armL.rotation.set(-2.6 + Math.sin(p.phase) * 0.3, 0, 0.35); r.armR.rotation.set(-2.6 - Math.sin(p.phase) * 0.3, 0, -0.35);
+  r.g.rotation.y = faceTo(ux, uz); p.dx = Math.abs(ux) > Math.abs(uz) ? Math.sign(ux) : 0; p.dz = p.dx ? 0 : (Math.sign(uz) || 1);
+  if (Math.random() < dt * 0.12) pop(pick(Z_GRITOS), p.x, 2.7 * r.s, p.z, 'talk');
+  return true;
+}
+function zombiAguanta(p, fx, fz) {   // dentro de knockOut: los zombies duros aguantan varios golpes mortales (tiros, atropellos); devuelve true si sigue de pie
+  const q = p.zombi;
+  if (q.arm > 0 && !q.sube) { q.arm--; p.flashT = 0.14; flash(p.rig, true); p.state = 'hit'; p.t = 0.22; p.kbx = fx * 2.2; p.kbz = fz * 2.2; pop(pick(['¡AGUANTA!', '¡SIGUE DE PIE!', '¡DALE OTRA!']), p.x, 2.9 * p.rig.s, p.z); return true; }
+  if (q.tipo === 'poli') dropPickup(Math.random() < 0.45 ? 'pistola' : 'balas', p.x + rand(-0.6, 0.6), p.z + rand(-0.6, 0.6));
+  else if (Math.random() < (q.tipo === 'gordo' ? 0.6 : 0.07)) dropPickup('balas', p.x + rand(-0.6, 0.6), p.z + rand(-0.6, 0.6));
+  q.sube = 0; p.rig.body.rotation.set(0, 0, 0);
+  return false;
+}
+function zombiCaido(p, i, dt) {   // en el piso: el zombie desaparece al rato; el mordido se levanta convertido. Devuelve true si sacó al peatón de la lista
+  if (p.zombi) {
+    if (p.koT > 8) { const k = Math.max(0.02, 1 - (p.koT - 8) / 1.4); p.rig.g.scale.setScalar(k); if (p.koT > 9.4) { removePed(i); return true; } }
+    return false;
+  }
+  if (!(p.infect > 0) || !zombi || state !== 'play') return false;
+  p.infect -= dt;
+  if (p.infect < 1.5) { const t = p.infect * 30; p.rig.armL.rotation.z = 0.5 + Math.sin(t) * 0.3; p.rig.armR.rotation.z = -0.5 - Math.sin(t * 1.3) * 0.3; p.rig.legL.rotation.x = Math.sin(t) * 0.25; }
+  if (p.infect > 0) return false;
+  const x = p.x, z = p.z, o = p.rig.o, th = p.rig.g.rotation.y, cerca = Math.hypot(x - player.x, z - player.z) < 30;
+  removePed(i);
+  const n = makeZombi(o && o.wide > 1.2 ? 'gordo' : 'comun', x, z, o && !o.zt ? o : null); n.zombi.sube = 1.3; n.rig.g.rotation.y = th; n.rig.body.rotation.x = PI / 2;
+  if (cerca) { pop('¡SE CONVIRTIÓ!', x, 2.6, z, 'ko'); if (ac && settings.sound) tone('sawtooth', 90, 45, 0.5, 0.12); }
+  return true;
+}
+function zombiAuto() {   // autos abandonados en medio de la calle (algunos, quemados)
+  if (cars.filter(c => c.tirado).length >= 4) return;
+  const [fx, fz] = DIRS[player.h], d = rand(34, 52) * (Math.random() < 0.7 ? 1 : -1), lat = rand(-ROAD + 1.4, ROAD - 1.4);
+  const x = fx === 0 ? nearest(player.x) + lat : player.x + fx * d, z = fx === 0 ? player.z + fz * d : nearest(player.z) + lat;
+  if (fuera(x, z, 4) || onHwy(x, z) || solidAt(x, z) || (VIA.listo && viaDist(x, z) < 6)) return;
+  for (const c of cars) if (Math.hypot(c.x - x, c.z - z) < 7) return;
+  const c = makeCar(x, z, rand(0, PI * 2), 'parked'); c.tirado = true;
+  if (Math.random() < 0.3) { c.wreck = true; c.hp = 0; c.g.traverse(o => { if (o.isMesh && o.material !== shadowMat) o.material = wreckMat; }); }
+  else c.hp = c.maxHp * rand(0.45, 1);
+}
+function zombiNet(zb) {   // CBM, invitado: copia del anfitrión si la partida es de zombies y por qué noche va
+  if (!zb) { if (zombi) { zombi = false; koLbl.textContent = 'Desmayados'; aplicarCielo(); } return; }
+  if (!zombi) { zombi = true; koLbl.textContent = 'Zombies'; faseCiclo = ''; aplicarCielo(); }
+  const f = zb[2] < 0.5 ? 'dia' : zb[2] < 0.6 ? 'tarde' : zb[2] < 0.9 ? 'noche' : 'alba';
+  if (f !== faseCiclo && state === 'play') {
+    showZone(f === 'noche' ? 'NOCHE ' + zb[0] + ' · AGUANTEN HASTA EL AMANECER' : f === 'alba' ? '¡SOBREVIVIERON LA NOCHE ' + zb[0] + '! +$' + 300 * zb[0] : f === 'tarde' ? 'SE VIENE LA NOCHE ' + (zb[0] + 1) + ' · BUSQUEN BALAS' : 'CIUDAD INFECTADA · DÍA ' + (zb[1] + 1));
+    if (f === 'alba') { addMoney(300 * zb[0]); sfx('cash'); if (player.hp < player.maxHp) { player.hp = Math.min(player.maxHp, player.hp + 3); drawHearts(); } }
+  }
+  Z.noche = zb[0]; Z.hechas = zb[1]; reloj = zb[2]; faseCiclo = f;
+}
+let zHud = null, zHudTxt = '';
+function zombiHud() {
+  if (!zHud) { zHud = document.createElement('div'); zHud.id = 'zHud'; zHud.style.cssText = 'position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:6;pointer-events:none;font-family:var(--display);font-size:13px;letter-spacing:.04em;padding:5px 12px;border-radius:999px;border:3px solid #16210f;white-space:nowrap;box-shadow:0 3px 0 #16210f'; document.body.appendChild(zHud); }
+  const ver = zombi && (state === 'play' || state === 'inside');
+  if (zHud.hidden === ver) zHud.hidden = !ver;
+  if (!ver) return;
+  if (netInv()) Z.vivos = peds.filter(p => p.state !== 'ko' && p.rig.o && p.rig.o.zt).length;
+  const f = faseCiclo, resta = f === 'dia' ? (0.5 - reloj) / 0.5 * Z_DIA : f === 'tarde' ? (0.6 - reloj) / 0.1 * Z_TARDE : f === 'noche' ? (0.9 - reloj) / 0.3 * Z_NOCHE : (1 - reloj) / 0.1 * Z_ALBA;
+  const s = Math.max(0, Math.ceil(resta)), mm = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+  const txt = f === 'noche' ? 'NOCHE ' + Z.noche + ' · AMANECE EN ' + mm + ' · ' + Z.vivos + ' CERCA' : f === 'alba' ? 'AMANECE · NOCHE ' + Z.noche + ' SUPERADA' : f === 'tarde' ? 'SE VIENE LA NOCHE ' + (Z.noche + 1) + ' · ' + mm : 'DÍA ' + (Z.hechas + 1) + ' · ANOCHECE EN ' + mm;
+  if (txt !== zHudTxt) { zHudTxt = txt; zHud.textContent = txt; const n = f === 'noche' || f === 'tarde'; zHud.style.background = n ? '#b3261e' : '#c9e265'; zHud.style.color = n ? '#fff6e0' : '#16210f'; }
+}
+function zombiReloj(dt) {   // el reloj del modo: día → atardecer → noche → amanecer (solo corre en la calle: adentro de un local el tiempo no pasa)
+  if (state === 'play') {
+    const dur = reloj < 0.5 ? Z_DIA / 0.5 : reloj < 0.6 ? Z_TARDE / 0.1 : reloj < 0.9 ? Z_NOCHE / 0.3 : Z_ALBA / 0.1;
+    reloj = (reloj + dt / dur) % 1;
+  }
+  let k = reloj < 0.5 ? 0 : reloj < 0.6 ? (reloj - 0.5) / 0.1 : reloj < 0.9 ? 1 : 1 - (reloj - 0.9) / 0.1; k = k * k * (3 - 2 * k);
+  if (Math.abs(k - nocheK) > 0.003 || (k === 0) !== (nocheK === 0)) { nocheK = k; aplicarCielo(); }
+  const f = reloj < 0.5 ? 'dia' : reloj < 0.6 ? 'tarde' : reloj < 0.9 ? 'noche' : 'alba';
+  if (f === faseCiclo) return;
+  faseCiclo = f; if (state !== 'play') return;
+  if (f === 'tarde') { showZone('SE VIENE LA NOCHE ' + (Z.noche + 1) + ' · BUSCÁ BALAS Y UN BUEN LUGAR'); if (ac && settings.sound) tone('sine', 196, 98, 1.2, 0.2); }
+  else if (f === 'noche') { Z.noche++; showZone('NOCHE ' + Z.noche + ' · AGUANTÁ HASTA EL AMANECER'); if (ac && settings.sound) { tone('sawtooth', 110, 55, 1.4, 0.2); tone('sawtooth', 82, 41, 1.6, 0.16, 0.25); } zombiRuido(player.x, player.z, 80); }
+  else if (f === 'alba') {
+    Z.hechas = Z.noche; const premio = 300 * Z.noche; showZone('¡SOBREVIVISTE LA NOCHE ' + Z.noche + '! +$' + premio);
+    addMoney(premio); sfx('cash'); if (player.hp < player.maxHp) { player.hp = Math.min(player.maxHp, player.hp + 3); drawHearts(); }
+    if (Z.hechas > Z.best) { Z.best = Z.hechas; try { localStorage.setItem(Z_CLAVE, Z.best); } catch (e) {} }
+  } else showZone('DÍA ' + (Z.hechas + 1) + ' · HAY MENOS EN LA CALLE: ARMATE');
+}
+function zombiUpdate(dt) {   // por cuadro, con la partida andando: hace aparecer zombies, sobrevivientes y autos tirados
+  let vivos = 0, sob = 0, cerca = 99;
+  for (const p of peds) { if (p.state === 'ko') continue; if (p.zombi) { vivos++; const d = Math.hypot(p.x - player.x, p.z - player.z); if (d < cerca) cerca = d; } else if (!p.net) sob++; }
+  Z.vivos = vivos; Z.cerca = cerca;
+  const n = Math.max(1, Z.noche), max = DESKTOP ? 46 : 30, f = faseCiclo;
+  const tope = f === 'noche' ? Math.min(max, 18 + 7 * n) : f === 'dia' ? Math.min(18, 8 + 2 * n) : Math.min(24, 12 + 3 * n);
+  Z.spT -= dt;
+  if (Z.spT <= 0) { if (vivos < tope) zombiNace(); Z.spT = f === 'noche' ? Math.max(0.22, 0.85 - 0.1 * n) : f === 'dia' ? rand(1.6, 3) : 0.8; }
+  Z.supT -= dt;
+  if (Z.supT <= 0) { Z.supT = rand(9, 16); if (sob < (f === 'noche' ? 2 : 4)) zombiSobreviviente(); }
+  Z.autoT -= dt; if (Z.autoT <= 0) { Z.autoT = rand(2, 4); zombiAuto(); }
+  Z.gruT -= dt;
+  if (Z.gruT <= 0) { Z.gruT = rand(1.6, 3.6); if (cerca < 28 && ac && settings.sound) { const v = 0.16 * (1 - cerca / 30), f0 = rand(62, 96); tone('sawtooth', f0, f0 * rand(0.55, 0.8), rand(0.5, 0.9), v); noise(260, 0.5, v * 0.6); } }
+}
+function zombiEmpezar() {   // al arrancar una partida del modo
+  Object.assign(Z, { noche: 0, hechas: 0, t: 0, spT: 0.5, supT: 5, gruT: 2, autoT: 0.5, vivos: 0, cerca: 99 });
+  reloj = 0.2; faseCiclo = 'dia'; nocheK = 0; aplicarCielo();
+  for (let k = 0; k < 7; k++) { const s = zombiLugar(22, 44); if (s) makeZombi(k < 6 ? 'comun' : 'poli', s.x, s.z); }
+  for (let k = 0; k < 4; k++) zombiAuto();
+  if (player.gun) { player.gun.reserve = Math.max(player.gun.reserve, GUNS[player.gun.key].ammo * 4); updateShootBtn(); }   // arrancás con 4 cargadores de más
+  setTimeout(() => { if (zombi && state === 'play') showZone('CIUDAD INFECTADA · AGUANTÁ TODAS LAS NOCHES QUE PUEDAS'); }, 700);
+}
+
 function updatePeds(dt) {
   for (let i = peds.length - 1; i >= 0; i--) {
     const p = peds[i], r = p.rig;
@@ -11751,12 +12032,15 @@ function updatePeds(dt) {
       r.legL.rotation.x = 0.15 * k; r.legR.rotation.x = -0.1 * k;
       const decay = Math.pow(0.02, dt); p.x += p.kbx * dt; p.z += p.kbz * dt; p.kbx *= decay; p.kbz *= decay;
       clampWalk(p);
-      if (p.stars) { p.stars.visible = k >= 1; p.stars.rotation.y += dt * 5; }
+      if (p.stars) { p.stars.visible = k >= 1 && !p.zombi; p.stars.rotation.y += dt * 5; }
+      if ((p.zombi || p.infect > 0) && zombiCaido(p, i, dt)) continue;
     } else if (state === 'play') {
       p.cd -= dt;
       if ((p.salta || p.banda) && (p.angry || p.scared > 0 || !p.post || p.state !== 'walk')) { p.salta = false; p.banda = null; r.body.position.y = 0; }
       if (p.sentado && (p.angry || p.scared > 0 || !p.post || p.state !== 'walk')) { p.sentado = false; p.post = null; r.body.position.y = 0; r.legL.rotation.x = r.legR.rotation.x = 0; }   // se levanta de la mesa
-      if (p.state === 'hit') {
+      if (p.zombi && p.state === 'walk') zombiPed(p, dt, dist, tx, tz);
+      else if (p.zhuye && p.state === 'walk' && !p.foe && zombiHuir(p, dt)) { /* escapa de un zombie */ }
+      else if (p.state === 'hit') {
         p.t -= dt; const decay = Math.pow(0.01, dt);
         p.x += p.kbx * dt; p.z += p.kbz * dt; p.kbx *= decay; p.kbz *= decay;
         r.body.rotation.x = 0.45 * Math.min(1, p.t / 0.15 + 0.3);
@@ -11773,6 +12057,7 @@ function updatePeds(dt) {
           if (dist < 1.7 && mismaAltura(p, player)) hurtPlayer(p.dmg + (p.weapon ? 1 : 0));
         }
         if (p.t >= 0.6) { p.state = 'walk'; p.cd = rand(0.9, 1.5) * (p.tough ? 1.2 : 1); r.body.rotation.y = 0; }
+        if (p.zombi && p.hitDone && p.t < 0.5) r.body.rotation.x = 0.6;
       } else if (p.radio > 0) {
         radioPed(p, dt);
       } else if (p.phone > 0) {
@@ -11875,7 +12160,7 @@ function updatePeds(dt) {
         r.g.rotation.y = faceTo(mx, mz);
       }
     }
-    r.g.position.set(p.x, hgt(p.x, p.z) + hRampa(p.x, p.z) + (p.sk ? p.sk.y : 0), p.z);
+    r.g.position.set(p.x, p.nivel ? p.y : hgt(p.x, p.z) + hRampa(p.x, p.z) + (p.sk ? p.sk.y : 0), p.z);
     if (dist > 75) removePed(i);
   }
   netFocoFin();
@@ -11888,7 +12173,7 @@ function updateWorld(dt) {
   updateGroundHeights(); updateCoast(dt); updateSierraChunks();
   { const x0 = Math.max(player.x - GL / 2, XW - HALF), x1 = Math.min(player.x + GL / 2, XE + HALF), w = Math.max(0.01, x1 - x0);   // la autopista termina en las costas
     hwyEW.scale.x = w / GL; hwyEW.position.x = (x0 + x1) / 2; hwyEW.material.map.repeat.x = w / 12; hwyEW.material.map.offset.x = (((x0 / 12) % 1) + 1) % 1; }
-  const fogN = player.air ? 55 : settings.horizonte ? 46 : 30, fogF = player.air ? 150 : settings.horizonte ? 140 : 85;   // see further from the sky
+  const fogN = player.air ? 55 : zombi ? 14 + 10 * (1 - nocheK) : settings.horizonte ? 46 : 30, fogF = player.air ? 150 : zombi ? 50 + 24 * (1 - nocheK) : settings.horizonte ? 140 : 85;   // see further from the sky
   scene.fog.near += (fogN - scene.fog.near) * Math.min(1, dt * 2); scene.fog.far += (fogF - scene.fog.far) * Math.min(1, dt * 2);
   for (const s of spinners) s.rotation.y += dt * 2;
   for (const k of pickups) { k.t += dt; k.holder.position.y = (TABLA[k.key] ? 0.12 : 0.3) + Math.sin(k.t * 3) * 0.08; k.holder.rotation.y += dt * 1.5; }
@@ -12469,7 +12754,7 @@ function crearSala() {
   if (net.on) { netOv.hidden = false; return; }
   const L = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let code = ''; for (let i = 0; i < 5; i++) code += L[(Math.random() * L.length) | 0];
   net.on = true; net.host = true; net.code = code;
-  netLink.value = location.origin + location.pathname + '?sala=' + code + (NET_LOCAL ? '&local' : ''); netLink.hidden = false; netCopy.hidden = false; netGo.hidden = false;
+  netLink.value = location.origin + location.pathname + '?sala=' + code + (NET_LOCAL ? '&local' : ''); netLink.hidden = false; netCopy.hidden = false; netGo.hidden = false; document.getElementById('netGoZ').hidden = false;
   netCartel('Armando la sala…'); netOv.hidden = false; netAbrir();
 }
 function unirseSala() {
@@ -12751,11 +13036,11 @@ const RIG_BASE = { shirt: 0x8a8f9a, skin: 0xd9a27a, pants: 0x2b2838, hair: 0x3a2
 /* --- anfitrión: manda el mundo --- */
 function netPosePed(p) {
   const r = p.rig, b = r.body;
-  return [p.nid, n2(p.x), n2(p.z), n2(r.g.rotation.y), n2(b.position.y), n2(b.rotation.x), n2(b.rotation.y), n2(r.armL.rotation.x), n2(r.armL.rotation.z), n2(r.armR.rotation.x), n2(r.armR.rotation.z), n2(r.legL.rotation.x), n2(r.legR.rotation.x), (p.state === 'ko' ? 1 : 0) | (r.g.visible ? 2 : 0), trucoN(p.sk)];
+  return [p.nid, n2(p.x), n2(p.z), n2(r.g.rotation.y), n2(b.position.y), n2(b.rotation.x), n2(b.rotation.y), n2(r.armL.rotation.x), n2(r.armL.rotation.z), n2(r.armR.rotation.x), n2(r.armR.rotation.z), n2(r.legL.rotation.x), n2(r.legR.rotation.x), (p.state === 'ko' ? 1 : 0) | (r.g.visible ? 2 : 0), trucoN(p.sk), p.nivel ? n2(p.y) : 0];
 }
 function netMundoEnviar() {
   const gx = otro.s ? otro.s.x : otro.x, gz = otro.s ? otro.s.z : otro.z;
-  const m = { t: 'w', p: [], q: [], c: [], cq: [], k: [], w: [wanted.level, wanted.seen ? 1 : 0, Math.ceil(wanted.unseen), n2(wanted.pending)], nk: n3(nocheK), tr: trenes.map(t => [n2(t.s), n2(t.v), n2(Math.max(0, t.wait)), t.next, t.en === null ? -1 : t.en]) };
+  const m = { t: 'w', p: [], q: [], c: [], cq: [], k: [], w: [wanted.level, wanted.seen ? 1 : 0, Math.ceil(wanted.unseen), n2(wanted.pending)], nk: n3(nocheK), zb: zombi ? [Z.noche, Z.hechas, n3(reloj)] : 0, tr: trenes.map(t => [n2(t.s), n2(t.v), n2(Math.max(0, t.wait)), t.next, t.en === null ? -1 : t.en]) };
   let pd = null, cd = null; const sp = new Map(), sc = new Map();
   for (const p of peds) {
     if (Math.hypot(p.x - gx, p.z - gz) > 95) continue;
@@ -12851,7 +13136,8 @@ function netPedPup(p, dt) {
   }
   L(b.position, 'y', t[4]); L(b.rotation, 'x', t[5]); L(b.rotation, 'y', t[6]); L(r.armL.rotation, 'x', t[7]); L(r.armL.rotation, 'z', t[8]); L(r.armR.rotation, 'x', t[9]); L(r.armR.rotation, 'z', t[10]); L(r.legL.rotation, 'x', t[11]); L(r.legR.rotation, 'x', t[12]);
   p.state = (t[13] & 1) || (p.koLocal && performance.now() - p.koLocal < 700) ? 'ko' : 'walk'; r.g.visible = !!(t[13] & 2);
-  r.g.position.set(p.x, hgt(p.x, p.z) + hRampa(p.x, p.z), p.z);
+  p.nivel = t[15] > 0 ? 1 : 0; p.y = t[15] || 0;   // zombies arriba de la autopista
+  r.g.position.set(p.x, p.nivel ? p.y : hgt(p.x, p.z) + hRampa(p.x, p.z), p.z);
 }
 function netRomper(c) {
   c.wreck = true; c.hp = 0; if (c.g.userData.bar) { for (const b of c.g.userData.bar) b.visible = false; c.g.userData.bar = null; }
@@ -12921,7 +13207,7 @@ function netMundo(m) {
       else if (wanted.level === 0 && antes > 0 && state === 'play') showZone('¡LOS PERDIERON!');
     }
   }
-  if (typeof m.nk === 'number') net.nk = m.nk; if (Array.isArray(m.tr)) trenNet(m.tr);
+  if (typeof m.nk === 'number') net.nk = m.nk; zombiNet(m.zb); if (Array.isArray(m.tr)) trenNet(m.tr);
 }
 function netDeAnfitrion(m) {
   if (m.t === 'av') { netAviones(m); return; }
@@ -12966,9 +13252,10 @@ function netLimpiar(todo) {   // saca los títeres (al entrar a una sala o al co
 document.getElementById('netBtn').addEventListener('click', () => { initAudio(); if (sala) unirseSala(); else crearSala(); });
 document.getElementById('netX').addEventListener('click', () => { netOv.hidden = true; });
 netGo.addEventListener('click', () => { netOv.hidden = true; netChipTxt(net.ok ? 'SALA ' + net.code + ' · JUGADOR 2 CONECTADO' : 'SALA ' + net.code + ' · ESPERANDO AL OTRO'); if (state === 'menu' || state === 'over') startGame(); });
+document.getElementById('netGoZ').addEventListener('click', () => { netOv.hidden = true; netChipTxt(net.ok ? 'SALA ' + net.code + ' · JUGADOR 2 CONECTADO' : 'SALA ' + net.code + ' · ESPERANDO AL OTRO'); startGame(true); });
 netCopy.addEventListener('click', () => { netLink.select(); const ok = () => { netCopy.textContent = '¡COPIADO!'; setTimeout(() => { netCopy.textContent = 'COPIAR EL LINK'; }, 1500); }; if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(netLink.value).then(ok, () => { try { document.execCommand('copy'); ok(); } catch (e) {} }); else { try { document.execCommand('copy'); ok(); } catch (e) {} } });
 window.addEventListener('pagehide', () => { netEnviar({ t: 'chau' }); });
-if (sala) { document.getElementById('play').textContent = 'UNIRME A LA PARTIDA ' + sala; document.getElementById('netBtn').hidden = true; }
+if (sala) { document.getElementById('play').textContent = 'UNIRME A LA PARTIDA ' + sala; document.getElementById('netBtn').hidden = true; document.getElementById('playZ').hidden = true; }
 
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
@@ -12980,22 +13267,26 @@ function frame(now) {
     spawnT -= dt;
     const alive = peds.filter(p => p.state !== 'ko').length;
     const busy = curZone === 'paseo';
+    if (zombi) { if (!inv) { netFocoAzar(); zombiUpdate(dt); netFocoFin(); } }   // modo zombies: los zombies aparecen alrededor de uno u otro jugador
+    else {
     if (!inv && spawnT <= 0) netFocoAzar();   // de a dos y separados: la mitad de las veces la gente aparece cerca del otro
     if (!inv && spawnT <= 0 && (sep ? peds.filter(p => p.state !== 'ko' && Math.hypot(p.x - player.x, p.z - player.z) < 70).length : alive) < (busy ? 36 : 24) * (1 - 0.35 * nocheK)) { if (enSierra(player.x, player.z)) spawnAldeanos(); else if (Math.random() < 0.16) spawnChat(); else spawnPed(); spawnT = Math.max(0.6, 1.6 - elapsed * 0.01) * rand(0.7, 1.3) * (busy ? 0.3 : 1) * (sep ? 0.5 : 1); }
     netFocoFin();   // más gente en la calle
-    if (!inv) { updateTerrazas(); updateFerias(dt); updateVidaPlazas(dt); updateRecitales(dt); updateRefuerzosCalle(dt); updateCallejones(); updateAmbienteLocales(dt); updateBuses(dt); updatePatios(dt); updateObras(dt); }
+    }
+    if (!inv && !zombi) { updateTerrazas(); updateFerias(dt); updateVidaPlazas(dt); updateRecitales(dt); updateRefuerzosCalle(dt); updateCallejones(); updateAmbienteLocales(dt); updateBuses(dt); updatePatios(dt); updateObras(dt); }
     itemT -= dt * (player.walking ? 1 : 0.3);
     if (!inv && itemT <= 0 && pickups.length < 4) { spawnPickup(); itemT = rand(9, 16); }
     const zt = zonaDe(player.x, player.z), turfNow = zt ? zt[0] : null;
-    if (turfNow !== curTurf) { curTurf = turfNow; if (turfNow && !race && settings.gangs) showZone('TERRITORIO DE ' + GANGS[turfNow].name + ' · ' + ACTITUD_TXT[actitud(turfNow)]); }
-    const zn = placeName(); if (zn !== curZone) { curZone = zn; if (!race) showZone(ZONE_NAMES[zn]); if (zn === 'paseo' && !inv) for (let k = 0; k < 8; k++) spawnPed(); }
+    if (turfNow !== curTurf) { curTurf = turfNow; if (turfNow && !race && settings.gangs && !zombi) showZone('TERRITORIO DE ' + GANGS[turfNow].name + ' · ' + ACTITUD_TXT[actitud(turfNow)]); }
+    const zn = placeName(); if (zn !== curZone) { curZone = zn; if (!race) showZone(ZONE_NAMES[zn]); if (zn === 'paseo' && !inv && !zombi) for (let k = 0; k < 8; k++) spawnPed(); }
     carT -= dt;
     if (carT <= 0 && !inv) {
       netFocoAzar();
       const cerca = sep ? cars.filter(c => Math.hypot(c.x - player.x, c.z - player.z) < 110) : cars;
       const moving = cerca.filter(c => c.state !== 'parked' && c.state !== 'player' && c.state !== 'otro').length, parked = cerca.length - moving;
       const tope = (DESKTOP ? 10 : 7) * (curZone === 'paseo' || curZone === 'casitas' ? 0.45 : 1);   // más tránsito (en el celular, menos, para que no se trabe)
-      if (player.nivel && cars.filter(c => c.state === 'au').length < 4) spawnAutoAU();
+      if (zombi) { /* sin tránsito */ }
+      else if (player.nivel && cars.filter(c => c.state === 'au').length < 4) spawnAutoAU();
       else if (moving < tope) spawnCar(false);
       if (parked < (DESKTOP ? 11 : 7) && Math.random() < 0.6) spawnCar(true);   // con la calle ancha hay lugar: más autos estacionados contra el cordón
       netFocoFin(); carT = rand(0.8, 1.6) * (sep ? 0.5 : 1);
@@ -13010,11 +13301,11 @@ function frame(now) {
   carHintT -= dt; pasHintT -= dt;
   if (state === 'play' || state === 'menu' || state === 'over') {
     updateTren(dt); animJuegos(dt); updatePlayer(dt); updateFutbol(dt); updatePeds(dt); animObras(dt); animCamping(dt); updateCars(dt); updateProps(dt); updateDebris(dt); updateBullets(dt); updateExplosivos(dt); updateAir(dt);
-    if (state === 'play' && !inv) { updateGangs(dt); updatePolice(dt); updateHeli(dt); }
-    if (!inv) { maybeChallenge(dt); updateChallenge(dt); updateRace(dt); }
-    if (state === 'play' && !inv) { updateJob(dt); drawJob(); updateMedics(dt); updateIncidentes(dt); updateMision(dt); drawMision(); }
+    if (state === 'play' && !inv && !zombi) { updateGangs(dt); updatePolice(dt); updateHeli(dt); }
+    if (!inv) { if (!zombi) maybeChallenge(dt); updateChallenge(dt); updateRace(dt); }
+    if (state === 'play' && !inv) { updateJob(dt); drawJob(); if (!zombi) { updateMedics(dt); updateIncidentes(dt); } updateMision(dt); drawMision(); }
   } else netMundoSigue(dt);
-  updateWorld(dt);
+  updateWorld(dt); zombiHud();
   netUpdate(dt);
   drawMap();
 
@@ -13067,7 +13358,7 @@ for (let k = 0; k < 12; k++) updateBlocks();
   };
   btn.addEventListener('click', instalar); document.getElementById('instSi').addEventListener('click', instalar);
   // en el navegador del celular (no instalada), JUGAR pone pantalla completa para que acostado se vea más grande
-  document.getElementById('play').addEventListener('click', () => {
+  for (const id of ['play', 'playZ']) document.getElementById(id).addEventListener('click', () => {
     if (DESKTOP || instalada || document.fullscreenElement) return;
     const el = document.documentElement;
     if (el.requestFullscreen) el.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
