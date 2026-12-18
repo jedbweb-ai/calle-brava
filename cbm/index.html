@@ -5543,7 +5543,7 @@ function comicCarta(n, van, tot, nuevo = true) {   // la carta del cómic en la 
     '<div style="font-size:clamp(17px,4.6vw,24px);line-height:1.1;margin:6px 0;color:#ffd23c">' + COMICS[n][0] + '</div><div style="font-size:clamp(13px,3.6vw,17px);line-height:1.15">CONTRA ' + COMICS[n][1] + '</div>' +
     '<div style="font-size:13px;margin-top:10px;opacity:.9">N.º ' + (n + 1) + ' · TENÉS ' + van + ' DE ' + tot + ' · +$' + (nuevo ? COMIC_PLATA : COMIC_REPE) + '</div></div>';
   const caja = comicOv.querySelector('.tapa'), cv = comicTapa(n, 3); cv.style.cssText = 'width:100%;height:100%;display:block'; caja.appendChild(cv);
-  const im = new Image(); im.onload = () => { im.style.cssText = 'width:100%;height:100%;display:block;object-fit:cover'; caja.innerHTML = ''; caja.appendChild(im); }; im.src = 'comics/' + (n + 1) + '.jpg';   // si hay un dibujo hecho aparte para este número, va ese
+  comicOv.style.flexDirection = 'row'; const im = new Image(); im.onload = () => { im.style.cssText = 'width:100%;height:100%;display:block;object-fit:cover'; caja.innerHTML = ''; caja.appendChild(im); const r = im.naturalWidth / Math.max(1, im.naturalHeight); caja.style.aspectRatio = String(r); if (r > 1.15) { comicOv.style.flexDirection = 'column'; caja.style.width = 'min(82vw,430px)'; caja.style.transform = 'rotate(-1.5deg)'; } else if (r < 0.5) caja.style.width = 'min(24vw,120px)'; }; im.src = '../comics/' + (n + 1) + '.jpg';   // si hay un dibujo hecho aparte para este número, va ese
   comicOv.style.opacity = '1'; clearTimeout(comicOvT); comicOvT = setTimeout(() => { comicOv.style.opacity = '0'; }, 7000);
 }
 function updateComics(dt) {
