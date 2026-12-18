@@ -5644,11 +5644,13 @@ function enterCar(c) {
   if (c.maq) maqSubir(c);
   if (prestado && !c.prestado && !mision && !job) setTimeout(() => { if (player.car === c) ofrecerMision({ tipo: 'policia', car: c }); }, 900);
   setCtx(null); updateShootBtn(); sfx('door');
+  if (zombi) for (const p of peds.filter(o => o.sv && o.sv.sigue && o.state === 'walk' && (o.nivel || 0) === (c.nivel || 0) && Math.hypot(o.x - c.x, o.z - c.z) < 9).sort((a, b) => Math.hypot(a.x - c.x, a.z - c.z) - Math.hypot(b.x - c.x, b.z - c.z))) if (!svSubir(p, c)) break;   // los amigos que estaban al lado suben ya; los demás vienen corriendo
 }
 function exitCar() {
   const c = player.car; if (!c) return;
   if (race && race.phase !== 'done') endRace(false, 'Te bajaste del auto en plena picada.');
   if (challenge) declineRace();
+  svBajar(c);
   const out = unseat(c);
   c.state = 'parked'; player.car = null; player.gas = false; if (garraAro) garraAro.visible = false; input.brake = false; bF.classList.remove('on'); player.ySalto = 0;
   player.nivel = c.nivel || 0; player.y = c.y; player.rampa = c.rampa || null; player.x = out.x; player.z = out.z; clampWalk(player); nivelEntidad(player, 0.4);
@@ -11129,6 +11131,35 @@ function svPega(z, dmg, ux, uz) {
 function zombiAyuda(z) {   // bajaste un zombie: los sobrevivientes que estaban peleando cerca te lo agradecen después
   for (const o of peds) if (o.sv && o.state !== 'ko' && Math.hypot(o.x - z.x, o.z - z.z) < 15) o.sv.ayudado = true;
 }
+/* amigos en el auto: los que te siguen suben con vos (en moto uno solo, atrás; en auto uno adelante y hasta dos atrás, según CAPACIDAD) y bajan cuando bajás */
+const SV_SUBO = ['¡SUBO!', '¡ARRANCÁ, ARRANCÁ!', '¡VAMOS, VAMOS!', '¡ESPERAME QUE SUBO!', '¡DALE, PISALO!'];
+const svAmigos = () => peds.filter(o => o.sv && o.sv.sigue).length + (player.car ? (player.car.acomp || []).filter(r => r.svP).length : 0);
+const svLugar = c => !!c.driver && !c.wreck && (c.acomp || []).length + 1 < (CAPACIDAD[c.type] || 2);
+function svSubir(p, c) {
+  if (!svLugar(c)) return false;
+  const k = peds.indexOf(p); if (k < 0) return false;
+  pop(pick(SV_SUBO), p.x, 2.7 * p.rig.s, p.z, 'talk');
+  peds.splice(k, 1); scene.remove(p.rig.g);
+  if (!sentarAcomp(c, p.rig)) { scene.add(p.rig.g); peds.push(p); return false; }
+  p.rig.svP = p; sfx('door'); return true;
+}
+function svSubidas() {   // al principio de updatePeds: con el auto quieto o despacio, sube el amigo que llegó al lado
+  const c = player.car; if (!zombi || !c || state !== 'play' || Math.abs(c.speed) > 5 || !svLugar(c)) return;
+  for (let i = peds.length - 1; i >= 0; i--) {
+    const p = peds[i]; if (!p.sv || !p.sv.sigue || p.state !== 'walk' || (p.nivel || 0) !== (c.nivel || 0)) continue;
+    if (Math.hypot(p.x - c.x, p.z - c.z) < c.hl + 2.2 && !svSubir(p, c)) return;
+  }
+}
+function svBajar(c) {   // te bajaste: bajan con vos y te siguen a pie
+  if (!c.acomp || !c.acomp.some(r => r.svP)) return;
+  const antes = c.acomp.map(r => r.svP), out = bajarAcomp(c);
+  out.forEach((q, i) => {
+    const v = antes[i]; q.rig.svP = null; q.rig.body.rotation.set(0, 0, 0); if (!v) return;
+    q.sv = v.sv; q.vivoZ = true; q.mood = 'calm'; q.hp = v.hp; q.tried = true; q.sv.T = 0;
+    if (c.nivel) { q.nivel = c.nivel; q.y = c.y; }
+    clampWalk(q);
+  });
+}
 function zombiVivo(p, dt, dist) {   // devuelve true si ya lo movió; false = sigue caminando como un peatón cualquiera
   const s = p.sv, r = p.rig, armado = s.balas > 0 || !!s.melee;
   s.T -= dt; s.cd -= dt;
@@ -11141,7 +11172,7 @@ function zombiVivo(p, dt, dist) {   // devuelve true si ya lo movió; false = si
     if (s.heroe && z && !s.dijo && n >= 2) { s.dijo = true; pop(pick(SV_HEROE), p.x, 2.7 * r.s, p.z, 'talk'); }
     if (!z && s.amigo === null && dist < 10 && state === 'play' && !player.down && !player.car && mismaAltura(p, player)) {   // no queda ningún zombie: ¿amigo o no?
       if (s.ayudado || Math.random() < 0.87) {
-        s.amigo = true; s.sigue = armado && (s.ayudado || Math.random() < 0.6) && peds.filter(o => o.sv && o.sv.sigue).length < 3;
+        s.amigo = true; s.sigue = armado && (s.ayudado || Math.random() < 0.6) && svAmigos() < 3;
         pop(pick(s.ayudado ? SV_GRACIAS : s.sigue ? SV_JUNTOS : SV_HOLA), p.x, 2.7 * r.s, p.z, 'talk');
       } else {
         pop(pick(SV_MALO), p.x, 2.7 * r.s, p.z, 'talk');
@@ -11151,8 +11182,8 @@ function zombiVivo(p, dt, dist) {   // devuelve true si ya lo movió; false = si
     if (s.sigue && dist > 70) s.sigue = false;
   }
   if (s.huyeT > 0) { s.huyeT -= dt; if (p.zhuye && zombiHuir(p, dt)) return true; s.huyeT = 0; p.zhuye = null; r.body.rotation.x = 0; }
-  const z = s.z;
-  if (z && z.state !== 'ko' && armado) {
+  const z = s.z, alAuto = s.sigue && player.car && dist < 18 && svLugar(player.car);
+  if (z && z.state !== 'ko' && armado && !alAuto) {
     const ex = z.x - p.x, ez = z.z - p.z, d = Math.hypot(ex, ez) || 1, ux = ex / d, uz = ez / d;
     let v = 0, sg = 1;
     if (s.balas > 0) {
@@ -11166,7 +11197,7 @@ function zombiVivo(p, dt, dist) {   // devuelve true si ya lo movió; false = si
       if (d > 1.25) v = 3.1;
       else if (s.cd <= 0) { s.cd = rand(0.8, 1.2); s.golpe = 0.3; svPega(z, s.melee === 'mano' ? 1 : 2, ux, uz); if (Math.hypot(p.x - player.x, p.z - player.z) < 30) sfx('punch'); }
     }
-    if (v) { p.x += ux * sg * v * dt; p.z += uz * sg * v * dt; clampWalk(p); p.phase += dt * 10; walkPose(r, p.phase, 0.8); } else walkPose(r, 0, 0);
+    if (v) { p.x += ux * sg * v * dt; p.z += uz * sg * v * dt; clampWalk(p); if (p.nivel || p.rampa) nivelEntidad(p, 0.4); p.phase += dt * 10; walkPose(r, p.phase, 0.8); } else walkPose(r, 0, 0);
     r.g.rotation.y = faceTo(ux, uz); r.body.rotation.x = 0;
     if (s.golpe > 0) { s.golpe -= dt; r.armR.rotation.x = 1.6 - s.golpe * 8; }
     else if (s.balas > 0) r.armR.rotation.x = PI / 2 + (s.tiro > 0 ? 0.2 : 0);
@@ -11176,9 +11207,9 @@ function zombiVivo(p, dt, dist) {   // devuelve true si ya lo movió; false = si
     return true;
   }
   if (s.sigue && state === 'play') {   // va con vos
-    if (dist > 3.4 && !player.car && !player.air) {
-      const ux = (player.x - p.x) / dist, uz = (player.z - p.z) / dist, v = Math.min(7, Math.max(2.6, dist * 0.9));
-      p.x += ux * v * dt; p.z += uz * v * dt; clampWalk(p); p.phase += dt * (v > 4 ? 13 : 9); walkPose(r, p.phase, v > 4 ? 0.95 : 0.7); r.g.rotation.y = faceTo(ux, uz);
+    if (dist > (player.car ? 1.2 : 3.4) && !player.air && (!player.car || svLugar(player.car))) {   // si vas en auto y hay lugar, corre al auto
+      const ux = (player.x - p.x) / dist, uz = (player.z - p.z) / dist, v = Math.min(7, Math.max(player.car ? 5 : 2.6, dist * 0.9));
+      p.x += ux * v * dt; p.z += uz * v * dt; clampWalk(p); if (p.nivel || p.rampa) nivelEntidad(p, 0.4); p.phase += dt * (v > 4 ? 13 : 9); walkPose(r, p.phase, v > 4 ? 0.95 : 0.7); r.g.rotation.y = faceTo(ux, uz);
       p.dx = Math.abs(ux) > Math.abs(uz) ? Math.sign(ux) : 0; p.dz = p.dx ? 0 : (Math.sign(uz) || 1);
     } else { walkPose(r, 0, 0); if (dist > 0.01) r.g.rotation.y = faceTo((player.x - p.x) / dist, (player.z - p.z) / dist); }
     r.body.rotation.x = 0; if (s.balas > 0) r.armR.rotation.x = 0.5;
@@ -11474,7 +11505,7 @@ function trenZCtx(t, V) {   // lo que se puede hacer en el comedor, en el modo z
   return null;
 }
 function trenZBaja(t) {   // bajaste de un tren refugio: a veces un sobreviviente armado baja con vos
-  if (!zombi || t.zt !== 'refugio' || zInv() || Math.random() > 0.4 || peds.filter(p => p.sv && p.sv.sigue).length >= 3) return;
+  if (!zombi || t.zt !== 'refugio' || zInv() || Math.random() > 0.4 || svAmigos() >= 3) return;
   const p = makeSobreviviente(player.x + rand(-1.5, 1.5), player.z + rand(-1.5, 1.5), Math.random() < 0.7 ? 'pistola' : 'melee');
   if (p && p.sv) { p.sv.amigo = true; p.sv.sigue = true; p.sv.dijo = true; pop(pick(['¡VOY CON VOS, AMIGO!', 'TE ACOMPAÑO, DE A DOS ES MEJOR', '¡ESPERAME, BAJO CON VOS!']), p.x, 2.8, p.z, 'talk'); }
 }
@@ -12492,6 +12523,7 @@ function zombiEmpezar() {   // al arrancar una partida del modo
 }
 
 function updatePeds(dt) {
+  svSubidas();
   for (let i = peds.length - 1; i >= 0; i--) {
     const p = peds[i], r = p.rig;
     if (p.flashT > 0) { p.flashT -= dt; if (p.flashT <= 0) flash(r, false); }
