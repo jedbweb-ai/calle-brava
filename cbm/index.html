@@ -138,6 +138,43 @@ body.menu-open #hud,body.menu-open #controls,body.menu-open #hint,body.menu-open
 #pauseBtn:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
 .pause{transform:none}
 .toggles{display:flex;flex-direction:column;gap:8px}
+.pausewrap{display:flex;flex-wrap:wrap;gap:18px;align-items:flex-start;justify-content:center;width:100%;max-width:900px}
+.pausewrap>.card{flex:1 1 340px;min-width:0;max-width:430px}
+.ptabs{display:none;flex:1 1 100%;gap:8px;max-width:430px}
+.ptabs button{flex:1 1 0;font:inherit;font-weight:900;font-size:14px;padding:9px 4px;border:3px solid var(--ink);border-radius:12px;background:var(--paper);color:var(--ink);cursor:pointer}
+.pausewrap[data-ver="pausa"] .ptabs button[data-ver="pausa"],.pausewrap[data-ver="inv"] .ptabs button[data-ver="inv"]{background:var(--sun)}
+.pausewrap[data-modo="tienda"] #pauseCard,.pausewrap:not([data-modo="tienda"]) #tiendaCard,.pausewrap[data-modo="opc"] #invCard,.pausewrap[data-modo="opc"] .ptabs{display:none}
+@media (max-width:820px){.ptabs{display:flex}.pausewrap[data-ver="pausa"] #invCard,.pausewrap[data-ver="inv"] #pauseCard,.pausewrap[data-ver="inv"] #tiendaCard{display:none}}
+.card.inv{background:#23213a;color:#f4ecd8;gap:8px;padding:16px 16px 14px}
+.card.inv h2{color:var(--sun)}
+.invplata{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:800}
+.invplata b{font-size:17px;color:#7be08a}
+.invbody{display:grid;grid-template-columns:1fr 112px 1fr;gap:8px;align-items:stretch}
+.invcol{display:flex;flex-direction:column;gap:6px;justify-content:space-between}
+.invdoll{background:radial-gradient(ellipse at 50% 38%,#4a4670 0%,#2c2948 70%);border:3px solid #0f0e1c;border-radius:12px;display:grid;place-items:center;padding:4px}
+.invdoll svg{width:100%;height:auto;display:block}
+.islot{font:inherit;display:flex;flex-direction:column;align-items:center;gap:2px;padding:5px 3px 4px;background:#34315a;color:#f4ecd8;border:3px solid #0f0e1c;border-radius:10px;cursor:pointer;min-width:0;box-shadow:inset 0 0 0 2px rgba(255,255,255,.06)}
+.islot.on{border-color:var(--sun);background:#454178}
+.islot small{font-size:9px;font-weight:900;letter-spacing:.08em;color:#ffd23c}
+.islot span{font-size:10px;font-weight:800;line-height:1.05;text-align:center;overflow:hidden;max-height:22px}
+.islot svg,.icell svg{width:30px;height:30px;display:block}
+.invtit{font-size:11px;font-weight:900;letter-spacing:.1em;color:#ffd23c;border-top:2px solid #454178;padding-top:7px}
+.invgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:5px;max-height:178px;overflow:auto;padding:1px}
+.icell{font:inherit;position:relative;aspect-ratio:1;display:grid;place-items:center;background:#34315a;border:3px solid #0f0e1c;border-radius:9px;cursor:pointer;padding:0;color:#f4ecd8}
+.icell.on{border-color:var(--sun);background:#454178}
+.icell.sel{box-shadow:0 0 0 2px #fff}
+.icell em{position:absolute;right:2px;top:1px;font-style:normal;font-size:9px;font-weight:900;color:#1d1b2e;background:var(--sun);border-radius:4px;padding:0 3px}
+.icell small{position:absolute;left:0;right:0;bottom:1px;font-size:8.5px;font-weight:800;text-align:center}
+.invinfo{font-size:12px;line-height:1.3;background:#1a1830;border:2px solid #454178;border-radius:9px;padding:7px 9px;min-height:44px}
+.invinfo b{color:#ffd23c}
+.tfila{display:grid;grid-template-columns:34px 1fr auto;gap:8px;align-items:center;border:3px solid var(--ink);border-radius:10px;padding:5px 8px;background:#fff}
+.tfila svg{width:30px;height:30px;display:block}
+.tfila span{font-size:12.5px;font-weight:900;line-height:1.1}
+.tfila button{font:inherit;font-weight:900;font-size:12px;padding:7px 9px;border:3px solid var(--ink);border-radius:9px;background:var(--sun);color:var(--ink);cursor:pointer;white-space:nowrap}
+.tfila button.ya{background:#dfe9d8}.tfila button.no{background:#ece6da;opacity:.75}
+.tlista{display:flex;flex-direction:column;gap:5px;max-height:300px;overflow:auto}
+.ttabs{display:flex;gap:4px}.ttabs button{flex:1 1 0;min-width:0;font:inherit;font-weight:900;font-size:11px;padding:7px 2px;border:3px solid var(--ink);border-radius:9px;background:#fff;color:var(--ink);cursor:pointer}.ttabs button.on{background:var(--sun)}
+@media (orientation:landscape) and (max-height:500px){.invgrid{max-height:110px}.tlista{max-height:150px}}
 .repbox{display:flex;flex-direction:column;gap:4px;margin:0 0 10px;font-size:13px}.repbox .rep{display:grid;grid-template-columns:110px 1fr 120px;align-items:center;gap:8px}.repbox .rep span{font-weight:900}.repbox i{position:relative;height:10px;border:2px solid var(--ink);border-radius:6px;background:#fff}.repbox u{position:absolute;top:0;bottom:0}.repbox small{font-size:11px;color:var(--plum);text-align:right}
 .tog{display:grid;grid-template-columns:1fr auto;align-items:center;gap:12px;border:3px solid var(--ink);border-radius:12px;padding:8px 12px;background:#fff;cursor:pointer;position:relative}
 .tog input{position:absolute;opacity:0;width:1px;height:1px}
@@ -334,13 +371,15 @@ body.menu-open #hud,body.menu-open #controls,body.menu-open #hint,body.menu-open
   </div>
 </div>
 <div id="pauseOv" class="overlay" hidden>
-  <div class="card pause">
+ <div class="pausewrap" id="pauseWrap" data-ver="pausa" data-modo="pausa">
+  <div class="ptabs"><button type="button" data-ver="pausa">PAUSA</button><button type="button" data-ver="inv">INVENTARIO</button></div>
+  <div class="card pause" id="tiendaCard" hidden></div>
+  <div class="card pause" id="pauseCard">
     <h2>Pausa</h2>
     <span class="sub">Activá o desactivá partes del juego. Se guarda para la próxima.</span>
     <span id="netPausa" class="sub" hidden style="color:#ff3d8b;font-weight:800">Jugando de a dos el juego no se pausa: sigue andando mientras mirás este menú.</span>
     <div id="repBox" class="repbox"></div>
     <div id="comicBox" class="repbox"></div>
-    <div id="ropaBox" class="repbox"></div>
     <div id="toggles" class="toggles"></div>
     <button id="resumeBtn" class="big">SEGUIR JUGANDO</button>
     <div class="row2">
@@ -349,6 +388,8 @@ body.menu-open #hud,body.menu-open #controls,body.menu-open #hint,body.menu-open
     </div>
     <a class="credit" href="https://juliandomenech.com" target="_blank" rel="noopener">Creado por Julián Domenech</a>
   </div>
+  <div class="card pause inv" id="invCard"></div>
+ </div>
 </div>
 <div id="mapOv" class="overlay" hidden>
   <div class="card mapcard">
@@ -5271,10 +5312,10 @@ function spawnPickup() {
 }
 
 /* ---------- inventario de ropa (18/12/2026) ----------
-   Gorros, ropa, pantalones y zapatillas para el jugador. Se cambian desde la Pausa (`dibujarRopa`), se compran ahí mismo o en el puesto de ropa de las ferias,
+   Gorros, ropa, pantalones y zapatillas para el jugador. Se cambian desde el inventario de la Pausa (`dibujarInv`: columna aparte, con el cuerpo y sus casilleros), se compran en las tiendas de ropa y las boutiques (`abrirTienda`), salen en el puesto de ropa de las ferias
    y aparecen en bolsas rosas por la calle (`updateRopa`). Lo que tenés y lo que llevás puesto queda guardado en `localStorage` (`ROPA_KEY`). `vestir()` lo aplica al muñeco. */
 const ROPA_KEY = 'calle-brava-m-ropa';
-const ROPA_CAT = [['g', 'GORROS'], ['r', 'ROPA'], ['p', 'PANTALONES'], ['z', 'ZAPATILLAS']];
+const ROPA_CAT = [['g', 'CABEZA'], ['r', 'PECHO'], ['p', 'PIERNAS'], ['z', 'PIES']];
 const ROPA = [   // p = precio (sin precio: solo se encuentra en la calle) · f = forma del gorro · e = dibujo de la tela (SHIRT_TEX) · cap = con capucha
   { id: 'g0', c: 'g', n: 'SIN GORRO', base: 1 },
   { id: 'g1', c: 'g', n: 'GORRA ROJA', p: 250, col: 0xd62828, f: 'gorra' }, { id: 'g2', c: 'g', n: 'GORRA NEGRA', p: 250, col: 0x2a2633, f: 'gorra' },
@@ -5301,7 +5342,19 @@ const ROPA = [   // p = precio (sin precio: solo se encuentra en la calle) · f 
   { id: 'z0', c: 'z', n: 'ZAPATILLAS BLANCAS', base: 1, col: 0xf2efe6 },
   { id: 'z1', c: 'z', n: 'ZAPATILLAS NEGRAS', p: 200, col: 0x1f1c26 }, { id: 'z2', c: 'z', n: 'ZAPATILLAS ROJAS', p: 300, col: 0xd62828 }, { id: 'z3', c: 'z', n: 'ZAPATILLAS AZULES', p: 300, col: 0x2f5fd0 },
   { id: 'z4', c: 'z', n: 'ZAPATILLAS AMARILLAS', p: 350, col: 0xffc93c }, { id: 'z5', c: 'z', n: 'BOTAS MARRONES', p: 450, col: 0x5a3a24 }, { id: 'z6', c: 'z', n: 'ZAPATILLAS VERDES', p: 350, col: 0x3fae4a },
-  { id: 'z7', c: 'z', n: 'ZAPATILLAS FLÚO', col: 0xb6ff3a }, { id: 'z8', c: 'z', n: 'ZAPATILLAS DORADAS', col: 0xd9b23a }, { id: 'z9', c: 'z', n: 'ZAPATILLAS ROSAS', col: 0xff5fa8 }
+  { id: 'z7', c: 'z', n: 'ZAPATILLAS FLÚO', col: 0xb6ff3a }, { id: 'z8', c: 'z', n: 'ZAPATILLAS DORADAS', col: 0xd9b23a }, { id: 'z9', c: 'z', n: 'ZAPATILLAS ROSAS', col: 0xff5fa8 },
+  /* lo elegante y caro (t: 'e'): solo en las boutiques */
+  { id: 'g15', c: 'g', n: 'SOMBRERO FEDORA NEGRO', p: 2200, t: 'e', col: 0x1b1a22, f: 'campo' }, { id: 'g16', c: 'g', n: 'SOMBRERO PANAMÁ', p: 2000, t: 'e', col: 0xf4ecd8, f: 'ala' },
+  { id: 'g17', c: 'g', n: 'BOINA DE PAÑO GRIS', p: 1800, t: 'e', col: 0x6c6a78, f: 'boina' }, { id: 'g18', c: 'g', n: 'GALERA DE GALA', p: 3200, t: 'e', col: 0x24345c, f: 'galera' },
+  { id: 'r16', c: 'r', n: 'TRAJE NEGRO', p: 4500, t: 'e', col: 0x1b1a22, e: 2 }, { id: 'r17', c: 'r', n: 'TRAJE AZUL MARINO', p: 4200, t: 'e', col: 0x24345c, e: 2 },
+  { id: 'r18', c: 'r', n: 'SACO BLANCO', p: 3800, t: 'e', col: 0xf4f1ea, e: 2 }, { id: 'r19', c: 'r', n: 'CAMISA DE SEDA BORDÓ', p: 2600, t: 'e', col: 0x7a1f33, e: 2 },
+  { id: 'r20', c: 'r', n: 'SMOKING', p: 6500, t: 'e', col: 0x111018, e: 4 }, { id: 'r21', c: 'r', n: 'TAPADO CAMEL', p: 3500, t: 'e', col: 0xc19a5b, e: 4 },
+  { id: 'r22', c: 'r', n: 'TRAJE GRIS PERLA', p: 4000, t: 'e', col: 0x9a9aa6, e: 2 },
+  { id: 'p11', c: 'p', n: 'PANTALÓN DE VESTIR NEGRO', p: 2200, t: 'e', col: 0x1b1a22 }, { id: 'p12', c: 'p', n: 'PANTALÓN DE VESTIR GRIS', p: 2000, t: 'e', col: 0x77778a },
+  { id: 'p13', c: 'p', n: 'PANTALÓN DE LINO BLANCO', p: 2400, t: 'e', col: 0xf2efe6 }, { id: 'p14', c: 'p', n: 'PANTALÓN AZUL MARINO', p: 2200, t: 'e', col: 0x24345c },
+  { id: 'p15', c: 'p', n: 'PANTALÓN CAMEL', p: 2100, t: 'e', col: 0xb89058 },
+  { id: 'z10', c: 'z', n: 'ZAPATOS DE CHAROL', p: 2800, t: 'e', col: 0x0f0e14 }, { id: 'z11', c: 'z', n: 'MOCASINES MARRONES', p: 2400, t: 'e', col: 0x6b3f22 },
+  { id: 'z12', c: 'z', n: 'ZAPATOS BLANCOS', p: 2600, t: 'e', col: 0xf4f1ea }, { id: 'z13', c: 'z', n: 'BOTAS DE CUERO NEGRO', p: 3000, t: 'e', col: 0x1f1c22 }
 ];
 const ropaDe = id => ROPA.find(q => q.id === id);
 const ropa = { tengo: new Set(), puesto: { g: 'g0', r: 'r0', p: 'p0', z: 'z0' } };
@@ -5335,7 +5388,7 @@ function vestir() {   // pone en el muñeco lo que dice `ropa.puesto`
   if (G.f) { r.gorro = gorroMalla(G); r.head.add(r.gorro); }
 }
 function ropaDar(id) { const q = ropaDe(id); ropa.tengo.add(id); ropa.puesto[q.c] = id; ropaGuardar(); vestir(); }
-function ropaAzar() { const l = ROPA.filter(q => !ropa.tengo.has(q.id)); if (!l.length) return null; const e = l.filter(q => !q.p); return e.length && Math.random() < 0.5 ? pick(e) : pick(l); }
+function ropaAzar() { const l = ROPA.filter(q => !ropa.tengo.has(q.id) && q.t !== 'e'); if (!l.length) return null; const e = l.filter(q => !q.p); return e.length && Math.random() < 0.5 ? pick(e) : pick(l); }
 /* bolsas de ropa en la calle: cada tanto aparece una cerca, en la vereda; adentro hay una prenda que no tenés */
 const ropaBolsas = []; let ropaT = 25;
 const ropaAroMat = new THREE.MeshBasicMaterial({ color: 0xff5fa8, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false });
@@ -5349,7 +5402,7 @@ function ropaAgarrar(q, i) {
   scene.remove(q.g); ropaBolsas.splice(i, 1); burst(q.x, q.y + 1.1, q.z, 0xff5fa8, 10, 3); sfx('pick');
   const it = ropaAzar();
   if (!it) { addMoney(150); pop('YA TENÉS TODA LA ROPA · +$150', player.x, 2.6, player.z, 'got'); return; }
-  ropaDar(it.id); pop('¡ROPA NUEVA!', player.x, 2.6, player.z, 'got'); showZone('ENCONTRASTE: ' + it.n + ' · TE LA PUSISTE (SE CAMBIA EN LA PAUSA)');
+  ropaDar(it.id); pop('¡ROPA NUEVA!', player.x, 2.6, player.z, 'got'); showZone('ENCONTRASTE: ' + it.n + ' · TE LA PUSISTE (SE CAMBIA EN EL INVENTARIO DE LA PAUSA)');
 }
 function updateRopa(dt) {
   if (state === 'play' && !player.tren && !player.bus && !player.air) {
@@ -5366,28 +5419,113 @@ function updateRopa(dt) {
     if (d < 1.35 && state === 'play' && !player.car && !player.air && !player.down && Math.abs(yDe(player) - q.y) < 2.5) ropaAgarrar(q, i);
   }
 }
-let ropaTab = 'g', ropaMsg = '';
-function ropaTocar(id) {   // en la Pausa: ponerte algo que tenés o comprarlo
-  const q = ropaDe(id); if (!q) return;
-  if (ropa.tengo.has(id)) { ropa.puesto[q.c] = id; ropaGuardar(); vestir(); ropaMsg = 'TE PUSISTE: ' + q.n; sfx('click'); }
-  else if (!q.p) { ropaMsg = q.n + ' NO SE VENDE: BUSCÁ LAS BOLSAS ROSAS EN LA CALLE'; sfx('click'); }
-  else if (player.money < q.p) { ropaMsg = 'NO TE ALCANZA: ' + q.n + ' SALE $' + q.p; sfx('click'); }
-  else { addMoney(-q.p); ropaDar(id); ropaMsg = 'COMPRASTE Y TE PUSISTE: ' + q.n; sfx('cash'); }
+let invSlot = 'g', invSel = null, invMsg = '', tiendaTipo = 'ropa', tiendaTab = 'r', tiendaMsg = '';
+const INV_SLOTS = [['g', 'CABEZA'], ['r', 'PECHO'], ['m', 'MANOS'], ['p', 'PIERNAS'], ['z', 'PIES']];
+const INV_ICO = { g: 'M4 15c0-5 3.5-9 8-9s8 4 8 9z M2 15h20v3H2z', r: 'M8 3L2 7l2.5 4L7 9.5V21h10V9.5l2.5 1.5L22 7l-6-4c-1 1.6-2.4 2.4-4 2.4S9 4.6 8 3z', p: 'M6 3h12l1.5 18H14L12 9l-2 12H4.5z', z: 'M3 9h6l3 4 7 2c1.6.5 2 1.6 2 4H3z',
+  m: 'M2 7h18v4h-8l-1 3H8l-1 6H3l1.5-9H2z', mano: 'M19 2l3 3-11 11-3-3z M7 14l3 3-2 2 1 1-2 2-5-5 2-2 1 1z' };
+const invHex = c => '#' + c.toString(16).padStart(6, '0');
+const invIco = (c, col) => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + INV_ICO[c] + '" fill="' + (col == null ? 'none' : invHex(col)) + '" stroke="#0f0e1c" stroke-width="1.4" stroke-linejoin="round"' + (col == null ? ' stroke-dasharray="2 2" style="stroke:#8a86b0"' : '') + '/></svg>';
+function invMuneco() {   // el cuerpo del jugador dibujado con lo que lleva puesto
+  const G = ropaDe(ropa.puesto.g), R = ropaDe(ropa.puesto.r), Pa = ropaDe(ropa.puesto.p), Z = ropaDe(ropa.puesto.z), k = '#0f0e1c', piel = '#e8b48a';
+  const r = (x, y, w, h, f, rx = 3) => '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="' + rx + '" fill="' + f + '" stroke="' + k + '" stroke-width="2.5"/>';
+  const cr = invHex(R.col), cp = invHex(Pa.col), cz2 = invHex(Z.col);
+  let s = '';
+  if (R.cap) s += '<path d="M36 44c0-22 48-22 48 0v12H36z" fill="' + cr + '" stroke="' + k + '" stroke-width="2.5"/>';
+  s += r(36, 150, 22, 14, cz2) + r(62, 150, 22, 14, cz2) + r(40, 104, 18, 50, cp) + r(62, 104, 18, 50, cp);
+  s += r(20, 60, 16, 44, cr) + r(84, 60, 16, 44, cr) + r(21, 102, 14, 12, piel, 5) + r(85, 102, 14, 12, piel, 5) + r(36, 58, 48, 50, cr, 5);
+  if (R.e === 1) s += '<path d="M38 70h44M38 82h44M38 94h44" stroke="#fff" stroke-width="4" opacity=".7"/>';
+  else if (R.e === 2 || R.e === 4) s += '<path d="M60 60v46" stroke="' + k + '" stroke-width="2" opacity=".55"/>';
+  else if (R.e === 5) s += '<path d="M38 74h44M38 90h44M50 60v46M70 60v46" stroke="#fff" stroke-width="2" opacity=".5"/>';
+  else if (R.e === 3) s += '<circle cx="60" cy="82" r="9" fill="#fff" opacity=".6"/>';
+  s += r(42, 22, 36, 36, piel, 8) + '<rect x="50" y="36" width="5" height="6" fill="' + k + '"/><rect x="65" y="36" width="5" height="6" fill="' + k + '"/><path d="M53 49h14" stroke="' + k + '" stroke-width="2.5" stroke-linecap="round"/>';
+  if (G.f) {
+    const c = invHex(G.col), F = { gorra: [13, 0], atras: [13, 0], lana: [17, 0], ala: [13, 66], piluso: [13, 54], boina: [8, 0], campo: [15, 72], casco: [15, 50], galera: [30, 54], cocinero: [28, 0], vincha: [0, 0] }[G.f] || [13, 0];
+    if (G.f === 'vincha') s += r(41, 25, 38, 7, c, 2);
+    else {
+      if (F[1]) s += r(60 - F[1] / 2, 21, F[1], 6, c, 3);
+      s += r(G.f === 'boina' ? 38 : G.f === 'cocinero' ? 38 : 42, 24 - F[0], G.f === 'boina' || G.f === 'cocinero' ? 44 : 36, F[0], c, G.f === 'galera' ? 2 : 7);
+      if (G.f === 'gorra') s += r(30, 20, 18, 5, c, 2); else if (G.f === 'atras') s += r(72, 20, 18, 5, c, 2); else if (G.f === 'lana') s += '<circle cx="60" cy="5" r="5" fill="' + c + '" stroke="' + k + '" stroke-width="2.5"/>';
+    }
+  } else s += '<path d="M42 30c0-12 36-12 36 0v-2c0-10-36-10-36 0z" fill="#3a2a20" stroke="' + k + '" stroke-width="2.5"/>';
+  if (player.gun) s += '<g transform="translate(86 96) scale(1.25)"><path d="' + INV_ICO.m + '" fill="#2b2838" stroke="' + k + '" stroke-width="1.2"/></g>';
+  if (player.weapon) s += '<rect x="24" y="64" width="6" height="50" rx="2" fill="#8a6a3a" stroke="' + k + '" stroke-width="2" transform="rotate(-14 27 110)"/>';
+  return '<svg viewBox="0 0 120 170" role="img" aria-label="Tu personaje">' + s + '</svg>';
 }
-function dibujarRopa() {   // en la Pausa: el inventario de ropa
-  const el = document.getElementById('ropaBox'); if (!el) return;
-  if (!el.dataset.ok) { el.dataset.ok = '1'; el.addEventListener('click', e => { const b = e.target.closest('[data-tab],[data-ropa]'); if (!b) return; if (b.dataset.tab) { ropaTab = b.dataset.tab; ropaMsg = ''; } else ropaTocar(b.dataset.ropa); dibujarRopa(); }); }
-  const hx = c => '#' + c.toString(16).padStart(6, '0'), bt = 'font:inherit;font-weight:900;cursor:pointer;border:2px solid #1d1b2e;border-radius:8px;';
-  const tabs = ROPA_CAT.map(([c, n]) => '<button type="button" data-tab="' + c + '" style="' + bt + 'flex:1 1 0;min-width:0;padding:6px 2px;font-size:11px;background:' + (c === ropaTab ? '#ffd23c' : '#fff') + ';color:#1d1b2e">' + n + '</button>').join('');
-  const items = ROPA.filter(q => q.c === ropaTab).map(q => {
-    const ten = ropa.tengo.has(q.id), pu = ropa.puesto[q.c] === q.id, est = pu ? 'PUESTO' : ten ? 'PONER' : q.p ? '$' + q.p : 'EN LA CALLE';
-    return '<button type="button" data-ropa="' + q.id + '" style="' + bt + 'display:flex;align-items:center;gap:6px;text-align:left;padding:5px 6px;font-size:11px;line-height:1.1;background:' + (pu ? '#ffd23c' : ten ? '#fff' : '#ece6da') + ';color:#1d1b2e;opacity:' + (ten || q.p ? 1 : 0.7) + '">' +
-      '<i style="flex:0 0 auto;width:18px;height:18px;border:2px solid #1d1b2e;border-radius:5px;position:static;background:' + (q.col != null ? hx(q.col) : 'repeating-linear-gradient(45deg,#fff 0 4px,#ccc 4px 8px)') + '"></i>' +
-      '<span style="flex:1 1 auto;min-width:0;font-weight:900">' + q.n + '<small style="display:block;text-align:left;font-size:10px;font-weight:700;color:' + (ten ? '#2a7a4a' : '#8a3b2a') + '">' + est + '</small></span></button>';
-  }).join('');
-  const van = ROPA.filter(q => ropa.tengo.has(q.id)).length;
-  el.innerHTML = '<b>Tu ropa</b><div style="display:flex;gap:4px">' + tabs + '</div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:4px;max-height:176px;overflow:auto">' + items + '</div>' +
-    '<div class="rep" style="display:block;font-size:11px;opacity:.9">' + (ropaMsg || 'Tenés ' + van + ' de ' + ROPA.length + ' prendas. Tocá una para ponértela o comprarla; también hay en el puesto de ropa de las ferias y en bolsas rosas por la calle.') + ' · Plata: $' + player.money + '</div>';
+function ropaPoner(id) { const q = ropaDe(id); if (!q || !ropa.tengo.has(id)) return; ropa.puesto[q.c] = id; ropaGuardar(); vestir(); invSel = id; invMsg = ''; sfx('click'); }
+function dibujarInv() {   // la columna del inventario, al lado de la Pausa: el cuerpo con sus casilleros y la mochila
+  const el = document.getElementById('invCard'); if (!el) return;
+  if (!el.dataset.ok) {
+    el.dataset.ok = '1';
+    el.addEventListener('click', e => {
+      const b = e.target.closest('[data-slot],[data-ropa],[data-arma]'); if (!b) return;
+      if (b.dataset.slot) { invSlot = b.dataset.slot; invSel = null; invMsg = ''; }
+      else if (b.dataset.ropa) ropaPoner(b.dataset.ropa);
+      else if (b.dataset.arma) { const a = b.dataset.arma; if (player.guns[a] && !player.down) { equipGun(a, false); sfx('clank'); } invSel = a; }
+      dibujarInv(); if (!document.getElementById('tiendaCard').hidden) dibujarTienda();
+    });
+  }
+  const armas = armasMias(), W = player.weapon && WEAPONS[player.weapon];
+  const enSlot = c => c === 'm' ? (player.gun ? GUNS[player.gun.key].name : W ? W.name : 'Nada') : ropaDe(ropa.puesto[c]).n;
+  const slot = ([c, n]) => { const q = c === 'm' ? null : ropaDe(ropa.puesto[c]), vacio = c === 'm' ? !player.gun && !W : !q.f && c === 'g';
+    return '<button type="button" class="islot' + (c === invSlot ? ' on' : '') + '" data-slot="' + c + '"><small>' + n + '</small>' + (c === 'm' ? invIco(player.gun || !W ? 'm' : 'mano', vacio ? null : 0x8a8ea0) : invIco(c, vacio ? null : q.col)) + '<span>' + enSlot(c).toUpperCase() + '</span></button>'; };
+  let celdas = '', info = '';
+  if (invSlot === 'm') {
+    if (W) celdas += '<button type="button" class="icell on" data-arma="_"><em>E</em>' + invIco('mano', 0xb08a4a) + '<small>' + player.uses + ' golpes</small></button>';
+    for (const a of armas) { const g = player.guns[a], on = player.gun === g; celdas += '<button type="button" class="icell' + (on ? ' on' : '') + (invSel === a ? ' sel' : '') + '" data-arma="' + a + '">' + (on ? '<em>E</em>' : '') + invIco('m', 0x8a8ea0) + '<small>' + g.ammo + '/' + g.reserve + '</small></button>'; }
+    const a = invSel && player.guns[invSel] ? invSel : player.gun ? player.gun.key : null;
+    info = a ? '<b>' + GUNS[a].name.toUpperCase() + '</b> · ' + player.guns[a].ammo + ' balas cargadas y ' + player.guns[a].reserve + ' de reserva.' + (W ? ' En la otra mano: ' + W.name.toLowerCase() + ' (' + player.uses + ' golpes).' : '') + ' Tocá otra arma para ponerla en la mano.'
+      : W ? '<b>' + W.name.toUpperCase() + '</b> · te quedan ' + player.uses + ' golpes. Las armas de fuego se compran en la armería.' : '<b>MANOS VACÍAS</b> · Las armas se compran en la armería (el rombo amarillo) o se encuentran tiradas en la calle.';
+    if (!celdas) celdas = '<div style="grid-column:1/-1;font-size:12px;opacity:.75;padding:8px 2px">No llevás nada en las manos.</div>';
+  } else {
+    const todo = ROPA.filter(q => q.c === invSlot), mias = todo.filter(q => ropa.tengo.has(q.id));
+    for (const q of mias) { const on = ropa.puesto[q.c] === q.id; celdas += '<button type="button" class="icell' + (on ? ' on' : '') + (invSel === q.id ? ' sel' : '') + '" data-ropa="' + q.id + '" title="' + q.n + '">' + (on ? '<em>E</em>' : '') + invIco(q.c, q.f || q.c !== 'g' ? q.col : null) + '</button>'; }
+    const q = ropaDe(ropa.puesto[invSlot]), f = todo.length - mias.length, fn = todo.filter(x => !ropa.tengo.has(x.id) && x.p && x.t !== 'e').length, fe = todo.filter(x => !ropa.tengo.has(x.id) && x.t === 'e').length;
+    info = '<b>' + q.n + '</b> · puesto.' + (f ? ' Te faltan ' + f + ' de este casillero' + (fn ? ': ' + fn + ' en las tiendas de ropa' : '') + (fe ? (fn ? ', ' : ': ') + fe + ' en las boutiques' : '') + (f - fn - fe ? (fn || fe ? ' y ' : ': ') + (f - fn - fe) + ' que solo aparecen en bolsas rosas por la calle' : '') + '.' : ' ¡Tenés todo lo de este casillero!');
+  }
+  const van = ROPA.filter(q => ropa.tengo.has(q.id)).length, nom = INV_SLOTS.find(s => s[0] === invSlot)[1];
+  el.innerHTML = '<h2>Inventario</h2><div class="invplata"><span>Prendas: ' + van + ' de ' + ROPA.length + '</span><b>$' + player.money + '</b></div>' +
+    '<div class="invbody"><div class="invcol">' + INV_SLOTS.slice(0, 3).map(slot).join('') + '</div><div class="invdoll">' + invMuneco() + '</div><div class="invcol">' + INV_SLOTS.slice(3).map(slot).join('') +
+    '<div class="islot" style="cursor:default"><small>CÓMICS</small><span style="font-size:15px;max-height:none">' + comicVan(false) + '/' + comicTot(false) + '</span><span>ZOMBIE ' + comicVan(true) + '/' + comicTot(true) + '</span></div></div></div>' +
+    '<div class="invtit">MOCHILA · ' + nom + '</div><div class="invgrid">' + celdas + '</div><div class="invinfo">' + (invMsg || info) + '</div>';
+}
+const dibujarRopa = dibujarInv;
+/* tiendas de ropa: la común (`ropa`) vende lo que tiene precio y la boutique (`boutique`) lo elegante y caro (`t: 'e'`). Se abre desde el mostrador (`abrirTienda`), al lado del inventario */
+const tiendaVende = (q, tipo) => !!q.p && (tipo === 'boutique' ? q.t === 'e' : q.t !== 'e');
+function pauseModo(m) {
+  const w = document.getElementById('pauseWrap'); if (!w) return; w.dataset.modo = m; w.dataset.ver = 'pausa';
+  document.getElementById('tiendaCard').hidden = m !== 'tienda'; const t = w.querySelector('.ptabs button[data-ver="pausa"]'); if (t) t.textContent = m === 'tienda' ? 'TIENDA' : 'PAUSA';
+  if (!w.dataset.ok) { w.dataset.ok = '1'; w.querySelector('.ptabs').addEventListener('click', e => { const b = e.target.closest('[data-ver]'); if (b) { w.dataset.ver = b.dataset.ver; sfx('click'); } }); }
+}
+function abrirTienda(tipo) {
+  tiendaTipo = tipo; tiendaMsg = ''; openPause(); if (pauseOv.hidden) return;
+  pauseModo('tienda'); invSlot = tiendaTab; invSel = null; dibujarTienda(); dibujarInv();
+}
+function tiendaComprar(id) {
+  const q = ropaDe(id); if (!q) return;
+  if (ropa.tengo.has(id)) { ropaPoner(id); tiendaMsg = 'TE PUSISTE: ' + q.n; }
+  else if (!tiendaVende(q, tiendaTipo)) return;
+  else if (player.money < q.p) { tiendaMsg = 'NO TE ALCANZA: ' + q.n + ' SALE $' + q.p; sfx('click'); }
+  else { addMoney(-q.p); ropaDar(id); invSel = id; tiendaMsg = 'COMPRASTE Y TE PUSISTE: ' + q.n; sfx('cash'); }
+}
+function dibujarTienda() {
+  const el = document.getElementById('tiendaCard'); if (!el) return;
+  if (!el.dataset.ok) {
+    el.dataset.ok = '1';
+    el.addEventListener('click', e => {
+      const b = e.target.closest('[data-ttab],[data-comprar],[data-salir]'); if (!b) return;
+      if (b.dataset.salir) { closePause(); return; }
+      if (b.dataset.ttab) { tiendaTab = invSlot = b.dataset.ttab; invSel = null; tiendaMsg = ''; } else tiendaComprar(b.dataset.comprar);
+      dibujarTienda(); dibujarInv();
+    });
+  }
+  const fino = tiendaTipo === 'boutique', B = BIZ[tiendaTipo];
+  const tabs = ROPA_CAT.map(([c, n]) => '<button type="button" data-ttab="' + c + '" class="' + (c === tiendaTab ? 'on' : '') + '">' + n + '</button>').join('');
+  const filas = ROPA.filter(q => q.c === tiendaTab && tiendaVende(q, tiendaTipo)).map(q => { const ten = ropa.tengo.has(q.id), pu = ropa.puesto[q.c] === q.id;
+    return '<div class="tfila">' + invIco(q.c, q.col) + '<span>' + q.n + '</span><button type="button" data-comprar="' + q.id + '" class="' + (ten ? 'ya' : player.money < q.p ? 'no' : '') + '">' + (pu ? 'PUESTO' : ten ? 'PONER' : 'COMPRAR $' + q.p) + '</button></div>'; }).join('');
+  el.innerHTML = '<h2>' + (fino ? 'Boutique' : 'Tienda de ropa') + '</h2><span class="sub">' + (fino ? 'Ropa elegante y cara. Lo que comprás te lo llevás puesto.' : 'Ropa de todos los días. Lo que comprás te lo llevás puesto.') + ' Tu plata: <b>$' + player.money + '</b></span>' +
+    '<div class="ttabs">' + tabs + '</div><div class="tlista">' + (filas || '<span class="sub">De esto acá no hay.</span>') + '</div>' +
+    '<span class="sub" style="font-weight:800;min-height:18px">' + (tiendaMsg || (fino ? 'La ropa común se vende en las tiendas de ropa.' : 'Lo más fino se vende en las boutiques.')) + '</span>' +
+    '<button type="button" class="big" data-salir="1">SALIR DE LA TIENDA</button>';
 }
 vestir();
 
@@ -8988,6 +9126,10 @@ const BIZ = {
     cash: [1800, 2600], pay: 13, clerks: 1, guards: 0, cust: [1, 2], alarm: 0.2, call: 0.3, arrive: 28, heat: 2.5, brave: 0.25, hello: '¡BUENAS! ¿QUÉ TE DOY?' },
   farmacia: { name: 'FARMACIA', enter: 'ENTRAR A LA FARMACIA', sign: ['#2f9a5a', '#ffffff'], front: 0xf4f1ea, awn: 0x2f9a5a, uni: 0xf4f1ea, wall: '#eef4f0', trim: '#2f9a5a', floor: 'vinyl', counter: 'white', W: 9, D: 8,
     cash: [2000, 2900], pay: 14, clerks: 1, guards: 0, cust: [1, 3], alarm: 0.4, call: 0.35, arrive: 25, heat: 3, brave: 0.1, hello: '¡BUENAS! ¿TENÉS RECETA?' },
+  ropa:     { name: 'TIENDA DE ROPA', enter: 'ENTRAR A LA TIENDA DE ROPA', sign: ['#e0559a', '#ffffff'], front: 0xf4f1ea, awn: 0xe0559a, uni: 0x2a2633, wall: '#f6ead8', trim: '#e0559a', floor: 'vinyl', counter: 'wood', W: 10, D: 9,
+    cash: [1800, 2600], pay: 13, clerks: 1, guards: 0, cust: [1, 3], alarm: 0.3, call: 0.35, arrive: 26, heat: 3, brave: 0.15, hello: '¡HOLA! MIRÁ TRANQUILO, HAY DE TODO' },
+  boutique: { name: 'BOUTIQUE', enter: 'ENTRAR A LA BOUTIQUE', sign: ['#16141f', '#e8c766'], front: 0x16141f, awn: 0x2a2233, uni: 0x16141f, wall: '#3a3148', trim: '#e8c766', floor: 'marble', counter: 'dark', W: 10, D: 9,
+    cash: [3600, 5000], pay: 18, clerks: 1, guards: 1, cust: [0, 2], alarm: 0.8, call: 0.5, arrive: 20, heat: 5, brave: 0, hello: 'BIENVENIDO. ¿LE MUESTRO LA NUEVA COLECCIÓN?' },
   joyeria:  { name: 'JOYERÍA', enter: 'ENTRAR A LA JOYERÍA', sign: ['#1d1b2e', '#e8c766'], front: 0x1d1b2e, awn: 0x3a2f55, uni: 0x1d1b2e, wall: '#4a3a58', trim: '#e8c766', floor: 'marble', counter: 'dark', W: 9, D: 8,
     cash: [3800, 5200], pay: 18, clerks: 1, guards: 1, cust: [0, 2], alarm: 0.85, call: 0.5, arrive: 20, heat: 6, brave: 0, hello: 'BIENVENIDO. ¿BUSCA ALGO ESPECIAL?' },
   cambio:   { name: 'CASA DE CAMBIO', enter: 'ENTRAR A LA CASA DE CAMBIO', sign: ['#1f5a8a', '#ffc93c'], front: 0x1f5a8a, awn: 0x1f5a8a, uni: 0x1f5a8a, wall: '#dfe6ee', trim: '#1f5a8a', floor: 'marble', counter: 'white', W: 9, D: 8,
@@ -9047,7 +9189,7 @@ const BIZ = {
 const BANKS = { '-1,-1': 'bancoC', '5,2': 'bancoM', '6,-5': 'bancoG' };
 /* Extra hospitals on the west side, so an ambulance always has one reasonably close. */
 const HOSPITALS = { '-5,-3': 'hospital', '-2,-5': 'hospital' };
-const BIZ_POOL = { obrero: ['kiosco', 'almacen', 'kiosco', 'farmacia', 'panaderia'], centro: ['kiosco', 'almacen', 'farmacia', 'joyeria', 'kiosco', 'farmacia', 'hotel', 'bar', 'cafe', 'panaderia', 'bar'], torres: ['cambio', 'oficinas', 'joyeria', 'farmacia', 'kiosco', 'oficinas', 'cambio', 'hotel', 'cafe'], paseo: ['joyeria', 'kiosco', 'farmacia', 'hotel', 'cambio', 'kiosco', 'hotel', 'bar', 'cafe', 'cafe', 'bar'], barrio: ['kiosco', 'almacen', 'farmacia', 'almacen', 'panaderia', 'bar'] };
+const BIZ_POOL = { obrero: ['kiosco', 'almacen', 'ropa', 'farmacia', 'panaderia'], centro: ['kiosco', 'almacen', 'farmacia', 'joyeria', 'kiosco', 'ropa', 'hotel', 'bar', 'cafe', 'panaderia', 'boutique'], torres: ['cambio', 'oficinas', 'joyeria', 'farmacia', 'kiosco', 'boutique', 'cambio', 'hotel', 'cafe'], paseo: ['joyeria', 'kiosco', 'farmacia', 'hotel', 'cambio', 'ropa', 'boutique', 'bar', 'cafe', 'cafe', 'bar'], barrio: ['kiosco', 'almacen', 'farmacia', 'ropa', 'panaderia', 'bar'] };
 /* bares, cafés y panaderías: cocina atrás y mesas afuera, en la vereda, con gente sentada (TERRAZA = cuántas mesas) */
 const GASTRO = new Set(['bar', 'cafe', 'panaderia', 'restaurante']), TERRAZA = { bar: 3, cafe: 3, panaderia: 1, restaurante: 4 };
 /* además del negocio de siempre, muchas cuadras tienen un lugar para comer o tomar algo en otra cara (más movimiento en la calle) */
@@ -9074,7 +9216,7 @@ function viviendaOf(i, j) {
   return null;
 }
 /* la cuadra donde empieza el juego: al lado de la armería hay un bar de música y, del otro lado de la manzana, un edificio y un hotel (para probar todo cerca) */
-const PUERTAS_INICIO = [{ kind: 'musica', side: 0, off: 21 }, { kind: 'edificio', side: 1, off: 7, viv: true }, { kind: 'hotel', side: 1, off: 21 }];
+const PUERTAS_INICIO = [{ kind: 'musica', side: 0, off: 21 }, { kind: 'edificio', side: 1, off: 7, viv: true }, { kind: 'hotel', side: 1, off: 21 }, { kind: 'ropa', side: 2, off: 7 }, { kind: 'boutique', side: 3, off: 21 }];
 const puertasDe = (i, j) => i === 0 && j === -1 ? PUERTAS_INICIO : [...bizesDe(i, j), viviendaOf(i, j)].filter(Boolean);
 /* Which shopfront (if any) a block has: same answer every time, so the full map can show them too. */
 function bizOf(i, j) {
@@ -9099,7 +9241,7 @@ function bizSpot(kind, i, j, x, z, nx, nz, car) {
   return { kind, id: kind + '@' + i + ',' + j, x, z, nx, nz, h, car: c };
 }
 function bizWindowCv(kind) {   // the shop window: lit interior and what they sell
-  const [c, g] = cv(128, 112), dark = kind === 'joyeria' || kind === 'cambio', bg = g.createLinearGradient(0, 0, 0, 112);
+  const [c, g] = cv(128, 112), dark = kind === 'joyeria' || kind === 'cambio' || kind === 'boutique', bg = g.createLinearGradient(0, 0, 0, 112);
   if (dark) { bg.addColorStop(0, '#3a2f55'); bg.addColorStop(1, '#16141f'); } else { bg.addColorStop(0, '#fff4d6'); bg.addColorStop(1, '#e2b072'); }
   g.fillStyle = bg; g.fillRect(0, 0, 128, 112);
   const goods = (cols, y0) => { for (let r = 0; r < 3; r++) { const y = y0 + r * 26; g.fillStyle = 'rgba(70,40,20,.5)'; g.fillRect(4, y, 120, 3); for (let x = 8; x < 116; x += rand(9, 14)) { const h = rand(8, 18); g.fillStyle = pick(cols); g.fillRect(x, y - h, rand(5, 9), h); } } };
@@ -9110,6 +9252,11 @@ function bizWindowCv(kind) {   // the shop window: lit interior and what they se
   else if (kind === 'panaderia') { for (let r = 0; r < 3; r++) { g.fillStyle = 'rgba(70,40,20,.5)'; g.fillRect(4, 40 + r * 26, 120, 3); for (let x = 12; x < 120; x += 22) { g.fillStyle = pick(['#c98a4a', '#e0a63f', '#a8642e']); g.beginPath(); g.ellipse(x, 32 + r * 26, 10, 6, 0, 0, PI * 2); g.fill(); g.strokeStyle = 'rgba(255,240,200,.6)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x - 5, 30 + r * 26); g.lineTo(x + 5, 34 + r * 26); g.stroke(); } } }
   else if (kind === 'almacen') { goods(['#7a4a2e', '#c9483a', '#e0a63f', '#3f8c6a', '#f2efe6'], 30); for (let k = 0; k < 16; k++) { g.fillStyle = pick(['#e0a63f', '#c9483a', '#7ac35a']); g.beginPath(); g.arc(rand(10, 118), rand(96, 106), 5, 0, PI * 2); g.fill(); } }
   else if (kind === 'farmacia') { goods(['#f4f1ea', '#5b8bd9', '#2f9a5a', '#d96c9a'], 30); g.fillStyle = '#2fbf5a'; g.fillRect(56, 66, 16, 40); g.fillRect(44, 78, 40, 16); }
+  else if (kind === 'ropa' || kind === 'boutique') for (const [x, a, b2] of kind === 'ropa' ? [[26, '#d62828', '#2f4a7a'], [64, '#ffc93c', '#23222a'], [102, '#2f5fd0', '#c9b38a']] : [[30, '#f4f1ea', '#1b1a22'], [64, '#24345c', '#24345c'], [98, '#7a1f33', '#77778a']]) {
+    g.fillStyle = kind === 'ropa' ? '#e8dcc8' : '#c9ccd6'; g.beginPath(); g.arc(x, 24, 8, 0, PI * 2); g.fill(); g.fillRect(x - 2, 30, 4, 6);
+    g.fillStyle = a; g.beginPath(); g.moveTo(x - 15, 36); g.lineTo(x + 15, 36); g.lineTo(x + 11, 70); g.lineTo(x - 11, 70); g.fill(); g.fillRect(x - 19, 36, 6, 24); g.fillRect(x + 13, 36, 6, 24);
+    g.fillStyle = b2; g.fillRect(x - 11, 70, 9, 30); g.fillRect(x + 2, 70, 9, 30); g.fillStyle = kind === 'ropa' ? '#7a5232' : '#e8c766'; g.fillRect(x - 14, 100, 28, 5);
+  }
   else if (kind === 'joyeria') for (const [x, y] of [[24, 40], [64, 32], [104, 40], [36, 84], [92, 84]]) {
     g.fillStyle = '#5a2a4a'; g.fillRect(x - 16, y + 12, 32, 8); g.strokeStyle = '#ffd23c'; g.lineWidth = 3; g.beginPath(); g.arc(x, y, 9, 0, PI * 2); g.stroke();
     g.fillStyle = '#9fe0ff'; g.fillRect(x - 3, y - 13, 6, 6); g.fillStyle = '#fff6cc'; g.fillRect(x + 8, y - 16, 2, 7); g.fillRect(x + 5.5, y - 13.5, 7, 2);
@@ -9285,6 +9432,7 @@ const GOODS = {
   casa: [0xf4f1ea, 0xe8dcb5, 0xc9483a, 0x5b6aa8, 0xe0a63f], casita: [0xf4f1ea, 0x2bb3a3, 0xe8dcb5, 0xffc93c], depto: [0xf4f1ea, 0xe8dcb5, 0x8a8494, 0xc9483a],
   mansion: [0x5a3a24, 0x2f4a3a, 0x7a2a3a, 0xe8dcb5, 0x24345c], restaurante: [0x5a1a2a, 0x3f6a3a, 0x7a2a3a, 0xe8dcb5, 0x2a1e1a], bar: [0x3f8c6a, 0x7a2a3a, 0xe0a63f, 0x5a4a2a, 0xf4f1ea, 0x2f6a3a], cafe: [0x6b4a2e, 0xf4f1ea, 0xc98a4a, 0x2f6a5a, 0xe8dcb5], panaderia: [0xc98a4a, 0xe0a63f, 0xa8642e, 0xf2d9a0, 0x8a4a22],
   kiosco: [0xd62828, 0xffc93c, 0x2bb3a3, 0xf28ab2, 0x5b6aa8, 0xf4f1ea], almacen: [0x7a4a2e, 0xc9483a, 0xe0a63f, 0x3f8c6a, 0xf2efe6, 0x6b2a3a],
+  ropa: [0xd62828, 0x2f5fd0, 0xffc93c, 0x3fae4a, 0xf4f1ea, 0xff8a2a, 0x7a4fd6, 0x2a2633], boutique: [0x1b1a22, 0x24345c, 0xf4f1ea, 0x7a1f33, 0x8a8a94, 0xc19a5b],
   farmacia: [0xf4f1ea, 0x2f9a5a, 0x5b8bd9, 0xf2efe6, 0xd96c9a, 0xe8dcb5], nafta: [0xd62828, 0xffc93c, 0x1f5a8a, 0xf4f1ea, 0x2bb3a3, 0x7a4a2e], super: [0xd62828, 0xffc93c, 0x2bb3a3, 0xf4f1ea, 0x5b6aa8, 0xe0a63f, 0x3f8c6a]
 };
 const shelfFrameMat = mat(0x8a8494), onceGeo = geo => { geo.userData.once = true; return geo; };
@@ -9362,7 +9510,7 @@ function planoPasillo(W, D, o) {
   }
   return { b: [-w2, w2, bz, d2], cuartos, puertas, trasX, cx, a };
 }
-const TIENDAS = new Set(['kiosco', 'almacen', 'farmacia', 'joyeria', 'cambio', 'nafta', 'super', 'bar', 'cafe', 'panaderia', 'restaurante']);
+const TIENDAS = new Set(['ropa', 'boutique', 'kiosco', 'almacen', 'farmacia', 'joyeria', 'cambio', 'nafta', 'super', 'bar', 'cafe', 'panaderia', 'restaurante']);
 /* tamaños de adentro: todo un 35 % más grande, pasillos al doble de ancho y cuartos 60 % más largos (antes quedaba muy apretado) */
 const ESCALA_SALA = 1.35, ESC_PASILLO = 2, ESC_CUARTO = 1.6, PUERTA_P = 2.4, PUERTA_C = 1.6;
 /* ---------- planos a medida y pisos a distinta altura ----------
@@ -9648,6 +9796,8 @@ const CHARLA = {
   kiosco: { cli: ['¿TENÉS CHICLES?', 'QUIERO UN CHICLE', 'DAME UNA BIRRA BIEN FRÍA', 'UN ALFAJOR Y UNA GASEOSA', '¿TENÉS CARGA PARA EL CELU?', '¿ME FIÁS HASTA EL VIERNES?'], emp: ['¿QUÉ TE PUEDO OFRECER?', 'BIRRA HAY, PERO NO TE FÍO', 'LOS CHICLES ESTÁN ACÁ ADELANTE', 'NO TENGO CAMBIO xD', '¿ALGO MÁS?'] },
   almacen: { cli: ['¿TENÉS FIDEOS?', 'DAME UN KILO DE PAN', 'ANOTALO EN LA LIBRETA', '¿LA LECHE ESTÁ FRESCA?', 'UNA DOCENA DE HUEVOS', 'DAME UNA BIRRA DE LITRO'], emp: ['¿ALGO MÁS, VECINA?', 'LA LIBRETA YA ESTÁ LLENA -_-', 'EL PAN ES DE HOY... DE AYER', 'HAY OFERTA DE YERBA'] },
   farmacia: { cli: ['¿TENÉS ALGO PARA EL DOLOR DE CABEZA?', 'VENGO CON RECETA', '¿HAY DESCUENTO DE LA OBRA SOCIAL?', 'UN JARABE PARA LA TOS'], emp: ['¿TIENE RECETA?', 'ESO SIN RECETA NO SALE', 'UNO CADA OCHO HORAS', 'CON DESCUENTO SALE EL DOBLE xD'] },
+  ropa: { cli: ['¿TENÉS ESTA EN TALLE M?', '¿DÓNDE ESTÁ EL PROBADOR?', '¿ACEPTÁS CUOTAS?', 'BUSCO UN BUZO ABRIGADO', '¿ESTA REMERA DESTIÑE?'], emp: ['EL PROBADOR ESTÁ AL FONDO', 'EN ESE COLOR NO ME QUEDA :(', 'TE QUEDA PINTADA ;)', 'HAY 2 X 1 EN REMERAS', 'TALLE ÚNICO... ÚNICO PARA ALGUNOS xD'] },
+  boutique: { cli: ['BUSCO UN TRAJE PARA UN CASAMIENTO', '¿ES SEDA DE VERDAD?', '¿ME LO PUEDEN AJUSTAR?', 'QUIERO ALGO... EXCLUSIVO'], emp: ['ES DE LA NUEVA COLECCIÓN', 'CORTE ITALIANO, SEÑOR', 'EL PRECIO NO SE PREGUNTA -_-', 'LE QUEDA IMPECABLE', 'EL SASTRE LO AJUSTA EN EL DÍA'] },
   joyeria: { cli: ['¿ESTO ES ORO DE VERDAD?', 'BUSCO UN ANILLO DE COMPROMISO', '¿ME LO ENVUELVE PARA REGALO?'], emp: ['ORO DE 18 KILATES, SEÑOR', 'TENEMOS CUOTAS... CON INTERÉS', 'NO TOQUE EL VIDRIO, POR FAVOR -_-'] },
   cambio: { cli: ['¿A CUÁNTO ESTÁ EL DÓLAR HOY?', 'QUIERO VENDER', '¿HAY BILLETES CHICOS?'], emp: ['SUBIÓ OTRA VEZ, JEFE', '¿COMPRA O VENTA?', 'EN EFECTIVO NOMÁS'] },
   nafta: { cli: ['¿TENÉS CAFÉ?', 'LLENÁ EL TANQUE', '¿DÓNDE ESTÁ EL BAÑO?', 'DAME UNAS MEDIALUNAS', 'UNA BIRRA Y UN CHORI'], emp: ['¿CARGASTE NAFTA?', 'EL BAÑO ESTÁ ROTO -_-', 'CAFÉ CON MEDIALUNAS, PROMO', 'LA BOMBA 3 NO ANDA'] },
@@ -10366,6 +10516,7 @@ function buildRoom(kind, sp) {
     }
   }
   const CO = COMPRAS[kind];   // también se puede comprar, parado frente al mostrador
+  if ((kind === 'ropa' || kind === 'boutique') && R.clerkSpots.length) accion(R, R.clerkSpots[0].x, cz + 1.0, kind === 'boutique' ? 'VER LA COLECCIÓN (COMPRAR ROPA FINA)' : 'VER LA ROPA (COMPRAR)', () => abrirTienda(kind), () => !zombi && !R.heist && !R.copsIn && !R.hostil && R.actors.some(a => a.role === 'clerk' && a.st === 'idle'), 1.5);
   if (CO && R.clerkSpots.length) accion(R, R.clerkSpots[0].x, cz + 1.0, CO[0] + ' ($' + CO[1] + ')', () => comprarLocal(R, CO), () => !R.heist && !R.copsIn && !R.hostil && R.actors.some(a => a.role === 'clerk' && a.st === 'idle'), 1.3);
   /* la estantería de atrás del mostrador termina antes de la puerta del personal (con los pasillos más anchos la tapaba) */
   let estIni = ccx - (cw - 0.2) / 2, estFin = ccx + (cw - 0.2) / 2;
@@ -10520,6 +10671,21 @@ function buildRoom(kind, sp) {
     put(box(0.9, 0.3, 0.04, basic(0x2fbf5a)), ccx, 2.95, -D / 2 + 0.04); put(box(0.3, 0.9, 0.04, basic(0x2fbf5a)), ccx, 2.95, -D / 2 + 0.04);
     roomShelf(R, -W / 2 + 0.3, 1.0, 3.0, 0.45, 2.0, PI / 2, G); roomShelf(R, W / 2 - 0.3, 1.0, 3.0, 0.45, 2.0, -PI / 2, G);
     roomShelf(R, 0, 1.5, 2.4, 0.6, 1.2, 0, G, true);
+  } else if (kind === 'ropa' || kind === 'boutique') {   // percheros contra las paredes, maniquíes al medio y espejo
+    const fino = kind === 'boutique'; backShelf(); wallSign(fino ? 'BOUTIQUE' : 'ROPA', B.sign[0], B.sign[1], 2.6);
+    const metal = mat(fino ? 0xc9a85a : 0xb8bcc6), mq = mat(fino ? 0xc9ccd6 : 0xe8dcc8);
+    const perchero = (x, z0, L) => {
+      put(box(0.05, 0.05, L, metal), x, 1.62, z0 + L / 2); for (const z of [z0 + 0.05, z0 + L - 0.05]) put(box(0.06, 1.62, 0.06, metal), x, 0.81, z);
+      for (let z = z0 + 0.25; z < z0 + L - 0.15; z += 0.2) { const h = rand(0.5, 0.78); put(box(0.44, h, 0.05, mat(pick(G))), x, 1.56 - h / 2, z); }
+      R.obs.push([x - 0.32, x + 0.32, z0, z0 + L]);
+    };
+    const maniqui = (x, z, c1, c2) => { put(box(0.3, 0.82, 0.2, mat(c2)), x, 0.56, z); put(box(0.46, 0.6, 0.26, mat(c1)), x, 1.27, z); put(box(0.12, 0.52, 0.14, mat(c1)), x - 0.3, 1.3, z); put(box(0.12, 0.52, 0.14, mat(c1)), x + 0.3, 1.3, z); put(box(0.2, 0.24, 0.2, mq), x, 1.72, z); };
+    const L = Math.min(3.2, D / 2 - cz - 2.4);
+    perchero(-W / 2 + 0.36, cz + 1.3, L); perchero(W / 2 - 0.36, cz + 1.3, L);
+    const iz = cz + 2.9; put(box(2.6, 0.15, 0.9, fino ? mat(0x16141f) : woodMat), 0, 0.075, iz); R.obs.push([-1.3, 1.3, iz - 0.45, iz + 0.45]);
+    if (fino) { maniqui(-0.8, iz, 0x1b1a22, 0x1b1a22); maniqui(0, iz, 0x24345c, 0x24345c); maniqui(0.8, iz, 0xf4f1ea, 0x77778a); put(box(2.2, 0.02, 1.8, mat(0x7a1f33)), 0, 0.012, iz + 1.8); roomPlant(R, -W / 2 + 0.6, D / 2 - 0.7); roomPlant(R, W / 2 - 0.6, D / 2 - 0.7); }
+    else { maniqui(-0.8, iz, 0xd62828, 0x2f4a7a); maniqui(0, iz, 0xffc93c, 0x23222a); maniqui(0.8, iz, 0x4f9a5a, 0xc9b38a); }
+    put(box(0.04, 1.7, 0.9, basic(0xcfe0ea)), -W / 2 + 0.04, 1.2, D / 2 - 1.3); put(box(0.05, 1.82, 1.02, metal), -W / 2 + 0.03, 1.2, D / 2 - 1.3);
   } else if (kind === 'joyeria') {
     put(box(cw - 0.6, 1.4, 0.04, basic(0xc8d0dc)), ccx, 2.0, -D / 2 + 0.03); wallSign('JOYERÍA', '#1d1b2e', '#e8c766', 2.6);
     roomCase(R, ccx, -D / 2 + 0.45, cw - 0.8, 0.6, 0);
@@ -12411,19 +12577,19 @@ function openPause() {
   if (net.on) {   // de a dos no hay pausa: se abre el menú y el juego sigue andando atrás
     input.l = input.r = input.brake = input.up = input.down = false; input.fwd = false; shootHeld = false; player.walking = false; bF.classList.remove('on');
     document.getElementById('resumeBtn').textContent = 'SEGUIR JUGANDO'; document.getElementById('quitBtn').hidden = false;
-    document.getElementById('netPausa').hidden = false; renderToggles(); dibujarRep(); pauseOv.hidden = false; return;
+    document.getElementById('netPausa').hidden = false; pauseModo('pausa'); renderToggles(); dibujarRep(); pauseOv.hidden = false; return;
   }
   document.getElementById('netPausa').hidden = true;
   resumeState = state; state = 'pause'; input.l = input.r = input.brake = input.up = input.down = false; shootHeld = false;
   document.getElementById('resumeBtn').textContent = 'SEGUIR JUGANDO'; document.getElementById('quitBtn').hidden = false;
-  renderToggles(); dibujarRep(); pauseOv.hidden = false;
+  pauseModo('pausa'); renderToggles(); dibujarRep(); pauseOv.hidden = false;
 }
 function closePause() { pauseOv.hidden = true; if (state === 'pause') state = resumeState; lockMouse(); }
 function updateBest() { document.getElementById('bestLine').textContent = [best ? 'Tu récord: ' + best + ' desmayados' : '', Z.best ? 'Zombies: ' + Z.best + (Z.best === 1 ? ' noche' : ' noches') : ''].filter(Boolean).join(' · '); }
 pauseBtn.addEventListener('click', openPause);
 document.getElementById('resumeBtn').addEventListener('click', closePause);
 document.getElementById('quitBtn').addEventListener('click', () => { pauseOv.hidden = true; closeRoom(); state = 'menu'; if (zombi) { zombi = false; aplicarCielo(); } document.body.classList.add('menu-open'); menuEl.hidden = false; pauseBtn.hidden = true; updateBest(); });
-document.getElementById('optBtn').addEventListener('click', () => { document.getElementById('netPausa').hidden = true; renderToggles(); document.getElementById('resumeBtn').textContent = 'VOLVER'; document.getElementById('quitBtn').hidden = true; pauseOv.hidden = false; });
+document.getElementById('optBtn').addEventListener('click', () => { pauseModo('opc'); document.getElementById('netPausa').hidden = true; renderToggles(); document.getElementById('resumeBtn').textContent = 'VOLVER'; document.getElementById('quitBtn').hidden = true; pauseOv.hidden = false; });
 document.getElementById('howBtn').addEventListener('click', () => { helpOv.hidden = false; });
 document.getElementById('helpBtn2').addEventListener('click', () => { helpOv.hidden = false; });
 document.getElementById('helpBack').addEventListener('click', () => { helpOv.hidden = true; });
