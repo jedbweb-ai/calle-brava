@@ -3,6 +3,10 @@
 Cuando agarrás un cómic en el juego aparece una carta con la tapa. Hoy la tapa es un dibujo simple pintado por el juego.
 Si en esta carpeta existe un archivo `N.jpg` (N = número del cómic, por ejemplo `1.jpg`), el juego muestra ese dibujo en la carta.
 
+## La forma rápida
+
+Abrí `prompts.html` (en la web: https://jedbweb-ai.github.io/calle-brava/comics/prompts.html): tiene los 120 prompts listos, se copian de a varios por vez y marca cuáles ya hiciste.
+
 ## Formato de cada imagen
 
 - Vertical, proporción 5:7 (por ejemplo 660 × 920 px), en JPG, de menos de 150 KB.

@@ -324,6 +324,7 @@ body.menu-open #hud,body.menu-open #controls,body.menu-open #hint,body.menu-open
     <span class="sub">Activá o desactivá partes del juego. Se guarda para la próxima.</span>
     <div id="repBox" class="repbox"></div>
     <div id="comicBox" class="repbox"></div>
+    <div id="ropaBox" class="repbox"></div>
     <div id="toggles" class="toggles"></div>
     <button id="resumeBtn" class="big">SEGUIR JUGANDO</button>
     <div class="row2">
@@ -3353,7 +3354,7 @@ function comprarPuesto(q) {
   if (T.id === 'balas') { const A = player.gun, G = A && GUNS[A.key]; if (!G || G.throw || G.rocket) { sfx('click'); pop(A ? 'PARA ESO NO TENGO NADA, JEFE' : '¿BALAS? ¿Y EL FIERRO? xD', v.x, 2.8, v.z, 'talk'); return; } A.reserve += G.ammo; updateShootBtn(); di('+1 CARGADOR'); }
   else if (T.cura) { player.hp = Math.min(player.maxHp, player.hp + T.cura); drawHearts(); di(T.cura > 3 ? '¡VIDA LLENA! +♥' : '+' + '♥'.repeat(T.cura)); }
   else if (T.id === 'ropa') {
-    const col = pick([0x2bb3a3, 0xffc93c, 0x5b6aa8, 0xf4f1ea, 0x3f8c6a, 0x9b5a7a, 0xe07a2a, 0x2a2633]); player.rig.mats[0].color.setHex(col); player.rig.mats[1].color.setHex(col);
+    const it = ropaAzar(); if (it) { ropaDar(it.id); pop(it.n, player.x, 3.1, player.z, 'got'); }
     if (wanted.level <= 1 && (wanted.level > 0 || wanted.pending > 0)) { wanted.heat = 0; wanted.pending = 0; wanted.unseen = 0; setWantedLevel(); drawWanted(); showZone('TE CAMBIASTE LA PINTA: YA NO TE RECONOCEN ;)'); } else di(wanted.level > 1 ? 'ROPA NUEVA (ESTÁS MUY BUSCADO PARA ZAFAR)' : '¡ROPA NUEVA!');
   }
   else if (T.id === 'usados') { const k = pick(['bate', 'cano', 'sarten', 'palo']); equip(k); di('¡' + WEAPONS[k].name.toUpperCase() + '!'); }
@@ -4805,7 +4806,7 @@ function makePerson(o) {
   if (o.backpack) { const bp = box(0.42, 0.5, 0.2, mat(o.backpack)); bp.position.set(0, 1.3, 0.27); body.add(bp); }
   if (o.bag) { const bg = box(0.12, 0.3, 0.34, mat(o.bag)); bg.position.set(-0.36 * w, 0.98, 0); body.add(bg); const st = box(0.04, 0.6, 0.04, mat(o.bag)); st.position.set(-0.3 * w, 1.35, 0); body.add(st); }
   if (o.camera) { const cm = box(0.2, 0.14, 0.1, mat(0x1d1b2e)); cm.position.set(0.08, 1.25, -0.2); body.add(cm); }
-  if (o.hood) { const hd = box(0.5, 0.2, 0.18, shirt); hd.position.set(0, 0.06, 0.2); head.add(hd); }
+  let hdM = null; if (o.hood) { const hd = box(0.5, 0.2, 0.18, shirt); hd.position.set(0, 0.06, 0.2); head.add(hd); hdM = hd; }
   const arms = [], legs = [];
   for (const sx of [-1, 1]) {
     const a = new THREE.Group(); a.position.set(sx * 0.37 * w, 1.54, 0); body.add(a);
@@ -4822,7 +4823,7 @@ function makePerson(o) {
   const sh = new THREE.Mesh(shadowGeo, shadowMat); sh.rotation.x = -PI / 2; sh.position.y = 0.015; sh.scale.setScalar(s); g.add(sh);
   scene.add(g);
   sombrear(g, false); sh.castShadow = false;
-  return { g, body, head, armL: arms[0], armR: arms[1], legL: legs[0], legR: legs[1], mats: [shirt, shirtF, skin, face], s, held: null, shadow: sh, o };
+  return { g, body, head, armL: arms[0], armR: arms[1], legL: legs[0], legR: legs[1], mats: [shirt, shirtF, skin, face], s, held: null, shadow: sh, o, mp: pants, ms: shoe, hd: hdM };
 }
 function hold(r, key) {
   if (r.held) { r.armR.remove(r.held); r.held = null; }
@@ -5249,13 +5250,134 @@ function spawnPickup() {
   dropPickup(key, pos.x, pos.z);
 }
 
+/* ---------- inventario de ropa (18/12/2026) ----------
+   Gorros, ropa, pantalones y zapatillas para el jugador. Se cambian desde la Pausa (`dibujarRopa`), se compran ahí mismo o en el puesto de ropa de las ferias,
+   y aparecen en bolsas rosas por la calle (`updateRopa`). Lo que tenés y lo que llevás puesto queda guardado en `localStorage` (`ROPA_KEY`). `vestir()` lo aplica al muñeco. */
+const ROPA_KEY = 'calle-brava-ropa';
+const ROPA_CAT = [['g', 'GORROS'], ['r', 'ROPA'], ['p', 'PANTALONES'], ['z', 'ZAPATILLAS']];
+const ROPA = [   // p = precio (sin precio: solo se encuentra en la calle) · f = forma del gorro · e = dibujo de la tela (SHIRT_TEX) · cap = con capucha
+  { id: 'g0', c: 'g', n: 'SIN GORRO', base: 1 },
+  { id: 'g1', c: 'g', n: 'GORRA ROJA', p: 250, col: 0xd62828, f: 'gorra' }, { id: 'g2', c: 'g', n: 'GORRA NEGRA', p: 250, col: 0x2a2633, f: 'gorra' },
+  { id: 'g3', c: 'g', n: 'GORRA AZUL PARA ATRÁS', p: 300, col: 0x2f5fd0, f: 'atras' }, { id: 'g4', c: 'g', n: 'GORRO DE LANA VERDE', p: 300, col: 0x3f8c6a, f: 'lana' },
+  { id: 'g5', c: 'g', n: 'GORRO DE LANA BORDÓ', p: 300, col: 0x8a2a3a, f: 'lana' }, { id: 'g6', c: 'g', n: 'SOMBRERO DE PAJA', p: 400, col: 0xe6cf8a, f: 'ala' },
+  { id: 'g7', c: 'g', n: 'PILUSO BLANCO', p: 350, col: 0xf4f1ea, f: 'piluso' }, { id: 'g8', c: 'g', n: 'BOINA NEGRA', p: 450, col: 0x1f1c26, f: 'boina' },
+  { id: 'g9', c: 'g', n: 'VINCHA AMARILLA', p: 200, col: 0xffc93c, f: 'vincha' }, { id: 'g10', c: 'g', n: 'SOMBRERO DE CAMPO', p: 600, col: 0x6b4a2e, f: 'campo' },
+  { id: 'g11', c: 'g', n: 'CASCO DE OBRA', col: 0xffc21a, f: 'casco' }, { id: 'g12', c: 'g', n: 'GALERA', col: 0x18161f, f: 'galera' },
+  { id: 'g13', c: 'g', n: 'GORRO DE COCINERO', col: 0xffffff, f: 'cocinero' }, { id: 'g14', c: 'g', n: 'GORRA DORADA', col: 0xd9b23a, f: 'gorra' },
+  { id: 'r0', c: 'r', n: 'BUZO ROJO', base: 1, col: 0xe0483a, e: 4, cap: 1 },
+  { id: 'r1', c: 'r', n: 'REMERA BLANCA', p: 200, col: 0xf4f1ea, e: 0 }, { id: 'r2', c: 'r', n: 'REMERA NEGRA', p: 200, col: 0x2a2633, e: 0 },
+  { id: 'r3', c: 'r', n: 'REMERA RAYADA AZUL', p: 300, col: 0x4f7fe0, e: 1 }, { id: 'r4', c: 'r', n: 'CAMISA CELESTE', p: 400, col: 0x9fd0f0, e: 2 },
+  { id: 'r5', c: 'r', n: 'CAMISA A CUADROS VERDE', p: 400, col: 0x4f9a5a, e: 5 }, { id: 'r6', c: 'r', n: 'REMERA ESTAMPADA NARANJA', p: 350, col: 0xff8a2a, e: 3 },
+  { id: 'r7', c: 'r', n: 'CAMPERA DE CUERO', p: 900, col: 0x2b2426, e: 4 }, { id: 'r8', c: 'r', n: 'BUZO VIOLETA', p: 500, col: 0x7a4fd6, e: 4, cap: 1 },
+  { id: 'r9', c: 'r', n: 'CAMPERA AMARILLA', p: 600, col: 0xffc93c, e: 4 }, { id: 'r10', c: 'r', n: 'BUZO GRIS', p: 450, col: 0x8a8a94, e: 0, cap: 1 },
+  { id: 'r11', c: 'r', n: 'CAMISA HAWAIANA', p: 550, col: 0x2bb3a3, e: 3 },
+  { id: 'r12', c: 'r', n: 'CAMISETA CELESTE Y BLANCA', col: 0x8fd0ff, e: 1 }, { id: 'r13', c: 'r', n: 'SACO DORADO', col: 0xd9b23a, e: 2 },
+  { id: 'r14', c: 'r', n: 'CAMPERA ROSA FLÚO', col: 0xff5fa8, e: 4 }, { id: 'r15', c: 'r', n: 'BUZO VERDE MILITAR', col: 0x5a6b3a, e: 3, cap: 1 },
+  { id: 'p0', c: 'p', n: 'JEAN AZUL', base: 1, col: 0x2f4a7a },
+  { id: 'p1', c: 'p', n: 'JEAN NEGRO', p: 250, col: 0x23222a }, { id: 'p2', c: 'p', n: 'PANTALÓN BEIGE', p: 300, col: 0xc9b38a }, { id: 'p3', c: 'p', n: 'JOGGING GRIS', p: 250, col: 0x8a8a94 },
+  { id: 'p4', c: 'p', n: 'PANTALÓN VERDE MILITAR', p: 350, col: 0x55633a }, { id: 'p5', c: 'p', n: 'PANTALÓN BORDÓ', p: 350, col: 0x7a2a3a }, { id: 'p6', c: 'p', n: 'JEAN CELESTE', p: 300, col: 0x7fa8d6 },
+  { id: 'p7', c: 'p', n: 'PANTALÓN MARRÓN', p: 300, col: 0x6b4a2e }, { id: 'p8', c: 'p', n: 'PANTALÓN BLANCO', col: 0xf2efe6 }, { id: 'p9', c: 'p', n: 'PANTALÓN DORADO', col: 0xd9b23a },
+  { id: 'p10', c: 'p', n: 'JOGGING ROJO', col: 0xd62828 },
+  { id: 'z0', c: 'z', n: 'ZAPATILLAS BLANCAS', base: 1, col: 0xf2efe6 },
+  { id: 'z1', c: 'z', n: 'ZAPATILLAS NEGRAS', p: 200, col: 0x1f1c26 }, { id: 'z2', c: 'z', n: 'ZAPATILLAS ROJAS', p: 300, col: 0xd62828 }, { id: 'z3', c: 'z', n: 'ZAPATILLAS AZULES', p: 300, col: 0x2f5fd0 },
+  { id: 'z4', c: 'z', n: 'ZAPATILLAS AMARILLAS', p: 350, col: 0xffc93c }, { id: 'z5', c: 'z', n: 'BOTAS MARRONES', p: 450, col: 0x5a3a24 }, { id: 'z6', c: 'z', n: 'ZAPATILLAS VERDES', p: 350, col: 0x3fae4a },
+  { id: 'z7', c: 'z', n: 'ZAPATILLAS FLÚO', col: 0xb6ff3a }, { id: 'z8', c: 'z', n: 'ZAPATILLAS DORADAS', col: 0xd9b23a }, { id: 'z9', c: 'z', n: 'ZAPATILLAS ROSAS', col: 0xff5fa8 }
+];
+const ropaDe = id => ROPA.find(q => q.id === id);
+const ropa = { tengo: new Set(), puesto: { g: 'g0', r: 'r0', p: 'p0', z: 'z0' } };
+try { const d = JSON.parse(localStorage.getItem(ROPA_KEY) || 'null'); if (d && Array.isArray(d.t)) { for (const id of d.t) if (ropaDe(id)) ropa.tengo.add(id); for (const [c] of ROPA_CAT) { const q = d.p && ropaDe(d.p[c]); if (q && q.c === c && (q.base || ropa.tengo.has(q.id))) ropa.puesto[c] = q.id; } } } catch (e) {}
+for (const q of ROPA) if (q.base) ropa.tengo.add(q.id);
+function ropaGuardar() { try { localStorage.setItem(ROPA_KEY, JSON.stringify({ t: [...ropa.tengo], p: ropa.puesto })); } catch (e) {} }
+function gorroMalla(q) {   // el gorro, armado con cajas y cilindros sobre la cabeza (la cara mira a -z)
+  const g = new THREE.Group(), m = new THREE.MeshLambertMaterial({ color: q.col }), m2 = new THREE.MeshLambertMaterial({ color: new THREE.Color(q.col).multiplyScalar(0.72) });
+  const b = (w, h, d, x, y, z, mm) => { const o = box(w, h, d, mm || m); o.position.set(x, y, z); g.add(o); return o; };
+  const ci = (r0, r1, h, y, mm) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, 14), mm || m); o.position.y = y; g.add(o); return o; };
+  if (q.f === 'gorra' || q.f === 'atras') { b(0.46, 0.13, 0.46, 0, 0.525, 0); b(0.44, 0.04, 0.2, 0, 0.47, q.f === 'atras' ? 0.3 : -0.3, m2); b(0.06, 0.03, 0.06, 0, 0.6, 0, m2); }
+  else if (q.f === 'lana') { b(0.46, 0.2, 0.46, 0, 0.56, 0); b(0.48, 0.09, 0.48, 0, 0.455, 0, m2); b(0.11, 0.1, 0.11, 0, 0.7, 0, m2); }
+  else if (q.f === 'ala') { ci(0.44, 0.44, 0.04, 0.47); ci(0.22, 0.25, 0.2, 0.58); ci(0.255, 0.255, 0.05, 0.5, m2); }
+  else if (q.f === 'piluso') { ci(0.23, 0.27, 0.17, 0.56); ci(0.27, 0.4, 0.08, 0.465, m2); }
+  else if (q.f === 'boina') { const o = ci(0.3, 0.27, 0.08, 0.51); o.position.x = 0.05; o.rotation.z = -0.12; b(0.04, 0.05, 0.04, 0.05, 0.57, 0, m2); }
+  else if (q.f === 'vincha') { b(0.44, 0.08, 0.44, 0, 0.4, 0); b(0.12, 0.16, 0.08, 0, 0.36, 0.25, m2); }
+  else if (q.f === 'campo') { b(0.74, 0.03, 0.66, 0, 0.47, 0); b(0.34, 0.2, 0.36, 0, 0.58, 0); b(0.35, 0.05, 0.37, 0, 0.51, 0, m2); }
+  else if (q.f === 'casco') { b(0.48, 0.17, 0.48, 0, 0.535, 0); b(0.5, 0.04, 0.58, 0, 0.46, -0.04, m2); b(0.08, 0.05, 0.44, 0, 0.64, 0, m2); }
+  else if (q.f === 'galera') { ci(0.36, 0.36, 0.03, 0.47); ci(0.22, 0.22, 0.38, 0.67); ci(0.225, 0.225, 0.06, 0.52, new THREE.MeshLambertMaterial({ color: 0xc8442e })); }
+  else if (q.f === 'cocinero') { b(0.4, 0.18, 0.4, 0, 0.55, 0); b(0.52, 0.2, 0.52, 0, 0.73, 0); }
+  return g;
+}
+function vestir() {   // pone en el muñeco lo que dice `ropa.puesto`
+  const r = player.rig, R = ropaDe(ropa.puesto.r), Pa = ropaDe(ropa.puesto.p), Z = ropaDe(ropa.puesto.z), G = ropaDe(ropa.puesto.g);
+  if (!r.vest) { r.vest = true; const mp = r.mp.clone(), ms = r.ms.clone(), a = r.mp, c = r.ms; r.g.traverse(o => { if (o.material === a) o.material = mp; else if (o.material === c) o.material = ms; }); r.mp = mp; r.ms = ms; }
+  r.mp.color.setHex(Pa.col); r.ms.color.setHex(Z.col);
+  r.mats[1].map = SHIRT_TEX[R.e || 0]; r.mats[1].needsUpdate = true; if (r.hd) r.hd.visible = !!R.cap;
+  if (player.disfraz) r.uniformeOrig = [R.col, R.col];
+  else { r.uniformeOrig = null; if (player.futbol && player.futbol.col != null) player.futbol.col = R.col; else { r.mats[0].color.setHex(R.col); r.mats[1].color.setHex(R.col); } }
+  if (r.gorro) { r.head.remove(r.gorro); r.gorro = null; }
+  if (G.f) { r.gorro = gorroMalla(G); r.head.add(r.gorro); }
+}
+function ropaDar(id) { const q = ropaDe(id); ropa.tengo.add(id); ropa.puesto[q.c] = id; ropaGuardar(); vestir(); }
+function ropaAzar() { const l = ROPA.filter(q => !ropa.tengo.has(q.id)); if (!l.length) return null; const e = l.filter(q => !q.p); return e.length && Math.random() < 0.5 ? pick(e) : pick(l); }
+/* bolsas de ropa en la calle: cada tanto aparece una cerca, en la vereda; adentro hay una prenda que no tenés */
+const ropaBolsas = []; let ropaT = 25;
+const ropaAroMat = new THREE.MeshBasicMaterial({ color: 0xff5fa8, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false });
+function ropaBolsaPoner(x, z) {
+  const g = new THREE.Group(), h = new THREE.Group(), a = box(0.44, 0.46, 0.2, mat(0xff5fa8)), b = box(0.22, 0.16, 0.03, mat(0x2a2633)), c = box(0.2, 0.12, 0.21, mat(0xfff4e2));
+  b.position.y = 0.3; c.position.y = 0.02; h.add(a, b, c); h.position.y = 1.1; g.add(h);
+  const aro = new THREE.Mesh(comicAroGeo, ropaAroMat); aro.rotation.x = -PI / 2; aro.position.y = 0.06; g.add(aro);
+  const y = hgt(x, z) + hRampa(x, z); g.position.set(x, y, z); scene.add(g); ropaBolsas.push({ g, h, x, z, y, t: 0 });
+}
+function ropaAgarrar(q, i) {
+  scene.remove(q.g); ropaBolsas.splice(i, 1); burst(q.x, q.y + 1.1, q.z, 0xff5fa8, 10, 3); sfx('pick');
+  const it = ropaAzar();
+  if (!it) { addMoney(150); pop('YA TENÉS TODA LA ROPA · +$150', player.x, 2.6, player.z, 'got'); return; }
+  ropaDar(it.id); pop('¡ROPA NUEVA!', player.x, 2.6, player.z, 'got'); showZone('ENCONTRASTE: ' + it.n + ' · TE LA PUSISTE (SE CAMBIA EN LA PAUSA)');
+}
+function updateRopa(dt) {
+  if (state === 'play' && !player.tren && !player.bus && !player.air) {
+    ropaT -= dt;
+    if (ropaT <= 0) {
+      ropaT = rand(50, 90);
+      if (ropaBolsas.length < 2 && ropaAzar()) { const s = streetSpot(rand(20, 34), pick([-1, 1]) * rand(7.4, 9.2)), o = { x: s.x, z: s.z }; clampWalk(o); if (!fuera(o.x, o.z, HALF + 8) && !solidAt(o.x, o.z)) ropaBolsaPoner(o.x, o.z); else ropaT = 6; }
+    }
+  }
+  for (let i = ropaBolsas.length - 1; i >= 0; i--) {
+    const q = ropaBolsas[i], d = Math.hypot(q.x - player.x, q.z - player.z);
+    if (d > 120) { scene.remove(q.g); ropaBolsas.splice(i, 1); continue; }
+    q.t += dt; q.h.position.y = 1.1 + Math.sin(q.t * 2.6) * 0.1; q.h.rotation.y += dt * 1.8;
+    if (d < 1.35 && state === 'play' && !player.car && !player.air && !player.down && Math.abs(yDe(player) - q.y) < 2.5) ropaAgarrar(q, i);
+  }
+}
+let ropaTab = 'g', ropaMsg = '';
+function ropaTocar(id) {   // en la Pausa: ponerte algo que tenés o comprarlo
+  const q = ropaDe(id); if (!q) return;
+  if (ropa.tengo.has(id)) { ropa.puesto[q.c] = id; ropaGuardar(); vestir(); ropaMsg = 'TE PUSISTE: ' + q.n; sfx('click'); }
+  else if (!q.p) { ropaMsg = q.n + ' NO SE VENDE: BUSCÁ LAS BOLSAS ROSAS EN LA CALLE'; sfx('click'); }
+  else if (player.money < q.p) { ropaMsg = 'NO TE ALCANZA: ' + q.n + ' SALE $' + q.p; sfx('click'); }
+  else { addMoney(-q.p); ropaDar(id); ropaMsg = 'COMPRASTE Y TE PUSISTE: ' + q.n; sfx('cash'); }
+}
+function dibujarRopa() {   // en la Pausa: el inventario de ropa
+  const el = document.getElementById('ropaBox'); if (!el) return;
+  if (!el.dataset.ok) { el.dataset.ok = '1'; el.addEventListener('click', e => { const b = e.target.closest('[data-tab],[data-ropa]'); if (!b) return; if (b.dataset.tab) { ropaTab = b.dataset.tab; ropaMsg = ''; } else ropaTocar(b.dataset.ropa); dibujarRopa(); }); }
+  const hx = c => '#' + c.toString(16).padStart(6, '0'), bt = 'font:inherit;font-weight:900;cursor:pointer;border:2px solid #1d1b2e;border-radius:8px;';
+  const tabs = ROPA_CAT.map(([c, n]) => '<button type="button" data-tab="' + c + '" style="' + bt + 'flex:1 1 0;min-width:0;padding:6px 2px;font-size:11px;background:' + (c === ropaTab ? '#ffd23c' : '#fff') + ';color:#1d1b2e">' + n + '</button>').join('');
+  const items = ROPA.filter(q => q.c === ropaTab).map(q => {
+    const ten = ropa.tengo.has(q.id), pu = ropa.puesto[q.c] === q.id, est = pu ? 'PUESTO' : ten ? 'PONER' : q.p ? '$' + q.p : 'EN LA CALLE';
+    return '<button type="button" data-ropa="' + q.id + '" style="' + bt + 'display:flex;align-items:center;gap:6px;text-align:left;padding:5px 6px;font-size:11px;line-height:1.1;background:' + (pu ? '#ffd23c' : ten ? '#fff' : '#ece6da') + ';color:#1d1b2e;opacity:' + (ten || q.p ? 1 : 0.7) + '">' +
+      '<i style="flex:0 0 auto;width:18px;height:18px;border:2px solid #1d1b2e;border-radius:5px;position:static;background:' + (q.col != null ? hx(q.col) : 'repeating-linear-gradient(45deg,#fff 0 4px,#ccc 4px 8px)') + '"></i>' +
+      '<span style="flex:1 1 auto;min-width:0;font-weight:900">' + q.n + '<small style="display:block;text-align:left;font-size:10px;font-weight:700;color:' + (ten ? '#2a7a4a' : '#8a3b2a') + '">' + est + '</small></span></button>';
+  }).join('');
+  const van = ROPA.filter(q => ropa.tengo.has(q.id)).length;
+  el.innerHTML = '<b>Tu ropa</b><div style="display:flex;gap:4px">' + tabs + '</div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:4px;max-height:176px;overflow:auto">' + items + '</div>' +
+    '<div class="rep" style="display:block;font-size:11px;opacity:.9">' + (ropaMsg || 'Tenés ' + van + ' de ' + ROPA.length + ' prendas. Tocá una para ponértela o comprarla; también hay en el puesto de ropa de las ferias y en bolsas rosas por la calle.') + ' · Plata: $' + player.money + '</div>';
+}
+vestir();
+
 /* ---------- cómics coleccionables (18/12/2026) ----------
    120 cómics de superhéroes inventados repartidos por el mapa: algunos a la vista en la vereda, la mayoría medio escondidos (callejones, fondos de plazas, canchitas, obras,
    la sierra, la playa...) y 30 adentro de locales y viviendas (`comicInteriores`, `comicSala`). 80 son del juego normal y 40 (edición zombie, `comicZ(n)`) solo del modo zombies.
    Al agarrar uno aparece 7 s una carta en la pantalla con la tapa en grande (`comicCarta`; si existe `comics/N.jpg` usa ese dibujo en vez de la tapa pintada). Cada uno es una tapa pintada en canvas que flota y gira
    sobre un aro celeste; se agarra pasando por arriba a pie. Lo juntado queda guardado para siempre en `localStorage` (`COMIC_KEY`) y se ve en la Pausa (`dibujarComics`).
    Los lugares salen de `comicLugares()` (siempre los mismos) y se corrigen con `clampWalk` para que no queden adentro de algo. En CBM cada jugador junta los suyos. */
-const COMIC_KEY = 'calle-brava-comics', COMIC_PLATA = 200;
+const COMIC_KEY = 'calle-brava-comics', COMIC_PLATA = 200, COMIC_REPE = 50;   // el que ya tenías de otra partida paga menos y no suma a la cuenta
 const COMICS = [   // [héroe, villano, color del héroe, color del fondo]
   ['EL HOMBRE MOSCA', 'EL DOCTOR CALAMAR', '#3fae4a', '#ffd23c'], ['CAPITÁN BARRIO', 'LA CALAVERA NARANJA', '#6ec6ff', '#e8483a'], ['EL HOMBRE DE CHAPA', 'EL MANDARINO', '#b8c2cc', '#ff8a2a'],
   ['LA MOLE VIOLETA', 'LA ABOMINABLE SUEGRA', '#9a4fd6', '#b6e04a'], ['TRONADOR, EL DEL MARTILLO', 'LOCO KI', '#f2d24a', '#3a6fd6'], ['EL DOCTOR RARÍSIMO', 'EL DEMONIO DEL TERCER PISO', '#d63a6a', '#3ad6c0'],
@@ -5291,8 +5413,10 @@ const comicZ = n => (n >= 30 && n < 45) || n >= 95;   // edición zombie (los n�
 const comicTot = zb => COMICS.reduce((a, c, n) => a + (comicZ(n) === zb ? 1 : 0), 0), comicVan = zb => [...comicsOk].filter(k => k < COMICS.length && comicZ(k) === zb).length;
 const comicTitulo = n => COMICS[n][0] + ' CONTRA ' + COMICS[n][1];
 let comicsOk = new Set(); try { comicsOk = new Set(JSON.parse(localStorage.getItem(COMIC_KEY) || '[]')); } catch (e) {}
+const comicsHoy = new Set();   // los que ya agarraste en esta partida (vuelven a aparecer en la próxima)
 const comics = []; let comicsModo = null;   // los que faltan juntar en esta partida: { n, x, z, y, g, tapa, fijo, t }
 const comicAroMat = new THREE.MeshBasicMaterial({ color: 0x4de3ff, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false });
+const comicAroMat2 = new THREE.MeshBasicMaterial({ color: 0x9aa0a8, transparent: true, opacity: 0.75, side: THREE.DoubleSide, depthWrite: false });   // aro gris: ese ya lo tenés
 const comicGeo = new THREE.PlaneGeometry(0.66, 0.92), comicAroGeo = new THREE.RingGeometry(0.5, 0.72, 28);
 function comicTapa(n, k = 1) {   // la tapa: fondo de color con rayos, el héroe con antifaz y capa, título arriba y número abajo (k = escala, para la carta grande)
   const C = COMICS[n], zb = comicZ(n), c = document.createElement('canvas'); c.width = 132 * k; c.height = 184 * k; const g = c.getContext('2d'), r = mulberry(n * 977 + 13); g.scale(k, k);
@@ -5355,37 +5479,39 @@ function comicInteriores() {
 }
 const comicEsIn = n => (n >= 75 && n < 95) || n >= 110, comicLugarN = n => n < 45 ? n : n < 75 ? n : n - 20;   // qué lugar de comicLugares() le toca a cada número de la calle
 function comicSala(R, s) {   // al entrar a un lugar: si acá hay un cómic sin juntar, aparece bien al fondo, en un lugar al que se llega caminando
-  const i = Math.floor(s.x / P), j = Math.floor(s.z / P), e = comicInteriores().find(e => e.i === i && e.j === j && e.kind === s.kind && comicZ(e.n) === zombi && !comicsOk.has(e.n)); if (!e) return;
+  const i = Math.floor(s.x / P), j = Math.floor(s.z / P), e = comicInteriores().find(e => e.i === i && e.j === j && e.kind === s.kind && comicZ(e.n) === zombi && !comicsHoy.has(e.n)); if (!e) return;
   const f = navCampo(R, R.px, R.pz), N = R.nav; if (!f || !N) return;
   let max = 0; for (let k = 0; k < f.length; k++) if (f[k] < 1e8 && f[k] > max) max = f[k];
   const ok = []; for (let b = 1; b < N.nz - 1; b++) for (let a = 1; a < N.nx - 1; a++) { const k = b * N.nx + a; if (f[k] > 1e8 || f[k] < max * 0.72) continue; let li = true; for (let q = -1; q <= 1 && li; q++) for (let w = -1; w <= 1; w++) if (!N.libre[k + q * N.nx + w]) { li = false; break; } if (li) ok.push(k); }
   if (!ok.length) return;
   const k = ok[hashTxt(s.id + 'comic') % ok.length], x = N.x0 + (k % N.nx + 0.5) * N.c, z = N.z0 + (Math.floor(k / N.nx) + 0.5) * N.c, g = new THREE.Group(), tapa = new THREE.Mesh(comicGeo, comicMat(e.n));
-  const aro = new THREE.Mesh(comicAroGeo, comicAroMat); aro.rotation.x = -PI / 2; aro.position.y = 0.06; aro.scale.setScalar(0.8); g.add(tapa, aro); g.position.set(x, ySala(R, x, z), z); R.scene.add(g);
+  const aro = new THREE.Mesh(comicAroGeo, comicsOk.has(e.n) ? comicAroMat2 : comicAroMat); aro.rotation.x = -PI / 2; aro.position.y = 0.06; aro.scale.setScalar(0.8); g.add(tapa, aro); g.position.set(x, ySala(R, x, z), z); R.scene.add(g);
   R.comic = { n: e.n, x, z, g, tapa, t: 0 };
 }
 function comicSalaUpd(R, dt) {
   const q = R.comic; q.t += dt; q.tapa.position.y = 1.2 + Math.sin(q.t * 2.4) * 0.1; q.tapa.rotation.y += dt * 1.6;
   if (state === 'inside' && !player.down && Math.hypot(R.px - q.x, R.pz - q.z) < 1.25) { R.scene.remove(q.g); R.comic = null; comicGanar(q.n); }
 }
-function comicsArmar() {   // al empezar la partida (y si cambia el modo): arma los que todavía no juntaste
+function comicsArmar(nueva) {   // al empezar la partida (y si cambia el modo): aparecen todos, también los que ya tenés (esos con el aro gris)
+  if (nueva) comicsHoy.clear();
   for (const q of comics) if (q.g) scene.remove(q.g); comics.length = 0; comicsModo = zombi;
   const S = comicLugares();
   for (let n = 0; n < COMICS.length; n++) {
-    if (comicZ(n) !== zombi || comicsOk.has(n) || comicEsIn(n)) continue;
+    if (comicZ(n) !== zombi || comicsHoy.has(n) || comicEsIn(n)) continue;
     const L = S[comicLugarN(n)]; if (!L) continue;
     const o = { x: L[0], z: L[1] }; clampWalk(o); comics.push({ n, x: o.x, z: o.z, y: 0, g: null, tapa: null, fijo: false, t: n * 1.7 });
   }
 }
 function comicAgarrar(q, i) { scene.remove(q.g); comics.splice(i, 1); burst(q.x, q.y + 1.2, q.z, 0x4de3ff, 10, 3); comicGanar(q.n); }
 function comicGanar(n) {
-  comicsOk.add(n); try { localStorage.setItem(COMIC_KEY, JSON.stringify([...comicsOk])); } catch (e) {}
+  const nuevo = !comicsOk.has(n); comicsHoy.add(n);
+  if (nuevo) { comicsOk.add(n); try { localStorage.setItem(COMIC_KEY, JSON.stringify([...comicsOk])); } catch (e) {} }
   const zb = comicZ(n), tot = comicTot(zb), van = comicVan(zb);
-  addMoney(COMIC_PLATA); sfx('cash'); comicCarta(n, van, tot);
-  if (van === tot) setTimeout(() => { addMoney(5000); sfx('cash'); showZone('¡COLECCIÓN COMPLETA! +$5000'); }, 7500);
+  addMoney(nuevo ? COMIC_PLATA : COMIC_REPE); sfx('cash'); comicCarta(n, van, tot, nuevo);
+  if (nuevo && van === tot) setTimeout(() => { addMoney(5000); sfx('cash'); showZone('¡COLECCIÓN COMPLETA! +$5000'); }, 7500);
 }
 let comicOv = null, comicOvT = 0;
-function comicCarta(n, van, tot) {   // la carta del cómic en la pantalla: tapa grande, título y cuenta; dura 7 s y no frena el juego
+function comicCarta(n, van, tot, nuevo = true) {   // la carta del cómic en la pantalla: tapa grande, título y cuenta; dura 7 s y no frena el juego
   if (!comicOv) {
     comicOv = document.createElement('div');
     comicOv.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-54%);z-index:60;pointer-events:none;display:flex;gap:14px;align-items:center;max-width:min(92vw,560px);padding:14px 16px;background:rgba(29,27,46,.93);border:4px solid #ffd23c;border-radius:16px;box-shadow:0 10px 0 rgba(0,0,0,.35);color:#fff4e2;font-family:var(--display,sans-serif);transition:opacity .5s;opacity:0';
@@ -5393,9 +5519,9 @@ function comicCarta(n, van, tot) {   // la carta del cómic en la pantalla: tapa
   }
   const zb = comicZ(n);
   comicOv.innerHTML = '<div class="tapa" style="flex:0 0 auto;width:min(34vw,170px);aspect-ratio:132/184;border-radius:6px;overflow:hidden;box-shadow:0 4px 0 rgba(0,0,0,.4);transform:rotate(-3deg)"></div>' +
-    '<div style="min-width:0"><div style="font-size:13px;letter-spacing:.08em;color:#4de3ff">¡AGARRASTE UN CÓMIC!' + (zb ? ' · EDICIÓN ZOMBIE' : '') + '</div>' +
+    '<div style="min-width:0"><div style="font-size:13px;letter-spacing:.08em;color:' + (nuevo ? '#4de3ff' : '#b9bec6') + '">' + (nuevo ? '¡AGARRASTE UN CÓMIC!' : 'ESTE YA LO TENÍAS') + (zb ? ' · EDICIÓN ZOMBIE' : '') + '</div>' +
     '<div style="font-size:clamp(17px,4.6vw,24px);line-height:1.1;margin:6px 0;color:#ffd23c">' + COMICS[n][0] + '</div><div style="font-size:clamp(13px,3.6vw,17px);line-height:1.15">CONTRA ' + COMICS[n][1] + '</div>' +
-    '<div style="font-size:13px;margin-top:10px;opacity:.9">N.º ' + (n + 1) + ' · TENÉS ' + van + ' DE ' + tot + ' · +$' + COMIC_PLATA + '</div></div>';
+    '<div style="font-size:13px;margin-top:10px;opacity:.9">N.º ' + (n + 1) + ' · TENÉS ' + van + ' DE ' + tot + ' · +$' + (nuevo ? COMIC_PLATA : COMIC_REPE) + '</div></div>';
   const caja = comicOv.querySelector('.tapa'), cv = comicTapa(n, 3); cv.style.cssText = 'width:100%;height:100%;display:block'; caja.appendChild(cv);
   const im = new Image(); im.onload = () => { im.style.cssText = 'width:100%;height:100%;display:block;object-fit:cover'; caja.innerHTML = ''; caja.appendChild(im); }; im.src = 'comics/' + (n + 1) + '.jpg';   // si hay un dibujo hecho aparte para este número, va ese
   comicOv.style.opacity = '1'; clearTimeout(comicOvT); comicOvT = setTimeout(() => { comicOv.style.opacity = '0'; }, 7000);
@@ -5407,7 +5533,7 @@ function updateComics(dt) {
     if (d > 120) { if (q.g) q.g.visible = false; continue; }
     if (!q.g) {
       q.g = new THREE.Group(); q.tapa = new THREE.Mesh(comicGeo, comicMat(q.n)); q.g.add(q.tapa);
-      const aro = new THREE.Mesh(comicAroGeo, comicAroMat); aro.rotation.x = -PI / 2; aro.position.y = 0.06; q.g.add(aro); scene.add(q.g); q.fijo = false;
+      const aro = new THREE.Mesh(comicAroGeo, comicsOk.has(q.n) ? comicAroMat2 : comicAroMat); aro.rotation.x = -PI / 2; aro.position.y = 0.06; q.g.add(aro); scene.add(q.g); q.fijo = false;
     }
     if (!q.fijo && d < 70) { q.fijo = true; const o = { x: q.x, z: q.z }; clampWalk(o); q.x = o.x; q.z = o.z; q.y = hgt(q.x, q.z) + hRampa(q.x, q.z); q.g.position.set(q.x, q.y, q.z); }   // con la cuadra ya cargada, que no quede adentro de algo
     else if (!q.fijo) { q.y = hgt(q.x, q.z) + hRampa(q.x, q.z); q.g.position.set(q.x, q.y, q.z); }
@@ -5419,7 +5545,7 @@ function dibujarComics() {   // en la Pausa: cuántos juntaste y cuáles
   const el = document.getElementById('comicBox'); if (!el) return;
   const a = comicVan(false), b = comicVan(true), l = [...comicsOk].filter(k => k < COMICS.length).sort((x, y) => x - y);
   el.innerHTML = '<b>Tus cómics</b><div class="rep" style="display:block">Juego normal: ' + a + ' de ' + comicTot(false) + ' · Modo zombies: ' + b + ' de ' + comicTot(true) + '</div>' +
-    (l.length ? '<div class="rep" style="display:block;font-size:11px;opacity:.85;max-height:110px;overflow:auto">' + l.map(k => 'N.º ' + (k + 1) + ' · ' + comicTitulo(k)).join('<br>') + '</div>' : '<div class="rep" style="display:block;font-size:11px;opacity:.85">Están escondidos por toda la ciudad: buscá un aro celeste en callejones, plazas y rincones. Algunos están adentro de locales, casas y edificios.</div>');
+    (l.length ? '<div class="rep" style="display:block;font-size:11px;opacity:.85;max-height:110px;overflow:auto">' + l.map(k => 'N.º ' + (k + 1) + ' · ' + comicTitulo(k)).join('<br>') + '</div>' : '<div class="rep" style="display:block;font-size:11px;opacity:.85">Están escondidos por toda la ciudad: buscá un aro celeste en callejones, plazas y rincones (los que ya tenés vuelven a aparecer en cada partida, con el aro gris). Algunos están adentro de locales, casas y edificios.</div>');
 }
 
 /* ---------- cars ----------
@@ -8098,7 +8224,7 @@ function mesaComisaria(s) {   // un escritorio en la vereda, al lado de la puert
   g.position.set(x, y, z); scene.add(g); s.mesa = { x, z: z + 1.1, g };
 }
 function dibujarRep() {
-  dibujarComics();
+  dibujarComics(); dibujarRopa();
   const el = document.getElementById('repBox'); if (!el) return;
   el.innerHTML = '<b>Tu reputación con las bandas</b>' + Object.keys(GANGS).map(k => { const G = GANGS[k], a = actitud(k); return `<div class="rep"><span style="color:${G.css}">${G.name}</span><i><u style="left:${50 + Math.min(0, G.rep) / 2}%;width:${Math.abs(G.rep) / 2}%;background:${G.rep < 0 ? '#ef5a3c' : '#5fd068'}"></u></i><small>${ACTITUD_TXT[a]}</small></div>`; }).join('');
 }
@@ -12273,7 +12399,7 @@ function startGame(z) {
   player.gas = false; input.brake = false; kLab.textContent = 'PATADA'; carHintT = 0;
   while (peds.length) removePed(0);
   while (pickups.length) scene.remove(pickups.pop().g);
-  comicsArmar();
+  comicsArmar(true); while (ropaBolsas.length) scene.remove(ropaBolsas.pop().g); ropaT = 25; vestir();
   kos = 0; koEl.textContent = 0; elapsed = 0; spawnT = 2.5; itemT = 4;
   player.maxHp = 5; player.hp = player.maxHp; player.invuln = 0; player.curaT = 0; player.attack = null; player.down = 0; player.kickBonus = 0;
   player.money = 3500; player.earned = 0; addMoney(0);   // se arranca con $3500 en el bolsillo
@@ -12868,7 +12994,7 @@ function updateWorld(dt) {
   const fogN = player.air ? 55 : zombi ? 14 + 10 * (1 - nocheK) : settings.horizonte ? 46 : 30, fogF = player.air ? 150 : zombi ? 50 + 24 * (1 - nocheK) : settings.horizonte ? 140 : 85;   // see further from the sky
   scene.fog.near += (fogN - scene.fog.near) * Math.min(1, dt * 2); scene.fog.far += (fogF - scene.fog.far) * Math.min(1, dt * 2);
   for (const s of spinners) s.rotation.y += dt * 2;
-  updateComics(dt);
+  updateComics(dt); updateRopa(dt);
   for (const k of pickups) { k.t += dt; k.holder.position.y = (TABLA[k.key] ? 0.12 : 0.3) + Math.sin(k.t * 3) * 0.08; k.holder.rotation.y += dt * 1.5; }
 }
 
@@ -12921,6 +13047,10 @@ function armarVagon(V, M) {
   }
   for (const sz of V.t === 'loco' ? [-1] : [-1, 1]) for (const sx of [-1, 1]) {   // puntas: pared con el paso al otro vagón
     B(box(W / 2 - 0.6, 1.0, 0.1, M.rojo), sx * (W / 4 + 0.3), F + 0.5, sz * (h - 0.05)); T(box(W / 2 - 0.6, 1.6, 0.1, M.crema), sx * (W / 4 + 0.3), F + 1.8, sz * (h - 0.05));
+  }
+  if (V === VAGONES[VAGONES.length - 1]) {   // el balcón de atrás del último vagón: por ahí se sube y se baja siempre
+    B(box(1.9, 0.08, 0.85, M.acero), 0, F - 0.04, -h - 0.42); B(box(1.1, 0.06, 0.3, M.acero), 0, F - 0.32, -h - 1.0);
+    for (const sx of [-1, 1]) { B(box(0.07, 0.95, 0.07, M.acero), sx * 0.9, F + 0.47, -h - 0.8); B(box(0.07, 0.07, 0.8, M.acero), sx * 0.9, F + 0.95, -h - 0.42); }
   }
   T(box(W, 0.2, L, M.crema), 0, F + 2.7, 0); T(box(W - 0.9, 0.22, L - 0.5, M.gris), 0, F + 2.9, 0);
   const banco = (x, z, mira, m) => {   // asiento doble con respaldo; mira = 1 hacia adelante, -1 hacia atrás
@@ -13342,6 +13472,14 @@ function trenSubir(t, V, sg) {
   player.tren = t; player.tu = V.pu; player.tv = sg * 1.25; player.tsent = null; player.nivel = 2; player.y = TREN_PISO; trenGente(t); trenTecho(t); sfx('door');
   const o = trenMundo(t, player.tu, player.tv, trenTmp); pop('¡ARRIBA!', o.x, 2.4, o.z, 'got');
 }
+function trenSubirAtras(t) { trenSubir(t, { pu: TREN_UMAX - 0.25 }, 0); }
+function trenSalirAtras() {   // por la punta de atrás: siempre se puede, con el tren parado o andando
+  const t = player.tren; if (!t) return;
+  const v = t.v, o = trenMundo(t, TREN_L + 2.0, clamp(player.tv, -0.4, 0.4), trenTmp), x = o.x, z = o.z;
+  trenSalir(false); player.x = x; player.z = z; player.trenT = elapsed + 1.5; player.rig.g.position.set(x, yDe(player), z); sfx('door');
+  if (zombi) { trenZBaja(t); zombiOlorUsar(); }
+  pop(v > 1 ? '¡SALTASTE DEL TREN!' : 'BAJASTE POR ATRÁS', x, 2.6, z, 'got');
+}
 function trenSalir(porPuerta, sg) {   // a la calle: por la puerta más cercana (del lado sg) o donde esté
   const t = player.tren, r = player.rig; if (!t) return;
   if (porPuerta) {
@@ -13376,6 +13514,7 @@ function trenJugador(dt) {   // adentro del tren: caminar por el pasillo, sentar
   /* qué se puede hacer acá */
   const parado = t.en !== null && t.wait > 0.4, V = trenVagon(player.tu); let cerca = 1e9; for (const W of VAGONES) cerca = Math.min(cerca, Math.abs(W.pu - player.tu));
   if (S) setCtx('LEVANTARTE', () => { S.ocupado = false; player.tsent = null; r.body.position.y = 0; player.tv = clamp(S.v, -0.6, 0.6); sfx('clank'); });
+  else if (player.tu > TREN_UMAX - 1.5) setCtx(t.v > 1 ? 'SALTAR DEL TREN POR ATRÁS' : 'BAJAR DEL TREN POR ATRÁS', trenSalirAtras);
   else if (parado && cerca < 2.7) { const sg = Math.abs(player.tv) > 0.3 ? Math.sign(player.tv) : (fx * c.fz - fz * c.fx) >= 0 ? 1 : -1; setCtx('BAJAR DEL TREN · ' + ESTACIONES[t.en].n, () => trenSalir(true, sg)); }
   else if (zombi && trenZCtx(t, V)) { const k = trenZCtx(t, V); setCtx(k[0], k[1]); }
   else if (!zombi && V.t === 'comedor' && Math.abs(player.tu - V.barra) < 1.5 && player.tv > -0.2) setCtx('PEDIR ALGO EN EL COMEDOR ($30)', () => {
@@ -13387,12 +13526,13 @@ function trenJugador(dt) {   // adentro del tren: caminar por el pasillo, sentar
     let lib = null, m = 1.0; for (const a of t.libres) { if (a.ocupado) continue; const d = Math.hypot(a.u - player.tu, (a.v - player.tv) * 0.6); if (d < m) { m = d; lib = a; } }
     if (lib) setCtx('SENTARTE', () => { lib.ocupado = true; player.tsent = lib; player.vf = player.vs = 0; player.walking = false; input.fwd = false; sfx('clank'); }); else setCtx(null);
   }
-  const prox = ESTACIONES[t.next], tx = zombi ? (t.zt === 'zombis' ? (t.zLimpio ? 'TREN LIMPIO' : 'TREN TOMADO · ' + t.zs.filter(z => !z.ko).length + ' ZOMBIES · PIÑA, PATADA O TIROS') : 'TREN REFUGIO · EN EL COMEDOR VENDEN COSAS') + (parado ? ' · ESTACIÓN ' + ESTACIONES[t.en].n + (cerca < 2.7 ? ' · PUERTAS ABIERTAS' : '') : ' · PRÓXIMA: ' + prox.n) : t.asalto && !t.asalto.fin ? 'ASALTO AL TREN · BOTÍN $' + t.asalto.total + ' · PASÁ AL LADO DE CADA UNO PARA QUE TE DÉ LA PLATA' : parado ? 'ESTACIÓN ' + ESTACIONES[t.en].n + (cerca < 2.7 ? ' · PUERTAS ABIERTAS' : ' · PARA BAJAR ANDÁ A UNA PUERTA') : (V.t === 'loco' ? 'LOCOMOTORA' : V.t === 'comedor' ? 'VAGÓN COMEDOR' : 'TREN') + ' · ' + Math.round(t.v * 3.6) + ' KM/H · PRÓXIMA: ' + prox.n;
+  const prox = ESTACIONES[t.next], tx = zombi ? (t.zt === 'zombis' ? (t.zLimpio ? 'TREN LIMPIO' : 'TREN TOMADO · ' + t.zs.filter(z => !z.ko).length + ' ZOMBIES · PIÑA, PATADA O TIROS') : 'TREN REFUGIO · EN EL COMEDOR VENDEN COSAS') + (parado ? ' · ESTACIÓN ' + ESTACIONES[t.en].n + (cerca < 2.7 ? ' · PUERTAS ABIERTAS' : '') : ' · PRÓXIMA: ' + prox.n) : t.asalto && !t.asalto.fin ? 'ASALTO AL TREN · BOTÍN $' + t.asalto.total + ' · PASÁ AL LADO DE CADA UNO PARA QUE TE DÉ LA PLATA' : parado ? 'ESTACIÓN ' + ESTACIONES[t.en].n + (cerca < 2.7 ? ' · PUERTAS ABIERTAS' : ' · PARA BAJAR ANDÁ A UNA PUERTA O AL FONDO DEL TREN') : (V.t === 'loco' ? 'LOCOMOTORA' : V.t === 'comedor' ? 'VAGÓN COMEDOR' : 'TREN') + ' · ' + Math.round(t.v * 3.6) + ' KM/H · PRÓXIMA: ' + prox.n + (V === VAGONES[VAGONES.length - 1] ? ' · AL FONDO PODÉS BAJAR POR ATRÁS' : '');
   if (hintEl.textContent !== tx) hintEl.textContent = tx; hintEl.hidden = false;
 }
 function ctxTren() {   // a pie, al lado de un tren parado en una estación
   if (!VIA.listo || player.nivel) return null;
   for (const t of trenes) {
+    { const L = trenLocal(t, player.x, player.z, trenTmp); if (L.q === VAGONES.length - 1 && L.u > TREN_L - 0.6 && L.u < TREN_L + 4 + t.v * 0.45 && Math.abs(L.v) < 2.6) return [(t.v > 1 ? 'TREPARTE AL TREN POR ATRÁS' : 'SUBIR AL TREN POR ATRÁS') + (zombi && trenZTipo(t) === 'zombis' ? ' (SE ESCUCHAN GRUÑIDOS)' : ''), () => trenSubirAtras(t)]; }
     if (t.en === null || t.wait < 0.5) continue;
     const L = trenLocal(t, player.x, player.z, trenTmp); if (L.d > 0.5 || Math.abs(L.v) > TREN_W / 2 + 2.6) continue;
     let V = null, m = 3.4; for (const W of VAGONES) if (Math.abs(W.pu - L.u) < m) { m = Math.abs(W.pu - L.u); V = W; }
