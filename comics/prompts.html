@@ -47,7 +47,7 @@ textarea{width:100%;min-height:150px;margin-top:8px;border-radius:10px;border:0;
 <p>Los 120 prompts para hacer las tapas con ChatGPT, de a varios por vez.</p>
 <ol class="pasos">
 <li>Elegí cuántas tapas querés por tanda y tocá <b>COPIAR LA PRÓXIMA TANDA</b>.</li>
-<li>Pegá el texto en ChatGPT. Te hace una imagen por tapa, en orden.</li>
+<li>Pegá el texto en ChatGPT: hace la primera tapa. ChatGPT hace una sola imagen por mensaje, así que después escribí <b>sigue</b> y hace la siguiente; repetilo hasta que diga "listo".</li>
 <li>Guardá cada imagen con su número (<code>1.jpg</code>, <code>2.jpg</code>…) y pasámelas: van a la carpeta <code>comics/</code> del juego.</li>
 </ol>
 <div class="barra">
@@ -79,7 +79,7 @@ function unaTapa(c) {
 }
 function texto(l) {
   if (l.length === 1) return 'Generá una imagen: la tapa de una historieta.\n\n' + ESTILO + '\n\n' + unaTapa(l[0]);
-  return 'Generá ' + l.length + ' imágenes, una por cada tapa de historieta de esta lista, en este orden y todas con el mismo estilo. Hacé una imagen separada por tapa (no las juntes en una sola) y antes de cada una escribí solo el nombre del archivo.\n\n' + ESTILO + '\n\n' +
+  return 'Te paso una lista de ' + l.length + ' tapas de historieta para hacer DE A UNA, en este orden y todas con el mismo estilo. Generá ahora mismo solo la imagen de la TAPA 1, sin preguntarme nada. Después, cada vez que yo escriba "sigue", generá la imagen de la tapa siguiente de la lista, sin preguntar ni resumir. Antes de cada imagen escribí solo el nombre del archivo. Cuando no queden más, decime "listo".\n\n' + ESTILO + '\n\n' +
     l.map((c, k) => 'TAPA ' + (k + 1) + ' (archivo ' + c.n + '.jpg)\n' + unaTapa(c)).join('\n\n');
 }
 let avisoT = 0;
@@ -111,7 +111,7 @@ $('tanda').onclick = async () => {
   const f = $('filtro').value, l = C.filter(c => !hechos.has(c.n) && (f === 'z' ? c.z : f === 'n' ? !c.z : true)).slice(0, +$('cuantos').value);
   if (!l.length) { aviso('No queda ninguna sin marcar. Tocá "Desmarcar todo" para empezar de nuevo.'); return; }
   const ok = await copiar(texto(l)); for (const c of l) hechos.add(c.n); guardar(); dibujar();
-  aviso(ok ? 'Copiadas las tapas ' + l.map(c => c.n).join(', ') + '. Pegá en ChatGPT y guardá cada imagen con su número.' : 'No se pudo copiar solo: el texto quedó arriba, copialo a mano.');
+  aviso(ok ? 'Copiadas las tapas ' + l.map(c => c.n).join(', ') + '. Pegá en ChatGPT; después de cada imagen escribí "sigue" para la próxima.' : 'No se pudo copiar solo: el texto quedó arriba, copialo a mano.');
 };
 $('filtro').onchange = dibujar;
 $('borrar').onclick = () => { if (confirm('¿Desmarcar las ' + hechos.size + ' tapas marcadas como hechas?')) { hechos.clear(); guardar(); dibujar(); } };

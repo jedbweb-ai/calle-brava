@@ -7249,21 +7249,23 @@ const GUNS = {
   humo: { name: 'Granadas de humo', ammo: 5, rate: 0.7, auto: false, price: 160, throw: 'humo', desc: '5 de humo (hasta 30): la policía no ve a través de la nube y pierde tu rastro. Ideal para escapar.' }
 };
 const SHOP = [
-  { id: 'pistola', gun: true }, { id: 'metralleta', gun: true }, { id: 'fusil', gun: true }, { id: 'ruso', gun: true },
-  { id: 'bazuca', gun: true }, { id: 'cohetes', name: 'Cohetes', desc: '4 cohetes más para la bazuca (hasta 20).', price: 180 },
-  { id: 'granada', gun: true }, { id: 'humo', gun: true },
+  { id: 'fusil', gun: true }, { id: 'ruso', gun: true },   // orden pedido por la persona (18/12/2026): fusiles, balas, bazuca, cohetes, humo y después lo demás
   { id: 'balas', name: 'Caja de balas', desc: 'Un cargador de reserva para cada arma de balas que llevás (hasta 12 por arma). $40 por arma.', price: 40 },
+  { id: 'bazuca', gun: true }, { id: 'cohetes', name: 'Cohetes', desc: '4 cohetes más para la bazuca (hasta 20).', price: 180 },
+  { id: 'humo', gun: true }, { id: 'metralleta', gun: true }, { id: 'pistola', gun: true }, { id: 'granada', gun: true },
   { id: 'bate', w: true }, { id: 'cano', w: true }, { id: 'espada', w: true }, { id: 'katana', w: true },
   { id: 'botines', name: 'Botines con punta', desc: '+1 de daño en cada patada. Para siempre en esta partida.', price: 80 },
   { id: 'curita', name: 'Curita', desc: 'Recuperás 1 corazón.', price: 25 },
   { id: 'botiquin', name: 'Botiquín', desc: 'Recuperás toda la vida.', price: 70 }
 ];
+const ARMAS_ORDEN = ['fusil', 'ruso', 'bazuca', 'humo', 'metralleta', 'pistola', 'granada'];   // el mismo orden para las armas que llevás (botón de cambiar arma, Q y la lista de la armería)
+const armasMias = () => Object.keys(player.guns).sort((a, b) => ARMAS_ORDEN.indexOf(a) - ARMAS_ORDEN.indexOf(b));
 const armasSinLlenar = () => Object.values(player.guns).filter(a => a && GUNS[a.key] && !GUNS[a.key].throw && !GUNS[a.key].rocket && a.reserve < GUNS[a.key].ammo * MAX_CARG);   // armas de balas con lugar para otro cargador
 let nearShop = null;
 const shopOv = document.getElementById('shopOv'), itemsEl = document.getElementById('items');
 function renderShop() {
   document.getElementById('shopMoney').textContent = '$' + player.money;
-  const armas = Object.values(player.guns).map(g => GUNS[g.key].name.toLowerCase() + ' (' + (GUNS[g.key].throw ? g.ammo : g.ammo + ' + ' + g.reserve) + ')' + (g === player.gun ? ' en la mano' : ''));
+  const armas = armasMias().map(k => player.guns[k]).map(g => GUNS[g.key].name.toLowerCase() + ' (' + (GUNS[g.key].throw ? g.ammo : g.ammo + ' + ' + g.reserve) + ')' + (g === player.gun ? ' en la mano' : ''));
   document.getElementById('shopHeld').textContent = 'Tenés: ' + (player.weapon ? WEAPONS[player.weapon].name.toLowerCase() + ' (' + player.uses + ' golpes)' : 'las manos') + (armas.length ? ' · ' + armas.join(', ') : '');
   itemsEl.innerHTML = '';
   for (const it of SHOP) {
@@ -7431,10 +7433,10 @@ function equipGun(key, fresh = true) {
   updateShootBtn();
 }
 function dropGun() { const r = player.rig; if (r.gunMesh) { r.armL.remove(r.gunMesh); r.gunMesh = null; } player.gun = null; player.guns = {}; updateShootBtn(); }
-const otherGun = () => { if (!player.gun) return undefined; const ks = Object.keys(player.guns); return ks.length > 1 ? ks[(ks.indexOf(player.gun.key) + 1) % ks.length] : undefined; };   // la siguiente arma que llevás
+const otherGun = () => { if (!player.gun) return undefined; const ks = armasMias(); return ks.length > 1 ? ks[(ks.indexOf(player.gun.key) + 1) % ks.length] : undefined; };   // la siguiente arma que llevás
 function quitarArma(key) {   // se terminaron las granadas: sale del inventario
   delete player.guns[key];
-  const ks = Object.keys(player.guns);
+  const ks = armasMias();
   if (ks.length) equipGun(ks[0], false); else dropGun();
 }
 function swapGun() {
