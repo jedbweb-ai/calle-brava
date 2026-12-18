@@ -323,6 +323,7 @@ body.menu-open #hud,body.menu-open #controls,body.menu-open #hint,body.menu-open
     <h2>Pausa</h2>
     <span class="sub">Activá o desactivá partes del juego. Se guarda para la próxima.</span>
     <div id="repBox" class="repbox"></div>
+    <div id="comicBox" class="repbox"></div>
     <div id="toggles" class="toggles"></div>
     <button id="resumeBtn" class="big">SEGUIR JUGANDO</button>
     <div class="row2">
@@ -5248,6 +5249,110 @@ function spawnPickup() {
   dropPickup(key, pos.x, pos.z);
 }
 
+/* ---------- cómics coleccionables (18/12/2026) ----------
+   45 cómics de superhéroes inventados repartidos por el mapa, medio escondidos (callejones, fondos de plazas, canchitas, obras, la sierra, la playa...).
+   Los 30 primeros (`COMIC_N`) están en el juego normal y los 15 últimos (edición zombie) solo en el modo zombies. Cada uno es una tapa pintada en canvas que flota y gira
+   sobre un aro celeste; se agarra pasando por arriba a pie. Lo juntado queda guardado para siempre en `localStorage` (`COMIC_KEY`) y se ve en la Pausa (`dibujarComics`).
+   Los lugares salen de `comicLugares()` (siempre los mismos) y se corrigen con `clampWalk` para que no queden adentro de algo. En CBM cada jugador junta los suyos. */
+const COMIC_KEY = 'calle-brava-comics', COMIC_N = 30, COMIC_PLATA = 200;
+const COMICS = [   // [héroe, villano, color del héroe, color del fondo]
+  ['EL HOMBRE MOSCA', 'EL DOCTOR CALAMAR', '#3fae4a', '#ffd23c'], ['CAPITÁN BARRIO', 'LA CALAVERA NARANJA', '#6ec6ff', '#e8483a'], ['EL HOMBRE DE CHAPA', 'EL MANDARINO', '#b8c2cc', '#ff8a2a'],
+  ['LA MOLE VIOLETA', 'LA ABOMINABLE SUEGRA', '#9a4fd6', '#b6e04a'], ['TRONADOR, EL DEL MARTILLO', 'LOCO KI', '#f2d24a', '#3a6fd6'], ['EL DOCTOR RARÍSIMO', 'EL DEMONIO DEL TERCER PISO', '#d63a6a', '#3ad6c0'],
+  ['LA PANTERA PARDA', 'EL CAZADOR DE LA ESQUINA', '#8a5a2e', '#f2efe6'], ['HORMIGÓN, EL HOMBRE HORMIGA', 'CHAQUETA AMARILLA A RAYAS', '#c0392b', '#9fd3c7'], ['OJO DE CARANCHO', 'EL BALLESTERO', '#6a3fa8', '#f2c6a0'],
+  ['LA VIUDA COLORADA', 'EL GENERAL INVIERNO', '#e23a3a', '#2b2838'], ['EL MURCIÉLAGO DEL BARRIO', 'EL BROMISTA PESADO', '#4a4a5a', '#f2d24a'], ['SÚPER MATE', 'LEX CALVO', '#2f9a5a', '#ffe9a8'],
+  ['LA MUJER TREMENDA', 'LA LEOPARDA', '#e0a63f', '#3a4fd6'], ['RELÁMPAGO LENTO', 'EL CAPITÁN HELADERA', '#f2702a', '#ffe14a'], ['LINTERNA NARANJA', 'SINIESTRÓN', '#ff9a2a', '#2f6f4a'],
+  ['GARRAS DE LOBIZÓN', 'DIENTES DE YACARÉ', '#e8d23c', '#3a5a9a'], ['EL HOMBRE SÁBALO', 'LA MANTARRAYA NEGRA', '#3ac0b0', '#f2a03a'], ['EL INCREÍBLE CARPINCHO', 'EL YAGUARETÉ DE ACERO', '#a8743a', '#6ec6ff'],
+  ['LA CHICA AVISPA', 'EL REY DE LA ESQUINA', '#f2d24a', '#2b2838'], ['EL HOMBRE CHICLE', 'EL DOCTOR DESASTRE', '#ff7ab8', '#3a9ad6'], ['LA ANTORCHA DEL ASADO', 'EL HOMBRE DE POLVO', '#ff5a2a', '#ffe9a8'],
+  ['LA COSA ESA', 'EL TOPO GIGANTE', '#d6742a', '#5a8ad6'], ['COMADREJA COHETE Y ARBOLITO', 'EL TITÁN TANAZO', '#7a9a5a', '#6a3fa8'], ['EL SEÑOR ESTRELLADO', 'GALACTÓN, EL COMEPLANETAS', '#c0392b', '#1d1b4e'],
+  ['FINADITO, EL MERCENARIO CHARLATÁN', 'EL HOMBRE CABLE', '#d62828', '#f2efe6'], ['EL SURFISTA DE CHAPA', 'ULTRA TOSTADORA', '#c8d2dc', '#3a2a6a'], ['LA BRUJA COLORADA', 'VISIÓN BORROSA', '#b82a4a', '#f2c6e0'],
+  ['EL PROFESOR EQUIS JOTA', 'MAGNÉTICO', '#3a6fd6', '#ffd23c'], ['LOS VENGADORES DEL BARRIO', 'EL DUENDE AMARILLO', '#2bb3a3', '#e8483a'], ['LOS GUARDIANES DE LA CUADRA', 'BABA NEGRA', '#ef5a3c', '#2b2838'],
+  ['EL HOMBRE MOSCA', 'LOS MUERTOS VIVOS', '#3fae4a', '#3a4a2a'], ['CAPITÁN BARRIO ZOMBIE', 'CAPITÁN BARRIO', '#7a9a8a', '#5a2a2a'], ['LA MOLE VIOLETA', 'LA HORDA', '#9a4fd6', '#2a3a2a'],
+  ['EL HOMBRE DE CHAPA', 'LOS ROBOTS PODRIDOS', '#b8c2cc', '#4a3a2a'], ['LA VIUDA COLORADA', 'EL NOVIO CADÁVER', '#e23a3a', '#2a2a3a'], ['EL MURCIÉLAGO DEL BARRIO', 'EL VAMPIRO DEL FONDO', '#4a4a5a', '#6a8a4a'],
+  ['SÚPER MATE', 'LA YERBA MALDITA', '#2f9a5a', '#3a2a3a'], ['GARRAS DE LOBIZÓN', 'LA LUZ MALA', '#e8d23c', '#2a3a4a'], ['EL INCREÍBLE CARPINCHO', 'LOS ZOMBIES DEL RÍO', '#a8743a', '#2a4a4a'],
+  ['TRONADOR, EL DEL MARTILLO', 'EL EJÉRCITO DE HUESOS', '#f2d24a', '#3a2a4a'], ['FINADITO', 'FINADITO (YA ESTABA MUERTO)', '#d62828', '#3a3a3a'], ['LA PANTERA PARDA', 'LA MOMIA DEL MUSEO', '#8a5a2e', '#4a4a2a'],
+  ['EL DOCTOR RARÍSIMO', 'EL DOCTOR PUTREFACTO', '#d63a6a', '#2a4a3a'], ['LOS VENGADORES DEL BARRIO', 'LA NOCHE 13', '#2bb3a3', '#3a2a2a'], ['LA ÚLTIMA HISTORIETA', 'EL FIN DEL MUNDO', '#f2efe6', '#5a1a1a']
+];
+const comicTitulo = n => COMICS[n][0] + ' CONTRA ' + COMICS[n][1];
+let comicsOk = new Set(); try { comicsOk = new Set(JSON.parse(localStorage.getItem(COMIC_KEY) || '[]')); } catch (e) {}
+const comics = []; let comicsModo = null;   // los que faltan juntar en esta partida: { n, x, z, y, g, tapa, fijo, t }
+const comicAroMat = new THREE.MeshBasicMaterial({ color: 0x4de3ff, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false });
+const comicGeo = new THREE.PlaneGeometry(0.66, 0.92), comicAroGeo = new THREE.RingGeometry(0.5, 0.72, 28);
+function comicMat(n) {   // la tapa: fondo de color con rayos, el héroe con antifaz y capa, título arriba y número abajo
+  const C = COMICS[n], zb = n >= COMIC_N, c = document.createElement('canvas'); c.width = 132; c.height = 184; const g = c.getContext('2d'), r = mulberry(n * 977 + 13);
+  g.fillStyle = C[3]; g.fillRect(0, 0, 132, 184);
+  g.fillStyle = 'rgba(255,255,255,0.22)'; for (let k = 0; k < 12; k++) { const a = k * PI / 6 + r(); g.beginPath(); g.moveTo(66, 112); g.lineTo(66 + Math.cos(a) * 180, 112 + Math.sin(a) * 180); g.lineTo(66 + Math.cos(a + 0.13) * 180, 112 + Math.sin(a + 0.13) * 180); g.fill(); }
+  const cx = 52 + r() * 28, capa = r() < 0.6;
+  if (capa) { g.fillStyle = 'rgba(0,0,0,0.55)'; g.beginPath(); g.moveTo(cx - 12, 92); g.lineTo(cx - 34, 160); g.lineTo(cx + 34, 160); g.lineTo(cx + 12, 92); g.fill(); }
+  g.fillStyle = C[2]; g.fillRect(cx - 15, 92, 30, 38); g.fillRect(cx - 28, 92, 12, 9); g.fillRect(cx + 16, 80, 9, 22); g.fillRect(cx - 14, 130, 11, 30); g.fillRect(cx + 3, 130, 11, 30);   // cuerpo, brazo al costado, brazo en alto y piernas
+  g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(cx - 15, 124, 30, 6); g.fillRect(cx - 14, 152, 11, 8); g.fillRect(cx + 3, 152, 11, 8);
+  g.fillStyle = zb ? '#9ab88a' : '#f2c6a0'; g.beginPath(); g.arc(cx, 78, 13, 0, PI * 2); g.fill(); g.fillRect(cx + 15, 72, 11, 10);
+  g.fillStyle = C[2]; g.fillRect(cx - 13, 71, 26, 8); g.fillStyle = '#fff'; g.fillRect(cx - 8, 73, 5, 3); g.fillRect(cx + 3, 73, 5, 3);   // antifaz
+  g.fillStyle = '#fff'; g.beginPath(); g.arc(cx, 107, 6, 0, PI * 2); g.fill(); g.fillStyle = C[3]; g.font = 'bold 9px sans-serif'; g.textAlign = 'center'; g.fillText(C[0].replace(/^(EL|LA|LOS) /, '')[0], cx, 110);
+  g.fillStyle = '#1d1b2e'; g.fillRect(0, 0, 132, 46); g.fillStyle = zb ? '#b6e04a' : '#ffd23c'; g.textAlign = 'center';
+  const pal = C[0].split(' '), ren = []; let lin = ''; for (const w of pal) { if ((lin + ' ' + w).trim().length > 15 && lin) { ren.push(lin); lin = w; } else lin = (lin + ' ' + w).trim(); } ren.push(lin);
+  const fs = ren.length > 2 ? 11 : ren.length > 1 ? 15 : 17; g.font = 'bold ' + fs + 'px sans-serif'; ren.slice(0, 3).forEach((t, k) => g.fillText(t, 66, (46 - ren.length * fs) / 2 + fs * (k + 0.85), 124));
+  g.fillStyle = '#e8483a'; g.fillRect(0, 164, 132, 20); g.fillStyle = '#fff'; g.font = 'bold 9px sans-serif'; g.fillText('CONTRA ' + C[1], 66, 177, 126);
+  g.fillStyle = '#fff'; g.beginPath(); g.arc(114, 60, 12, 0, PI * 2); g.fill(); g.fillStyle = '#1d1b2e'; g.font = 'bold 10px sans-serif'; g.fillText('N.º' + (n + 1), 114, 64);
+  g.strokeStyle = '#1d1b2e'; g.lineWidth = 5; g.strokeRect(0, 0, 132, 184);
+  return new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), side: THREE.DoubleSide });
+}
+function comicLugares() {   // siempre los mismos: callejones y rincones de la ciudad + lugares de la sierra, la playa, el parque...
+  const A = [], L = [], cu = (i, j, dx, dz) => [i * P + HALF + dx, j * P + HALF + dz], cuenta = {};
+  for (let j = -12; j <= 12; j++) for (let i = -12; i <= 12; i++) {
+    if (Math.abs(i) + Math.abs(j + 1) < 2) continue;   // no pegados al arranque
+    const h = hash(i * 19 + 7, j * 23 + 11), al = alleyOf(i, j), sp = specialOf(i, j), z = zoneOf(i, j), una = (k, tope) => (cuenta[k] = (cuenta[k] || 0) + 1) <= tope;
+    if (al) { if (h % 3 === 0) { const v = (h >> 4) % 2 ? 9 : -9; A.push(al === 'z' ? cu(i, j, 14, 14 + v) : cu(i, j, 14 + v, 14)); } }
+    else if (sp === 'cancha' && h % 2 === 0 && una('cancha', 2)) L.push(cu(i, j, 3, 3));
+    else if (sp === 'obra' && una('obra', 3)) L.push(cu(i, j, 25, 4));
+    else if (sp === 'iglesia' && una('iglesia', 2)) L.push(cu(i, j, 25, 3));
+    else if (z === 'plaza' && h % 2 === 0 && una('plaza', 4)) L.push(cu(i, j, 3.5, 24.5));
+    else if (z === 'bajoau' && h % 5 === 0 && una('bajoau', 3)) L.push(cu(i, j, 5, 14));
+    else if ((z === 'industrial' || z === 'puerto') && h % 6 === 0 && una('ind', 4)) L.push(cu(i, j, 1.5, 1.5));
+    else if ((z === 'barrio' || z === 'casitas' || z === 'obrero' || z === 'colina') && !sp && h % 9 === 0 && una(z, 3)) L.push(cu(i, j, -1.2, -1.2));
+  }
+  L.unshift([MIRADOR_S.x - 5, MIRADOR_S.z + 6], [CAMPING.x - 22, CAMPING.z - 26], [LAGO.x + LAGO.r * 1.35, LAGO.z + 16], [PUEBLO.x - 64, PUEBLO.z + 34], [PARQUE.x0 + 5, PARQUE.z1 - 5], [REC.x0 - 4, REC.z0 + 2],
+    [SHORE_W + 14, 2 * P + 20], [XE + HALF + 2.5, -3 * P + 20], [AP.x0 + 30, AP.z1 - 14], [SHORE_W + 10, -9 * P + 15]);
+  const S = []; while (A.length || L.length) { if (A.length) S.push(A.shift()); if (L.length) S.push(L.shift()); }   // mezclados: uno de callejón, uno de otro lado
+  return S;
+}
+function comicsArmar() {   // al empezar la partida (y si cambia el modo): arma los que todavía no juntaste
+  for (const q of comics) if (q.g) scene.remove(q.g); comics.length = 0; comicsModo = zombi;
+  const S = comicLugares();
+  for (let n = 0; n < COMICS.length; n++) {
+    if ((n >= COMIC_N) !== zombi || comicsOk.has(n) || !S[n]) continue;
+    const o = { x: S[n][0], z: S[n][1] }; clampWalk(o); comics.push({ n, x: o.x, z: o.z, y: 0, g: null, tapa: null, fijo: false, t: n * 1.7 });
+  }
+}
+function comicAgarrar(q, i) {
+  scene.remove(q.g); comics.splice(i, 1); comicsOk.add(q.n); try { localStorage.setItem(COMIC_KEY, JSON.stringify([...comicsOk])); } catch (e) {}
+  const zb = q.n >= COMIC_N, tot = zb ? COMICS.length - COMIC_N : COMIC_N, van = [...comicsOk].filter(k => (k >= COMIC_N) === zb && k < COMICS.length).length;
+  addMoney(COMIC_PLATA); sfx('cash'); burst(q.x, q.y + 1.2, q.z, 0x4de3ff, 10, 3);
+  pop('¡AGARRASTE EL CÓMIC DE ' + comicTitulo(q.n) + '! +$' + COMIC_PLATA, player.x, 3.0, player.z, 'got');
+  showZone('CÓMIC ' + van + ' DE ' + tot + (zb ? ' (EDICIÓN ZOMBIE)' : '') + ' · ' + comicTitulo(q.n));
+  if (van === tot) setTimeout(() => { addMoney(5000); sfx('cash'); showZone('¡COLECCIÓN COMPLETA! +$5000'); }, 3200);
+}
+function updateComics(dt) {
+  if (comicsModo !== zombi) comicsArmar();
+  for (let i = comics.length - 1; i >= 0; i--) {
+    const q = comics[i], d = Math.hypot(q.x - player.x, q.z - player.z);
+    if (d > 120) { if (q.g) q.g.visible = false; continue; }
+    if (!q.g) {
+      q.g = new THREE.Group(); q.tapa = new THREE.Mesh(comicGeo, comicMat(q.n)); q.g.add(q.tapa);
+      const aro = new THREE.Mesh(comicAroGeo, comicAroMat); aro.rotation.x = -PI / 2; aro.position.y = 0.06; q.g.add(aro); scene.add(q.g); q.fijo = false;
+    }
+    if (!q.fijo && d < 70) { q.fijo = true; const o = { x: q.x, z: q.z }; clampWalk(o); q.x = o.x; q.z = o.z; q.y = hgt(q.x, q.z) + hRampa(q.x, q.z); q.g.position.set(q.x, q.y, q.z); }   // con la cuadra ya cargada, que no quede adentro de algo
+    else if (!q.fijo) { q.y = hgt(q.x, q.z) + hRampa(q.x, q.z); q.g.position.set(q.x, q.y, q.z); }
+    q.g.visible = true; q.t += dt; q.tapa.position.y = 1.25 + Math.sin(q.t * 2.4) * 0.12; q.tapa.rotation.y += dt * 1.6;
+    if (d < 1.35 && state === 'play' && !player.car && !player.air && !player.down && Math.abs(yDe(player) - q.y) < 2.5) comicAgarrar(q, i);
+  }
+}
+function dibujarComics() {   // en la Pausa: cuántos juntaste y cuáles
+  const el = document.getElementById('comicBox'); if (!el) return;
+  const a = [...comicsOk].filter(k => k < COMIC_N).length, b = [...comicsOk].filter(k => k >= COMIC_N && k < COMICS.length).length, l = [...comicsOk].filter(k => k < COMICS.length).sort((x, y) => x - y);
+  el.innerHTML = '<b>Tus cómics</b><div class="rep" style="display:block">Juego normal: ' + a + ' de ' + COMIC_N + ' · Modo zombies: ' + b + ' de ' + (COMICS.length - COMIC_N) + '</div>' +
+    (l.length ? '<div class="rep" style="display:block;font-size:11px;opacity:.85;max-height:110px;overflow:auto">' + l.map(k => 'N.º ' + (k + 1) + ' · ' + comicTitulo(k)).join('<br>') + '</div>' : '<div class="rep" style="display:block;font-size:11px;opacity:.85">Están escondidos por toda la ciudad: buscá un aro celeste en callejones, plazas y rincones.</div>');
+}
+
 /* ---------- cars ----------
    AI cars keep to the right-hand lane and drive straight through the grid.
    Drivers are real people: they can pull over and get out, and walkers can get into parked cars. */
@@ -5562,6 +5667,11 @@ function driverOut(c, angry) {
   c.state = 'parked'; sfx('door');
   return p;
 }
+/* modo zombies: los que pasan en auto van escapando, desesperados (`c.huyeZ`): rápido, sin frenar por nadie ni en los semáforos; pisan zombies y, sin querer, gente (y a vos) */
+const HUYE_PERDON = ['¡NO, PERDÓN! ¡ESTOY ESCAPANDO!', '¡PERDÓN, PERDÓN! ¡TENGO MIEDO!', '¡NO LO VI! ¡PERDÓN!', '¡NO PUEDO FRENAR, ME COMEN!', '¡AY, NO! ¡DISCULPÁ!', '¡PERDONAME! ¡NO PARO NI LOCO!'];
+const HUYE_ZOMBI = ['¡TOMÁ, BICHO!', '¡SALÍ DEL MEDIO!', '¡AAAH! ¡PISÉ UNO!', '¡UNO MENOS!', '¡QUÉ ASCO!'];
+const HUYE_GRITOS = ['¡CORRANSE, CORRANSE!', '¡SALGAN DEL MEDIO!', '¡ME VOY DE ESTA CIUDAD!', '¡NO FRENO, NO FRENO!', '¡AAAAH!', '¡RAJEN QUE VIENEN!', '¡ESTÁN POR TODOS LADOS!'];
+function huyeDice(c, frases) { if ((c.diceT || 0) > elapsed || Math.hypot(c.x - player.x, c.z - player.z) > 50) return; c.diceT = elapsed + 1.2; pop(pick(frases), c.x, 3.0, c.z, 'talk'); }
 function spawnCar(parked, tipo, zOk) {
   if (!parked && (!settings.traffic || (zombi && !zOk))) return;
   const [fx, fz] = DIRS[player.h];
@@ -5586,6 +5696,7 @@ function spawnCar(parked, tipo, zOk) {
     seat(c, randomRig(Math.random() < 0.15)); c.speed = c.cruise;
     let n = Math.random() < 0.35 ? 1 : 0; if (n && (CAPACIDAD[c.type] || 2) > 2 && Math.random() < 0.45) n += Math.random() < 0.5 ? 1 : 2;
     for (let k = 0; k < n; k++) sentarAcomp(c, randomRig(false));
+    if (zombi && zOk) { c.huyeZ = true; c.polite = false; c.cruise = Math.min(c.spec.max * 1.2, rand(15, 20)); c.speed = c.cruise; c.gritoT = rand(1, 3); }
   }
 }
 /* Each AI car picks straight / right / left for the next corner and follows a fixed-radius arc
@@ -5734,10 +5845,11 @@ function updateCars(dt) {
       let semW = false;   // parado por un semáforo en rojo (o en la cola de uno que lo está)
       let target = c.state === 'drive' ? c.cruise : c.state === 'pull' ? 3 : 0, waiting = false;
       const alongZ = Math.abs(fx) < 0.5, enV = viaEnCalle(c.x, c.z, alongZ);
+      if (c.huyeZ && c.driver && c.state === 'drive' && (c.gritoT -= dt) <= 0) { c.gritoT = rand(4, 8); if (Math.hypot(c.x - player.x, c.z - player.z) < 45) { huyeDice(c, HUYE_GRITOS); sfx('honk'); } }
       if (c.state === 'drive' && (alongZ ? hwyX(c.x, c.z) : hwyZ(c.z))) target *= 1.7;   // motorway pace
       if (c.state === 'drive' && c.driver) {
         const ix = planTurn(c, fx, fz);
-        if (c.plan && ix.s > -18) target = Math.min(target, c.plan === 1 ? 4.5 : 6);
+        if (c.plan && ix.s > -18) target = Math.min(target, c.huyeZ ? 8 : c.plan === 1 ? 4.5 : 6);
         const cr = !c.turn && ix.s > -30 && ix.s < -6.5 ? CRUCE_EN.get(ix.cx + ',' + ix.cz) : null;   // barrera baja: frena antes de las vías (en las esquinas del circuito, todos; en un cruce, los que cruzan o doblan a la izquierda)
         if (cr && cr.cerrada && (cr.esq ? ix.s < -10 : cr.alongZ !== alongZ || c.plan === -1)) { target = Math.min(target, Math.max(0, (-ix.s - (cr.esq ? 15 : cr.alongZ !== alongZ ? 12.4 : 12.0)) * 1.6)); waiting = true; c.stopT = 0; }
         if (enV) for (const E of ESTACIONES) {   // tren parado (o llegando) en la estación: los autos esperan atrás del andén
@@ -5746,7 +5858,7 @@ function updateCars(dt) {
           if (ah > 30 && ah < 56) { target = Math.min(target, Math.max(0, (ah - 32.6) * 1.6)); waiting = true; c.stopT = 0; }   // espera antes de la esquina, sin tapar la calle que cruza
           else if (ah > -22 && ah <= 30) target = Math.min(target, 3);   // el que ya estaba adentro pasa despacio por el andén
         }
-        if (!c.turn && ix.s > -36 && ix.s < -(8.2 + c.hl) && semEn(ix.cx, ix.cz)) {   // semáforo: en rojo frena antes de la senda; en amarillo, solo si le da para frenar
+        if (!c.huyeZ && !c.turn && ix.s > -36 && ix.s < -(8.2 + c.hl) && semEn(ix.cx, ix.cz)) {   // semáforo: en rojo frena antes de la senda; en amarillo, solo si le da para frenar
           const e = semLuz(ix.cx, ix.cz, alongZ);
           if (e === 2 || (e === 1 && ix.s < -(15 + c.hl))) { target = Math.min(target, Math.max(0, (-ix.s - (ROAD + 4.7 + c.hl)) * 1.6)); waiting = true; semW = true; }
         }
@@ -5761,7 +5873,7 @@ function updateCars(dt) {
         }
       }
       if (c.turn) {
-        target = Math.min(target, c.turn.R < 4 ? 4.5 : 6);
+        target = Math.min(target, c.huyeZ ? 8 : c.turn.R < 4 ? 4.5 : 6);
         const st = Math.min(Math.max(0, c.speed) / c.turn.R * dt, c.turn.rem);
         c.th += c.turn.sign * st; c.turn.rem -= st;
         if (c.turn.rem <= 1e-4) { c.th = c.turn.to; c.turn = null; }
@@ -5809,7 +5921,7 @@ function updateCars(dt) {
       if (c.rev > 0) target = -2.5;
       else if (c.forceNext) { c.forceNext = false; c.force = 1.8; }
       c.speed = c.speed < target ? Math.min(target, c.speed + (c.speed < 0 ? 8 : c.spec.acc * 0.75) * dt) : Math.max(target, c.speed - 12 * dt);
-      if (c.state === 'drive' && c.driver && !c.turn && !enV && !inCross(c.x, c.z) && c.type !== 'colectivo' && !onHwy(c.x, c.z) && Math.random() < dt * 0.03) c.state = 'pull';
+      if (c.state === 'drive' && c.driver && !c.turn && !enV && !inCross(c.x, c.z) && c.type !== 'colectivo' && !c.huyeZ && !onHwy(c.x, c.z) && Math.random() < dt * 0.03) c.state = 'pull';
       if (c.state === 'pull' && target === 0 && c.speed < 0.15) driverOut(c, false);
       if (c.state === 'halt') { c.t -= dt; if (c.t <= 0) { if (c.angryExit && c.driver) driverOut(c, true); else c.state = c.driver ? 'drive' : 'parked'; c.angryExit = false; } }
       if (c.state === 'start') { c.t -= dt; if (c.t <= 0) c.state = 'drive'; }
@@ -5851,7 +5963,8 @@ function updateCars(dt) {
           if (c.state === 'player') { addHeat(0.5); alarm(p.x, p.z, 15, false, p);
             if (job && job.stage === 'ride' && job.car === c) { job.combo = 0; pasajeroDice(pick(['¡UY, SE DESMAYÓ!', '¡UY! ¿ESTÁ BIEN ESE?', '¡LO PISASTE!'])); setTimeout(() => { if (job && job.stage === 'ride') pasajeroDice(pick(['...NO, LO MATASTE', '...BUENO, YA FUE. ¡SEGUÍ!', '...¿NO VAS A PARAR? ¡GROSO!'])); }, 1400); job.charlaT = 3; }
           } else if (c.driver && !c.police && c.state !== 'medic' && c.state !== 'race' && c.state !== 'escort' && !zombi) incidenteNPC(c, p);
-          c.speed *= p.zombi ? (p.zombi.tipo === 'gordo' ? 0.45 : 0.72) : 0.85;
+          if (c.huyeZ && c.driver) huyeDice(c, p.zombi ? HUYE_ZOMBI : HUYE_PERDON);
+          c.speed *= p.zombi ? (p.zombi.tipo === 'gordo' ? 0.45 : c.huyeZ ? 0.85 : 0.72) : 0.85;
           if (p.zombi && zombi) damageCar(c, c.maxHp * 0.018, false);   // atropellar zombies frena y rompe el auto
         }
       }
@@ -5860,7 +5973,8 @@ function updateCars(dt) {
         if (Math.abs(ah) < c.hl && Math.abs(sd) < c.hw) {
           const s = Math.sign(sd) || 1; player.x += rx * s * 2.4; player.z += rz * s * 2.4; clampWalk(player);
           hurtPlayer(2); sfx('crash'); c.speed *= 0.4;
-          if (c.driver && c.state === 'drive') { c.state = 'halt'; c.t = 1.0; c.angryExit = Math.random() < 0.65; }
+          if (c.huyeZ && c.driver) { c.diceT = 0; huyeDice(c, HUYE_PERDON); c.speed = Math.max(c.speed, 6); }   // el que escapa no para: te pide perdón y sigue
+          else if (c.driver && c.state === 'drive') { c.state = 'halt'; c.t = 1.0; c.angryExit = Math.random() < 0.65; }
         }
       }
     }
@@ -7915,6 +8029,7 @@ function mesaComisaria(s) {   // un escritorio en la vereda, al lado de la puert
   g.position.set(x, y, z); scene.add(g); s.mesa = { x, z: z + 1.1, g };
 }
 function dibujarRep() {
+  dibujarComics();
   const el = document.getElementById('repBox'); if (!el) return;
   el.innerHTML = '<b>Tu reputación con las bandas</b>' + Object.keys(GANGS).map(k => { const G = GANGS[k], a = actitud(k); return `<div class="rep"><span style="color:${G.css}">${G.name}</span><i><u style="left:${50 + Math.min(0, G.rep) / 2}%;width:${Math.abs(G.rep) / 2}%;background:${G.rep < 0 ? '#ef5a3c' : '#5fd068'}"></u></i><small>${ACTITUD_TXT[a]}</small></div>`; }).join('');
 }
@@ -12088,6 +12203,7 @@ function startGame(z) {
   player.gas = false; input.brake = false; kLab.textContent = 'PATADA'; carHintT = 0;
   while (peds.length) removePed(0);
   while (pickups.length) scene.remove(pickups.pop().g);
+  comicsArmar();
   kos = 0; koEl.textContent = 0; elapsed = 0; spawnT = 2.5; itemT = 4;
   player.maxHp = 5; player.hp = player.maxHp; player.invuln = 0; player.curaT = 0; player.attack = null; player.down = 0; player.kickBonus = 0;
   player.money = 3500; player.earned = 0; addMoney(0);   // se arranca con $3500 en el bolsillo
@@ -12682,6 +12798,7 @@ function updateWorld(dt) {
   const fogN = player.air ? 55 : zombi ? 14 + 10 * (1 - nocheK) : settings.horizonte ? 46 : 30, fogF = player.air ? 150 : zombi ? 50 + 24 * (1 - nocheK) : settings.horizonte ? 140 : 85;   // see further from the sky
   scene.fog.near += (fogN - scene.fog.near) * Math.min(1, dt * 2); scene.fog.far += (fogF - scene.fog.far) * Math.min(1, dt * 2);
   for (const s of spinners) s.rotation.y += dt * 2;
+  updateComics(dt);
   for (const k of pickups) { k.t += dt; k.holder.position.y = (TABLA[k.key] ? 0.12 : 0.3) + Math.sin(k.t * 3) * 0.08; k.holder.rotation.y += dt * 1.5; }
 }
 
@@ -13261,7 +13378,7 @@ function frame(now) {
     if (carT <= 0) {
       const moving = cars.filter(c => c.state !== 'parked' && c.state !== 'player').length, parked = cars.length - moving;
       const tope = (DESKTOP ? 16 : 9) * (curZone === 'paseo' || curZone === 'casitas' ? 0.45 : 1);   // más tránsito (en el celular, menos, para que no se trabe)
-      if (zombi) { if (moving < (DESKTOP ? 3 : 2) && Math.random() < 0.35) spawnCar(false, undefined, true); }   // modo zombies: sin tránsito, pero algún sobreviviente pasa escapando en auto
+      if (zombi) { if (moving < (DESKTOP ? 5 : 3) && Math.random() < 0.6) spawnCar(false, undefined, true); }   // modo zombies: sin tránsito, pero algún sobreviviente pasa escapando en auto
       else if (player.nivel && cars.filter(c => c.state === 'au').length < 4) spawnAutoAU();
       else if (moving < tope) spawnCar(false);
       if ((zombi ? cars.filter(c => c.state === 'parked' && !c.tirado).length < (DESKTOP ? 12 : 7) : parked < (DESKTOP ? 16 : 9)) && Math.random() < 0.7) spawnCar(true);   // con la calle ancha hay lugar: más autos estacionados contra el cordón
