@@ -138,6 +138,24 @@ body.menu-open #hud,body.menu-open #controls,body.menu-open #hint,body.menu-open
 #pauseBtn:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
 .pause{transform:none}
 .toggles{display:flex;flex-direction:column;gap:8px}
+.pausewrap:not([data-modo="album"]) #albumCard,.pausewrap[data-modo="album"] #pauseCard,.pausewrap[data-modo="album"] #invCard,.pausewrap[data-modo="album"] #tiendaCard,.pausewrap[data-modo="album"] .ptabs{display:none}
+.pausewrap>.card.album{flex:1 1 100%;max-width:880px;gap:9px;padding:16px 16px 14px}
+.achips{display:flex;gap:5px;flex-wrap:wrap}.achips button{flex:1 1 auto;font:inherit;font-weight:900;font-size:11.5px;padding:7px 8px;border:3px solid var(--ink);border-radius:9px;background:#fff;color:var(--ink);cursor:pointer}.achips button.on{background:var(--sun)}
+.alista{display:flex;flex-direction:column;gap:4px;max-height:calc(100vh - 300px);max-height:calc(100dvh - 300px);min-height:170px;overflow:auto;border:3px solid var(--ink);border-radius:12px;background:#2a2740;padding:8px 10px}
+.ahero{display:flex;justify-content:space-between;align-items:baseline;gap:8px;color:#ffd23c;font-weight:900;font-size:13px;letter-spacing:.04em;border-bottom:2px solid #4a4670;padding:6px 0 3px}
+.ahero small{color:#f4ecd8;font-size:11px;font-weight:800;white-space:nowrap}
+.afila{display:flex;flex-wrap:wrap;gap:8px;padding:6px 0 4px}
+.acomic{font:inherit;position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;background:none;border:0;padding:0;color:#f4ecd8;cursor:pointer}
+.acomic img,.acomic canvas{height:112px;width:auto;max-width:200px;display:block;border:3px solid #0f0e1c;border-radius:6px;box-shadow:3px 3px 0 #0f0e1c;background:#111}
+.acomic span{font-size:10px;font-weight:900}
+.acomic.falta{cursor:default;width:82px}
+.acomic.falta i{font-style:normal;width:76px;height:112px;display:grid;place-items:center;font-size:34px;font-weight:900;color:#6a668c;border:3px dashed #5a567c;border-radius:6px;background:#221f36}
+.acomic.falta.zb i{border-color:#5f7a4a;color:#5f7a4a}
+.acomic.falta small{font-size:8.5px;line-height:1.1;text-align:center;opacity:.8;font-weight:700}
+.agrande{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center}
+.agrande img,.agrande canvas{max-width:100%;max-height:56vh;width:auto;height:auto;border:4px solid var(--ink);border-radius:8px;box-shadow:5px 5px 0 var(--ink)}
+.agrande b{font-size:20px;line-height:1.1;color:var(--tomato)}
+.anav{display:flex;gap:8px;width:100%}.anav button{flex:1 1 0}
 .pausewrap{display:flex;flex-wrap:wrap;gap:18px;align-items:flex-start;justify-content:center;width:100%;max-width:900px}
 .pausewrap>.card{flex:1 1 340px;min-width:0;max-width:430px}
 .ptabs{display:none;flex:1 1 100%;gap:8px;max-width:430px}
@@ -366,6 +384,7 @@ body.menu-open #hud,body.menu-open #controls,body.menu-open #hint,body.menu-open
     <div id="comicBox" class="repbox"></div>
     <div id="toggles" class="toggles"></div>
     <button id="resumeBtn" class="big">SEGUIR JUGANDO</button>
+    <button id="comicBtn" class="big ghost small" type="button">VER CÓMICS</button>
     <div class="row2">
       <button id="helpBtn2" class="big ghost small">CÓMO SE JUEGA</button>
       <button id="quitBtn" class="big ghost small">SALIR AL MENÚ</button>
@@ -373,6 +392,7 @@ body.menu-open #hud,body.menu-open #controls,body.menu-open #hint,body.menu-open
     <a class="credit" href="https://juliandomenech.com" target="_blank" rel="noopener">Creado por Julián Domenech</a>
   </div>
   <div class="card pause inv" id="invCard"></div>
+  <div class="card pause album" id="albumCard"></div>
  </div>
 </div>
 <div id="mapOv" class="overlay" hidden>
@@ -5474,7 +5494,8 @@ const tiendaVende = (q, tipo) => !!q.p && (tipo === 'boutique' ? q.t === 'e' : q
 function pauseModo(m) {
   const w = document.getElementById('pauseWrap'); if (!w) return; w.dataset.modo = m; w.dataset.ver = 'pausa';
   document.getElementById('tiendaCard').hidden = m !== 'tienda'; const t = w.querySelector('.ptabs button[data-ver="pausa"]'); if (t) t.textContent = m === 'tienda' ? 'TIENDA' : 'PAUSA';
-  if (!w.dataset.ok) { w.dataset.ok = '1'; w.querySelector('.ptabs').addEventListener('click', e => { const b = e.target.closest('[data-ver]'); if (b) { w.dataset.ver = b.dataset.ver; sfx('click'); } }); }
+  const cb = document.getElementById('comicBtn'); if (cb) cb.textContent = 'VER CÓMICS (' + [...comicsOk].filter(k => k < COMICS.length).length + ' DE ' + COMICS.length + ')';
+  if (!w.dataset.ok) { w.dataset.ok = '1'; if (cb) cb.addEventListener('click', abrirAlbum); w.querySelector('.ptabs').addEventListener('click', e => { const b = e.target.closest('[data-ver]'); if (b) { w.dataset.ver = b.dataset.ver; sfx('click'); } }); }
 }
 function abrirTienda(tipo) {
   tiendaTipo = tipo; tiendaMsg = ''; openPause(); if (pauseOv.hidden) return;
@@ -5511,7 +5532,7 @@ vestir();
 
 /* ---------- cómics coleccionables (18/12/2026) ----------
    120 cómics de superhéroes inventados repartidos por el mapa: algunos a la vista en la vereda, la mayoría medio escondidos (callejones, fondos de plazas, canchitas, obras,
-   la sierra, la playa...) y 30 adentro de locales y viviendas (`comicInteriores`, `comicSala`). 80 son del juego normal y 40 (edición zombie, `comicZ(n)`) solo del modo zombies.
+   la sierra, la playa...) 45 adentro de locales, viviendas y lugares públicos y 2 en la punta de atrás de un tren (`comicDonde`, `comicSala`). Los 120 están en los dos modos, en los mismos lugares; 40 son la edición zombie (`comicZ(n)`), que es solo un nombre de colección. La colección ordenada se ve con VER CÓMICS en la Pausa (`abrirAlbum`).
    Al agarrar uno aparece 7 s una carta en la pantalla con la tapa en grande (`comicCarta`; si existe `comics/N.jpg` usa ese dibujo en vez de la tapa pintada). Cada uno es una tapa pintada en canvas que flota y gira
    sobre un aro celeste; se agarra pasando por arriba a pie. Lo juntado queda guardado para siempre en `localStorage` (`COMIC_KEY`) y se ve en la Pausa (`dibujarComics`).
    Los lugares salen de `comicLugares()` (siempre los mismos) y se corrigen con `clampWalk` para que no queden adentro de algo. En CBM cada jugador junta los suyos. */
@@ -5606,18 +5627,36 @@ function comicLugares() {   // siempre los mismos: callejones y rincones de la c
   const E = S.splice(45); while (B.length || Fa.length || D.length) { if (B.length) E.push(B.shift()); if (D.length) E.push(D.shift()); if (B.length) E.push(B.shift()); if (Fa.length) E.push(Fa.shift()); }
   return S.concat(E);
 }
-/* cómics adentro de locales y viviendas: 30 puertas repartidas por toda la ciudad (20 del juego normal, 10 de la edición zombie); el cómic queda bien al fondo */
-let comicsIn = null;
-function comicInteriores() {
-  if (comicsIn) return comicsIn; const T = [];
-  for (let j = -12; j <= 12; j++) for (let i = -12; i <= 12; i++) puertasDe(i, j).forEach((d, k) => { if (BIZ[d.kind] && !(i === 0 && j === -1) && hash(i * 41 + k * 7 + 3, j * 43 + 5) % 3 === 0) T.push({ i, j, kind: d.kind }); });
-  comicsIn = []; let a = 75, b = 110;
-  for (let p = 0; p < 30; p++) { const d = T[Math.floor(p * T.length / 30)]; if (!d) break; comicsIn.push({ n: p % 3 === 2 ? b++ : a++, i: d.i, j: d.j, kind: d.kind }); }
-  return comicsIn;
+/* dónde está cada uno de los 120 (igual en el juego normal y en el modo zombies): en la calle (callejones, rincones, en medio de plazas y ferias, la sierra, la costa), adentro de locales,
+   casas, edificios y lugares públicos (municipalidades, hospitales, iglesias, bancos, comisaría, mansiones...) y dos en la punta de atrás de un tren */
+let comicsDonde = null;
+function comicDonde() {
+  if (comicsDonde) return comicsDonde;
+  const S = comicLugares(), Pz = [], T = [], E = [], M = [], I = [], C = [];
+  for (let j = -12; j <= 12; j++) for (let i = -12; i <= 12; i++) {
+    const cerca = Math.abs(i) + Math.abs(j + 1) < 2, sp = specialOf(i, j), z = zoneOf(i, j);
+    if (z === 'plaza' && !cerca) Pz.push({ t: 'calle', x: i * P + HALF + 14, z: j * P + HALF + 19.5, pista: (feriaEn(i, j) ? 'EN MEDIO DE UNA FERIA · ' : 'EN MEDIO DE UNA PLAZA · ') + ZONE_NAMES[districtOf(i, j)] });
+    if (sp && sp !== 'restoLoma' && BIZ[sp]) E.push({ t: 'in', i, j, kind: sp }); else if (z === 'colina' && !sp) M.push({ t: 'in', i, j, kind: 'mansion' });
+    if (i === 0 && j === -1) continue;
+    puertasDe(i, j).forEach((d, k) => { if (BIZ[d.kind] && hash(i * 41 + k * 7 + 3, j * 43 + 5) % 3 === 0) T.push({ t: 'in', i, j, kind: d.kind }); });
+  }
+  const X = [], de = (k, n) => { const l = E.filter(e => e.kind === k); for (let q = 0; q < n && l.length; q++) X.push(l.splice(Math.floor(q * l.length / n), 1)[0]); };
+  de('muniG', 1); de('muni', 2); de('hospital', 2); de('iglesia', 2); de('bancoG', 1); de('bancoM', 1); de('bancoC', 1); de('super', 2); de('nafta', 1);
+  if (M.length) X.push(M[Math.floor(M.length / 4)], M[Math.floor(M.length * 3 / 4)]);
+  X.push({ t: 'in', i: STATIONS[0].i, j: STATIONS[0].j, kind: 'comisaria' });
+  const m = 45 - X.length; for (let p = 0; p < m; p++) { if (p % 2 === 0 && X.length) I.push(X.shift()); I.push(T[Math.floor(p * T.length / m)]); if (I.length >= 45) break; }
+  while (I.length < 45 && X.length) I.push(X.shift());
+  const pz = Pz.filter((q, k) => k % Math.max(1, Math.floor(Pz.length / 10)) === 0).slice(0, 10); let a = 0;
+  while (C.length < 75 && (a < S.length || pz.length)) { if ((C.length % 7 === 3 || a >= S.length) && pz.length) C.push(pz.shift()); else { C.push({ t: 'calle', x: S[a][0], z: S[a][1] }); a++; } }
+  comicsDonde = []; let ci = 0, ii = 0;
+  for (let n = 0; n < COMICS.length; n++) {
+    const r = n % 8, e = n === 20 ? { t: 'tren', k: 1 } : n === 100 ? { t: 'tren', k: 3 } : (r === 2 || r === 5 || r === 7) && I[ii] ? I[ii++] : C[ci++] || I[ii++] || null;
+    if (e) e.n = n; comicsDonde.push(e);
+  }
+  return comicsDonde;
 }
-const comicEsIn = n => (n >= 75 && n < 95) || n >= 110, comicLugarN = n => n < 45 ? n : n < 75 ? n : n - 20;   // qué lugar de comicLugares() le toca a cada número de la calle
 function comicSala(R, s) {   // al entrar a un lugar: si acá hay un cómic sin juntar, aparece bien al fondo, en un lugar al que se llega caminando
-  const i = Math.floor(s.x / P), j = Math.floor(s.z / P), e = comicInteriores().find(e => e.i === i && e.j === j && e.kind === s.kind && comicZ(e.n) === zombi && !comicsHoy.has(e.n)); if (!e) return;
+  s = R.spot || s; const i = Math.floor(s.x / P), j = Math.floor(s.z / P), e = comicDonde().find(e => e && e.t === 'in' && e.i === i && e.j === j && e.kind === s.kind && !comicsHoy.has(e.n)); if (!e) return;
   const f = navCampo(R, R.px, R.pz), N = R.nav; if (!f || !N) return;
   let max = 0; for (let k = 0; k < f.length; k++) if (f[k] < 1e8 && f[k] > max) max = f[k];
   const ok = []; for (let b = 1; b < N.nz - 1; b++) for (let a = 1; a < N.nx - 1; a++) { const k = b * N.nx + a; if (f[k] > 1e8 || f[k] < max * 0.72) continue; let li = true; for (let q = -1; q <= 1 && li; q++) for (let w = -1; w <= 1; w++) if (!N.libre[k + q * N.nx + w]) { li = false; break; } if (li) ok.push(k); }
@@ -5633,11 +5672,11 @@ function comicSalaUpd(R, dt) {
 function comicsArmar(nueva) {   // al empezar la partida (y si cambia el modo): aparecen todos, también los que ya tenés (esos con el aro gris)
   if (nueva) comicsHoy.clear();
   for (const q of comics) if (q.g) scene.remove(q.g); comics.length = 0; comicsModo = zombi;
-  const S = comicLugares();
+  const D = comicDonde();
   for (let n = 0; n < COMICS.length; n++) {
-    if (comicZ(n) !== zombi || comicsHoy.has(n) || comicEsIn(n)) continue;
-    const L = S[comicLugarN(n)]; if (!L) continue;
-    const o = { x: L[0], z: L[1] }; clampWalk(o); comics.push({ n, x: o.x, z: o.z, y: 0, g: null, tapa: null, fijo: false, t: n * 1.7 });
+    const e = D[n]; if (!e || comicsHoy.has(n) || e.t === 'in') continue;
+    if (e.t === 'tren') { comics.push({ n, tren: e.k, x: 0, z: 0, y: 0, g: null, tapa: null, fijo: true, t: n * 1.7 }); continue; }
+    const o = { x: e.x, z: e.z }; clampWalk(o); comics.push({ n, x: o.x, z: o.z, y: 0, g: null, tapa: null, fijo: false, t: n * 1.7 });
   }
 }
 function comicAgarrar(q, i) { scene.remove(q.g); comics.splice(i, 1); burst(q.x, q.y + 1.2, q.z, 0x4de3ff, 10, 3); comicGanar(q.n); }
@@ -5667,23 +5706,72 @@ function comicCarta(n, van, tot, nuevo = true) {   // la carta del cómic en la 
 function updateComics(dt) {
   if (comicsModo !== zombi) comicsArmar();
   for (let i = comics.length - 1; i >= 0; i--) {
-    const q = comics[i], d = Math.hypot(q.x - player.x, q.z - player.z);
+    const q = comics[i], T = q.tren != null ? trenes[q.tren] : null;
+    if (q.tren != null) { if (!T || !T.pos) continue; trenMundo(T, TREN_UMAX - 0.15, 0, q);  }   // viaja en la punta de atrás de un tren
+    const d = Math.hypot(q.x - player.x, q.z - player.z);
     if (d > 120) { if (q.g) q.g.visible = false; continue; }
     if (!q.g) {
       q.g = new THREE.Group(); q.tapa = new THREE.Mesh(comicGeo, comicMat(q.n)); q.g.add(q.tapa);
       const aro = new THREE.Mesh(comicAroGeo, comicsOk.has(q.n) ? comicAroMat2 : comicAroMat); aro.rotation.x = -PI / 2; aro.position.y = 0.06; q.g.add(aro); scene.add(q.g); q.fijo = false;
     }
-    if (!q.fijo && d < 70) { q.fijo = true; const o = { x: q.x, z: q.z }; clampWalk(o); q.x = o.x; q.z = o.z; q.y = hgt(q.x, q.z) + hRampa(q.x, q.z); q.g.position.set(q.x, q.y, q.z); }   // con la cuadra ya cargada, que no quede adentro de algo
+    if (T) q.g.position.set(q.x, q.y, q.z);
+    else if (!q.fijo && d < 70) { q.fijo = true; const o = { x: q.x, z: q.z }; clampWalk(o); q.x = o.x; q.z = o.z; q.y = hgt(q.x, q.z) + hRampa(q.x, q.z); q.g.position.set(q.x, q.y, q.z); }   // con la cuadra ya cargada, que no quede adentro de algo
     else if (!q.fijo) { q.y = hgt(q.x, q.z) + hRampa(q.x, q.z); q.g.position.set(q.x, q.y, q.z); }
     q.g.visible = true; q.t += dt; q.tapa.position.y = 1.25 + Math.sin(q.t * 2.4) * 0.12; q.tapa.rotation.y += dt * 1.6;
-    if (d < 1.35 && state === 'play' && !player.car && !player.air && !player.down && Math.abs(yDe(player) - q.y) < 2.5) comicAgarrar(q, i);
+    if (T ? player.tren === T && player.tu > TREN_UMAX - 1.7 && state === 'play' : d < 1.35 && state === 'play' && !player.tren && !player.car && !player.air && !player.down && Math.abs(yDe(player) - q.y) < 2.5) comicAgarrar(q, i);
   }
 }
-function dibujarComics() {   // en la Pausa: cuántos juntaste y cuáles
+function dibujarComics() {   // en la Pausa: cuántos juntaste (la colección completa se ve con el botón VER CÓMICS → `abrirAlbum`)
   const el = document.getElementById('comicBox'); if (!el) return;
-  const a = comicVan(false), b = comicVan(true), l = [...comicsOk].filter(k => k < COMICS.length).sort((x, y) => x - y);
-  el.innerHTML = '<b>Tus cómics</b><div class="rep" style="display:block">Juego normal: ' + a + ' de ' + comicTot(false) + ' · Modo zombies: ' + b + ' de ' + comicTot(true) + '</div>' +
-    (l.length ? '<div class="rep" style="display:block;font-size:11px;opacity:.85;max-height:110px;overflow:auto">' + l.map(k => 'N.º ' + (k + 1) + ' · ' + comicTitulo(k)).join('<br>') + '</div>' : '<div class="rep" style="display:block;font-size:11px;opacity:.85">Están escondidos por toda la ciudad: buscá un aro celeste en callejones, plazas y rincones (los que ya tenés vuelven a aparecer en cada partida, con el aro gris). Algunos están adentro de locales, casas y edificios.</div>');
+  el.innerHTML = '<b>Tus cómics</b><div class="rep" style="display:block">Tenés ' + [...comicsOk].filter(k => k < COMICS.length).length + ' de ' + COMICS.length + ' · Colección clásica ' + comicVan(false) + ' de ' + comicTot(false) + ' · Edición zombie ' + comicVan(true) + ' de ' + comicTot(true) + '</div>' +
+    '<div class="rep" style="display:block;font-size:11px;opacity:.85">Los 120 están repartidos por toda la ciudad, igual en el juego normal y en el modo zombies: callejones, plazas, ferias, adentro de casas, locales y edificios, y hasta en un tren. Con VER CÓMICS ves la colección ordenada.</div>';
+}
+const COMIC_DIR = /\/cbm\//.test(location.pathname) ? '../comics/' : 'comics/';
+const comicHeroe = n => COMICS[n][0].split(',')[0].replace(/ ZOMBIE$/, '');
+function comicPista(n) {   // dónde buscar el que falta, sin decir el lugar exacto
+  const e = comicDonde()[n]; if (!e) return '';
+  if (e.t === 'tren') return 'EN LA PUNTA DE ATRÁS DE UN TREN';
+  if (e.t === 'in') return 'ADENTRO: ' + ((BIZ[e.kind] && BIZ[e.kind].name) || 'UN LUGAR') + ' · ' + ZONE_NAMES[districtOf(e.i, e.j)];
+  if (e.pista) return e.pista;
+  const i = Math.floor((e.x + P / 2 - HALF) / P), j = Math.floor((e.z + P / 2 - HALF) / P), z = zoneOf(i, j);
+  return z === 'sierra' ? 'EN LA SIERRA' : z === 'playa' ? 'EN LA COSTA' : (alleyOf(i, j) ? 'CALLEJÓN · ' : 'EN LA CALLE · ') + placeLabel(i, j);
+}
+let albumF = 'todos', albumVer = null, albumAntes = 'pausa';
+function abrirAlbum() { const w = document.getElementById('pauseWrap'); albumAntes = w.dataset.modo === 'album' ? albumAntes : w.dataset.modo; albumVer = null; pauseModo('album'); dibujarAlbum(); }
+function dibujarAlbum() {   // todos los cómics ordenados por personaje: los que tenés con su tapa, los que faltan con una pista
+  const el = document.getElementById('albumCard'); if (!el) return;
+  if (!el.dataset.ok) {
+    el.dataset.ok = '1';
+    el.addEventListener('click', e => {
+      const b = e.target.closest('[data-af],[data-ver],[data-volver],[data-album]'); if (!b) return; sfx('click');
+      if (b.dataset.volver) { pauseModo(albumAntes); return; }
+      if (b.dataset.af) albumF = b.dataset.af; else if (b.dataset.album) albumVer = null; else albumVer = +b.dataset.ver;
+      dibujarAlbum();
+    });
+  }
+  const img = n => '<img loading="lazy" alt="' + comicTitulo(n) + '" data-n="' + n + '" src="' + COMIC_DIR + (n + 1) + '.jpg">';
+  const mios = [...comicsOk].filter(k => k < COMICS.length).sort((a, b) => a - b);
+  if (albumVer != null && comicsOk.has(albumVer)) {
+    const n = albumVer, k = mios.indexOf(n), ant = mios[(k - 1 + mios.length) % mios.length], sig = mios[(k + 1) % mios.length];
+    el.innerHTML = '<div class="agrande">' + img(n) + '<b>' + COMICS[n][0] + '</b><span style="font-weight:800">CONTRA ' + COMICS[n][1] + '</span><span class="sub">N.º ' + (n + 1) + ' de ' + COMICS.length + (comicZ(n) ? ' · Edición zombie' : ' · Colección clásica') + '</span>' +
+      '<div class="anav"><button type="button" class="big ghost small" data-ver="' + ant + '">◀ ANTERIOR</button><button type="button" class="big ghost small" data-ver="' + sig + '">SIGUIENTE ▶</button></div><button type="button" class="big" data-album="1">VOLVER A LA COLECCIÓN</button></div>';
+  } else {
+    const G = new Map(); COMICS.forEach((c, n) => { const h = comicHeroe(n); if (!G.has(h)) G.set(h, []); G.get(h).push(n); });
+    const pasa = n => albumF === 'todos' || (albumF === 'tengo' ? comicsOk.has(n) : albumF === 'faltan' ? !comicsOk.has(n) : comicZ(n));
+    let h = '';
+    for (const [nom, L] of G) {
+      const V = L.filter(pasa); if (!V.length) continue;
+      h += '<div class="ahero"><span>' + nom + '</span><small>' + L.filter(n => comicsOk.has(n)).length + ' de ' + L.length + '</small></div><div class="afila">' + V.map(n => comicsOk.has(n)
+        ? '<button type="button" class="acomic" data-ver="' + n + '" title="' + comicTitulo(n) + '">' + img(n) + '<span>N.º ' + (n + 1) + (comicZ(n) ? ' · ZOMBIE' : '') + '</span></button>'
+        : '<div class="acomic falta' + (comicZ(n) ? ' zb' : '') + '"><i>?</i><span>N.º ' + (n + 1) + (comicZ(n) ? ' · ZOMBIE' : '') + '</span><small>' + comicPista(n) + '</small></div>').join('') + '</div>';
+    }
+    const chip = (k, t) => '<button type="button" data-af="' + k + '" class="' + (albumF === k ? 'on' : '') + '">' + t + '</button>';
+    el.innerHTML = '<h2>Tus cómics</h2><span class="sub">Tenés <b>' + mios.length + ' de ' + COMICS.length + '</b> · Colección clásica ' + comicVan(false) + ' de ' + comicTot(false) + ' · Edición zombie ' + comicVan(true) + ' de ' + comicTot(true) + '. Ordenados por personaje; tocá una tapa para verla en grande.</span>' +
+      '<div class="achips">' + chip('todos', 'TODOS') + chip('tengo', 'LOS QUE TENGO') + chip('faltan', 'LOS QUE FALTAN') + chip('zombie', 'EDICIÓN ZOMBIE') + '</div>' +
+      '<div class="alista">' + (h || '<span style="color:#f4ecd8;font-size:13px;padding:10px 0">' + (albumF === 'tengo' ? 'Todavía no agarraste ninguno: buscá los aros celestes por la ciudad.' : 'Nada por acá.') + '</span>') + '</div>' +
+      '<button type="button" class="big" data-volver="1">VOLVER</button>';
+  }
+  for (const im of el.querySelectorAll('img[data-n]')) im.addEventListener('error', () => { const c = comicTapa(+im.dataset.n, albumVer != null ? 3 : 1); im.replaceWith(c); }, { once: true });   // sin dibujo hecho aparte: la tapa pintada
 }
 
 /* ---------- cars ----------
