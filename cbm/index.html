@@ -3969,31 +3969,41 @@ function maqHint(c) {
   return c.pala.obj ? 'TOPADORA · LLEVÁS UN AUTO EN LA PALA' : 'TOPADORA · EMPUJÁ AUTOS Y VOLTEÁ POSTES' + (DESKTOP ? ' · F: PALA' : '');
 }
 /* ============ fútbol en las canchitas de Villa Obrera ============
-   Cada cancha (canchas, la registra buildSpecial 'cancha') tiene un picadito: en cada equipo un arquero y dos de campo
-   (celestes atacan al norte = v chica, rojos al sur). Se arma al acercarte (< 70 m) y se borra al alejarte (> 95 m).
+   Cada cancha (canchas, la registra buildSpecial 'cancha') tiene un picadito de 4 contra 4: en cada equipo tres de campo
+   (rol 0 izquierda, 1 derecha, 2 central de atrás) y un arquero (celestes atacan al norte = v chica, rojos al sur).
+   Se arma al acercarte (< 70 m) y se borra al alejarte (> 95 m). Van despacio (FUT_V) y aceleran y giran suave.
    La pelota se lleva al pie: B.own = el que la tiene (un jugador de C.J o YO = vos); suelta, rueda con física simple.
-   El que la tiene avanza al arco, pasa a un compañero y, cerca del arco, patea a un palo; el arquero ataja o no (una vez por tiro).
-   Adentro de la cancha, a pie: JUGAR PARTIDO (ctxFutbol → futbolEmpezar): reemplazás a un celeste de campo (quedan vos y un compañero
-   contra dos rojos, cada uno con su arquero), no hay armas, PIÑA (clic izq., J) = PATEAR hacia donde mirás, PATADA (clic der., K) = PASE
-   al compañero. Gana el primero que mete 2 (futbolFin). Mientras jugás nadie te dispara ni te pega (hurtPlayer, shooterLogic, copWitness). */
+   Con la pelota: el que la lleva avanza hasta el borde del área y patea DE LEJOS; si no, pasa a un compañero con el pase limpio.
+   Sin la pelota: uno presiona (C.caz), los otros marcan cada uno a un rival (F.marca), del lado de su arco.
+   EL ÁREA ES DEL ARQUERO: si un rival entra con la pelota, el arquero sale y, si llega, la agarra con la mano (también a vos).
+   Adentro de la cancha, a pie: JUGAR PARTIDO (ctxFutbol → futbolEmpezar): reemplazás al celeste de la derecha (vos y dos compañeros
+   contra tres), no hay armas, PIÑA (clic izq., J) = PATEAR hacia donde mirás, PATADA (clic der., K) = PASE al compañero hacia donde mirás.
+   Cerca de tu arco: SER ARQUERO (futbolArquero): el arquero pasa a jugar de campo y vos atajás (agarrás la pelota con solo llegar).
+   Gana el primero que mete 2 (futbolFin). Mientras jugás nadie te dispara ni te pega (hurtPlayer, shooterLogic, copWitness). */
 const canchas = [];
 const FUT_COL = [[0x7cc8f0, 0x2f5fb0], [0xd8433b, 0x3fae5a]];   // [camiseta, arquero] de celestes y rojos
-const FUT_HOME = [[[9.5, 18.5], [18.5, 16.5], [14, 25.6]], [[9.5, 9.5], [18.5, 11.5], [14, 2.4]]];
-const FUT_GRITOS = ['¡PASALA!', '¡ACÁ, ACÁ!', '¡DALE QUE VA!', '¡TIRÁ!', '¡LARGALA!', '¡QUÉ JUGADOR! xD', '¡MARCALO!', '¡VAMOS, VAMOS!', '¡ESA ERA GOL!', '¡CUIDADO ATRÁS!'];
-const YO = { yo: true, e: 0, u: 0, v: 0, vu: 0, vv: 0, noT: 0 };
+const FUT_HOME = [[[8, 17.5], [20, 17.5], [14, 21], [14, 25.6]], [[8, 10.5], [20, 10.5], [14, 7], [14, 2.4]]];   // izquierda, derecha, central y arquero
+const FUT_LANE = [7.5, 20.5, 14];   // el andarivel de cada rol
+const FUT_V = { vuelve: 2.5, forma: 2.8, marca: 3.1, apoyo: 3, lleva: 2.9, presiona: 3.4, busca: 3.7, recibe: 3.6, arq: 3.3, arqSale: 4.1, saque: 4.2 };   // m/s (vos caminás a 4,6 o más)
+const FUT_AREA = 6.5;   // fondo del área, desde la línea de gol; va de u 6,5 a 21,5
+const FUT_GRITOS = ['¡PASALA!', '¡ACÁ, ACÁ!', '¡DALE QUE VA!', '¡TIRÁ DE LEJOS!', '¡LARGALA!', '¡QUÉ JUGADOR! xD', '¡MARCALO!', '¡VAMOS, VAMOS!', '¡ESA ERA GOL!', '¡CUIDADO ATRÁS!', '¡TOMÁ LA MARCA!', '¡ABRITE!', '¡SOLO, SOLO!'];
+const YO = { yo: true, e: 0, rol: 1, arq: false, u: 0, v: 0, vu: 0, vv: 0, fu: 0, fv: -1, noT: 0, ph: 0 };
 let pelotaMat = null;
 const futAtaca = e => e === 0 ? -1 : 1, futArco = e => e === 0 ? 1.2 : 26.8;
+const futLinea = e => e === 0 ? 26 : 2;   // la línea de gol que defiende el equipo e
+const futEnArea = (e, u, v) => Math.abs(v - futLinea(e)) < FUT_AREA && u > 6.5 && u < 21.5;   // adentro del área que defiende e
+function futColor(r, hex) { r.mats[0].color.setHex(hex); r.mats[1].color.setHex(hex); }
 function futbolArmar(C) {
   if (!pelotaMat) { const [c, g] = cv(64, 32); g.fillStyle = '#fff'; g.fillRect(0, 0, 64, 32); g.fillStyle = '#1e1a22'; for (const [x, y] of [[8, 8], [26, 20], [44, 8], [58, 22], [16, 27], [36, 4], [50, 16]]) { g.beginPath(); g.arc(x, y, 4, 0, 7); g.fill(); } pelotaMat = lam(c); }
   C.J = [];
-  for (let e = 0; e < 2; e++) for (let k = 0; k < 3; k++) {
-    const r = makePerson({ shirt: FUT_COL[e][k === 2 ? 1 : 0], skin: pick(SKINS), pants: e ? 0x1e1a22 : 0xffffff, hair: pick(HAIRS), shorts: true, shoe: 0x1e1a22 });
-    const [u, v] = FUT_HOME[e][k]; C.J.push({ r, e, arq: k === 2, u, v, vu: 0, vv: 0, home: [u, v], noT: 0, decT: rand(0.8, 1.6), ph: rand(0, 6), kickT: 0, vel: 0 });
+  for (let e = 0; e < 2; e++) for (let k = 0; k < 4; k++) {
+    const r = makePerson({ shirt: FUT_COL[e][k === 3 ? 1 : 0], skin: pick(SKINS), pants: e ? 0x1e1a22 : 0xffffff, hair: pick(HAIRS), shorts: true, shoe: 0x1e1a22 });
+    const [u, v] = FUT_HOME[e][k]; C.J.push({ r, e, arq: k === 3, rol: k, u, v, vu: 0, vv: 0, fu: 0, fv: futAtaca(e), home: [u, v], noT: 0, decT: rand(0.8, 1.6), tenT: 0, ph: rand(0, 6), k0: rand(0, 6), kickT: 0, vel: 0, giro: null, marca: null });
   }
   const m = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 8), pelotaMat), sh = new THREE.Mesh(shadowGeo, shadowMat);
   sh.rotation.x = -PI / 2; sh.scale.setScalar(0.5); scene.add(m); scene.add(sh);
-  C.B = { m, sh, u: 14, v: 14, y: 0.22, vu: 0, vv: 0, vy: 0, own: null, tiro: 0, tiroDe: -1, vos: false, red: false, quieta: 0 };
-  C.on = true; C.sc = [0, 0]; C.pausa = 1.2; C.saque = Math.random() < 0.5 ? 0 : 1; C.gritoT = rand(2, 4);
+  C.B = { m, sh, u: 14, v: 14, y: 0.22, vu: 0, vv: 0, vy: 0, own: null, tiro: 0, tiroDe: -1, vos: false, red: false, quieta: 0, eng: 1 };
+  C.on = true; C.sc = [0, 0]; C.pausa = 1.2; C.saque = Math.random() < 0.5 ? 0 : 1; C.gritoT = rand(2, 4); C.caz = [null, null]; C.espS = 0;
   futbolReubicar(C);
 }
 function futbolApagar(C) {
@@ -4016,134 +4026,191 @@ function futSaqueLugar(C, F) {   // dónde se para cada uno para el saque del me
   if (F === futSacador(C)) return [14 + (C.saque ? 0.3 : -0.3), 14 - futAtaca(C.saque) * 0.6];
   return F.home;
 }
+function futTomar(C, F) {   // F se queda con la pelota (al pie, o en la mano si es arquero)
+  const B = C.B; B.own = F; B.para = null; B.tiroDe = -1; B.eng = 0; F.decT = F.arq ? rand(1.6, 2.2) : rand(0.7, 1.2); F.tenT = 0; if (F.arq) F.espera = 0;
+}
 function futbolSaque(C) {   // termina la pausa: el que saca arranca con la pelota
   const B = C.B; if (B.red || Math.hypot(B.u - 14, B.v - 14) > 0.5) futbolAlMedio(C);
-  const s = futSacador(C); if (!s || Math.hypot(s.u - B.u, s.v - B.v) >= 1.8) return;
-  B.own = s; s.decT = rand(0.6, 1);
-  // el que saca la toca para atrás: a vos si es tu compañero, si no al otro de su equipo
-  const o = s.e === 0 && futMio(C) && player.futbol ? YO : C.J.find(F => F !== s && F.e === s.e && !F.arq && !F.oculto);
+  const s = futSacador(C); if (!s || Math.hypot(s.u - B.u, s.v - B.v) >= 2) return;
+  futTomar(C, s);
+  // el que saca la toca para atrás: a vos si es tu compañero y jugás de campo, si no al central de su equipo
+  const o = s.e === 0 && futMio(C) && !YO.arq ? YO : C.J.find(F => F !== s && F.e === s.e && !F.arq && !F.oculto && F.rol === 2) || C.J.find(F => F !== s && F.e === s.e && !F.arq && !F.oculto);
   if (o) { futbolPase(C, s, o); for (const F of C.J) if (F.e !== s.e) F.corta = B.pase; }   // el saque no se corta
 }
 function futbolSuelta(C, de, du, dv, vel, vy, tiro, vos) {   // patear: la pelota sale del pie
-  const B = C.B, n = Math.hypot(du, dv) || 1; B.own = null; B.vu = du / n * vel; B.vv = dv / n * vel; B.vy = vy; B.vos = !!vos;
-  if (de) de.noT = 0.35;
+  const B = C.B, n = Math.hypot(du, dv) || 1; B.own = null; B.vu = du / n * vel; B.vv = dv / n * vel; B.vy = vy; B.vos = !!vos; B.para = null;
+  if (de) de.noT = 0.4;
   if (tiro) { B.tiro++; B.tiroDe = de ? de.e : 0; } else B.tiroDe = -1;
   if (Math.hypot(C.x - player.x, C.z - player.z) < 40) sfx('kick');
 }
-function futbolTiro(C, F) {   // patea a un palo del arco de enfrente
-  const gV = futArco(F.e), tu = Math.random() < 0.5 ? rand(11.9, 13) : rand(15, 16.1);
-  futbolSuelta(C, F, tu - C.B.u, gV - C.B.v, rand(15, 18.5), rand(0.3, 2), true, F.yo); F.kickT = 0.3;
+function futbolTiro(C, F) {   // patea al arco de enfrente, de lejos (si atajás vos, un poco más despacio y a cualquier lado del arco)
+  const vos = F.e === 1 && futMio(C) && YO.arq;
+  const gV = futArco(F.e), tu = vos ? rand(11.8, 16.2) : Math.random() < 0.5 ? rand(11.9, 13) : rand(15, 16.1);
+  futbolSuelta(C, F, tu - C.B.u, gV - C.B.v, vos ? rand(11, 13.5) : rand(13.5, 16.5), rand(0.5, 2.4), true, F.yo); F.kickT = 0.42;
 }
 function futbolPase(C, F, o) {   // pase al compañero, un poco adelante de donde va
-  const B = C.B, dir = futAtaca(F.e), lu = o.u + o.vu * 0.45, lv = o.v + o.vv * 0.45 + (o.yo ? 0 : dir * 0.8);
-  const d = Math.hypot(lu - B.u, lv - B.v); futbolSuelta(C, F, lu - B.u, lv - B.v, clamp(d * 0.95 + 4, 6.5, 13), 0.15, false, F.yo); F.kickT = 0.3; B.para = o; B.pase = (B.pase || 0) + 1;
+  const B = C.B, dir = futAtaca(F.e), lu = o.u + o.vu * 0.45, lv = o.v + o.vv * 0.45 + (o.yo ? 0 : dir * 0.6);
+  const d = Math.hypot(lu - B.u, lv - B.v); futbolSuelta(C, F, lu - B.u, lv - B.v, clamp(d * 0.9 + 3.5, 6, 11.5), 0.15, false, F.yo); F.kickT = 0.42; B.para = o; B.pase = (B.pase || 0) + 1;
 }
 function futbolGol(C, eq) {
-  C.sc[eq]++; C.pausa = 4; C.golT = 1.4; C.saque = 1 - eq;
+  C.sc[eq]++; C.pausa = 5; C.golT = 1.4; C.saque = 1 - eq; C.espS = 0;
   const cerca = Math.hypot(C.x - player.x, C.z - player.z) < 45, P0 = futMio(C);
   if (cerca) { pop(P0 ? (eq === 0 ? '¡GOOOL! ' + C.sc[0] + ' A ' + C.sc[1] : '¡GOL DE LOS ROJOS! ' + C.sc[0] + ' A ' + C.sc[1]) : '¡GOOOOL!', C.x0 + 14, 3.2, C.z0 + (eq === 0 ? 3 : 25), 'got'); sfx('pick'); }
   if (P0 && C.sc[eq] >= 2) { C.fin = eq; C.pausa = 3; C.golT = 0; return; }
   if (!P0 && C.sc[eq] >= 2) C.sc = [0, 0];
 }
 function futbolSim(C, dt) {
-  const B = C.B, P0 = futMio(C) ? player.futbol : null;
+  const B = C.B, P0 = futMio(C) ? player.futbol : null, cerca = Math.hypot(C.x - player.x, C.z - player.z) < 40 && state === 'play';
+  const dice = (t, F, k) => { if (cerca) pop(t, C.x0 + F.u, 2.8, C.z0 + F.v, k || 'talk'); };
   if (C.pausa > 0) {   // pausa: festejo del gol, la pelota al medio y todos caminan a su lugar
     C.pausa -= dt;
     if (C.golT > 0) { C.golT -= dt; if (C.golT <= 0 && C.fin == null) futbolAlMedio(C); }
-    if (C.pausa <= 0) { if (C.fin != null) { futbolFin(C); return; } futbolSaque(C); }
+    if (C.pausa <= 0) {
+      if (C.fin != null) { futbolFin(C); return; }
+      const s = futSacador(C);
+      if (s && C.espS < 5 && Math.hypot(s.u - 14, s.v - 14) > 1.6) { C.pausa = 0.25; C.espS += 0.25; }   // se espera al que saca (va caminando)
+      else { C.espS = 0; futbolSaque(C); }
+    }
   }
   const juegan = C.pausa <= 0;
   // vos, como uno más de los celestes
-  if (P0) { const pu = player.x - C.x0, pv = player.z - C.z0; YO.vu = (pu - YO.u) / Math.max(dt, 0.001); YO.vv = (pv - YO.v) / Math.max(dt, 0.001); if (Math.hypot(YO.vu, YO.vv) > 20) YO.vu = YO.vv = 0; YO.u = pu; YO.v = pv; YO.noT = Math.max(0, YO.noT - dt); }
-  const campo = e => { const L = C.J.filter(F => F.e === e && !F.arq && !F.oculto); if (P0 && e === 0) L.push(YO); return L; };
-  const arq = e => C.J.find(F => F.e === e && F.arq);
-  const todos = [...campo(0), ...campo(1), arq(0), arq(1)];
+  if (P0) {
+    const pu = player.x - C.x0, pv = player.z - C.z0; YO.vu = (pu - YO.u) / Math.max(dt, 0.001); YO.vv = (pv - YO.v) / Math.max(dt, 0.001); if (Math.hypot(YO.vu, YO.vv) > 20) YO.vu = YO.vv = 0; YO.u = pu; YO.v = pv; YO.noT = Math.max(0, YO.noT - dt);
+    const n = Math.hypot(YO.vu, YO.vv); let hu, hv; if (n > 0.8) { hu = YO.vu / n; hv = YO.vv / n; } else [hu, hv] = fwd();
+    const k = Math.min(1, dt * 10); YO.fu += (hu - YO.fu) * k; YO.fv += (hv - YO.fv) * k; YO.ph += dt * (n > 0.8 ? 9 : 0);
+  }
+  const campo = e => { const L = C.J.filter(F => F.e === e && !F.arq && !F.oculto); if (P0 && e === 0 && !YO.arq) L.push(YO); return L; };
+  const arq = e => P0 && e === 0 && YO.arq ? YO : C.J.find(F => F.e === e && F.arq && !F.oculto);
+  const todos = [...campo(0), ...campo(1), arq(0), arq(1)].filter(Boolean);
   for (const F of C.J) { F.noT = Math.max(0, F.noT - dt); F.kickT = Math.max(0, F.kickT - dt); }
   if (B.own && (B.own.oculto || (B.own.yo && !P0))) B.own = null;
+  if (B.para && (B.para.oculto || (B.para.yo && !P0))) B.para = null;
   // ¿quién agarra la pelota suelta?
   const bs = Math.hypot(B.vu, B.vv);
-  if (juegan && !B.own && B.y < 2.3 && !B.red) {
+  if (juegan && !B.own && B.y < 2.4 && !B.red) {
     let mejor = null, md = 1e9;
     for (const F of todos) {
-      if (F.noT > 0 || (!F.arq && B.y > 0.8)) continue;   // alta solo la agarra el arquero, con las manos
-      const d = Math.hypot(F.u - B.u, F.v - B.v), R = F.yo ? 1.05 : F.arq ? 1.15 : 0.8;
+      if (F.noT > 0 || (!F.arq && B.y > 0.9)) continue;   // alta solo la agarra el arquero, con las manos
+      const para = B.para === F, d = Math.hypot(F.u - B.u, F.v - B.v), R = F.arq ? (F.yo ? 1.5 : 1.15) : para ? 1.15 : F.yo ? 1.1 : 0.8;
       if (d > R || d >= md) continue;
-      if (F.arq && B.tiroDe >= 0 && B.tiroDe !== F.e && bs > 8) {   // viene un tiro: ataja o no (una vez por tiro)
-        if (F.atajo === B.tiro) continue; F.atajo = B.tiro;
-        const p = clamp(0.8 - Math.abs(B.u - F.u) * 0.3, 0.2, 0.75) * (B.vos ? 0.6 : 1);
-        if (Math.random() > p) continue;
-        if (Math.hypot(C.x - player.x, C.z - player.z) < 40) pop('¡ATAJÓ!', C.x0 + F.u, 2.8, C.z0 + F.v, 'talk');
-      } else if (!F.arq && bs > 13 && B.para !== F) continue;   // los tiros fuertes no se paran con el pie
-      else if (B.para && B.para !== F && B.para.e !== F.e) { if (F.corta === B.pase) continue; F.corta = B.pase; if (Math.random() > 0.3) continue; }   // un pase lo cortan a veces
+      if (F.arq && B.tiroDe >= 0 && B.tiroDe !== F.e && bs > 7) {   // viene un tiro: ataja o no (una vez por tiro); vos atajás siempre que llegues
+        if (!F.yo) {
+          if (F.atajo === B.tiro) continue; F.atajo = B.tiro;
+          const p = clamp(0.68 - Math.abs(B.u - F.u) * 0.3, 0.15, 0.58) * (B.vos ? 0.65 : 1);
+          if (Math.random() > p) continue;
+          dice('¡ATAJÓ!', F);
+        } else { dice('¡ATAJASTE!', F, 'got'); sfx('pick'); }
+      }
+      else if (F.arq && B.para && !para && B.para.e === F.e) continue;   // un pase entre los suyos no lo toca
+      else if (!F.arq && bs > 12 && !para) continue;   // los tiros fuertes no se paran con el pie
+      else if (B.para && !para && B.para.e !== F.e && !F.arq) { if (F.corta === B.pase) continue; F.corta = B.pase; if (Math.random() > (B.vos || B.para.yo ? 0.12 : 0.28)) continue; }   // un pase lo cortan a veces
       md = d; mejor = F;
     }
-    if (mejor) { B.own = mejor; B.para = null; B.tiroDe = -1; mejor.decT = mejor.arq ? rand(1.6, 2.2) : rand(0.7, 1.5); if (mejor.arq) mejor.espera = 0; }   // el arquero la agarra con las manos y espera que los suyos se acomoden
+    if (mejor) futTomar(C, mejor);
   }
-  // quite: un rival pegado al que la tiene se la saca
   if (juegan && B.own && !B.own.arq) {
-    const o = B.own;
-    for (const F of campo(1 - o.e)) { if (F.yo || F.noT > 0) continue; if (Math.hypot(F.u - o.u, F.v - o.v) < 0.85 && Math.random() < dt * (o.yo ? 0.8 : 1.3)) { B.own = F; o.noT = 0.7; F.decT = rand(0.5, 1); if (Math.hypot(C.x - player.x, C.z - player.z) < 40) pop(pick(['¡TOMÁ!', '¡ES MÍA!', '¡AFUERA!']), C.x0 + F.u, 2.8, C.z0 + F.v, 'talk'); break; } }
-    if (P0 && B.own === o && !o.yo && o.e === 1 && YO.noT <= 0 && Math.hypot(YO.u - o.u, YO.v - o.v) < 0.95 && Math.random() < dt * 2.2) { B.own = YO; o.noT = 0.7; }   // vos también podés sacársela
+    const o = B.own, K = arq(1 - o.e);
+    // el área es del arquero: si el que la lleva se le acerca, la agarra con la mano
+    if (K && K.noT <= 0 && futEnArea(K.e, o.u, o.v) && Math.hypot(K.u - o.u, K.v - o.v) < (K.yo ? 1.5 : 1.3)) {
+      futTomar(C, K); o.noT = 1;
+      dice(K.yo ? '¡LA AGARRASTE!' : o.yo ? '¡MÍA! (PATEÁ DE MÁS LEJOS)' : pick(['¡MÍA!', '¡ARQUERO!', '¡GRACIAS!']), K, K.yo ? 'got' : 'talk');
+    } else {
+      // quite: un rival pegado al que la tiene se la saca (a vos, pocas veces)
+      for (const F of campo(1 - o.e)) { if (F.yo || F.noT > 0) continue; if (Math.hypot(F.u - o.u, F.v - o.v) < 0.9 && Math.random() < dt * (o.yo ? 0.45 : 1)) { futTomar(C, F); F.decT = rand(0.6, 1); o.noT = 0.9; dice(pick(['¡TOMÁ!', '¡ES MÍA!', '¡AFUERA!']), F); break; } }
+      if (P0 && !YO.arq && B.own === o && !o.yo && o.e === 1 && YO.noT <= 0 && Math.hypot(YO.u - o.u, YO.v - o.v) < 1.05 && Math.random() < dt * 2.6) { futTomar(C, YO); o.noT = 0.9; }   // vos también podés sacársela
+    }
   }
   // a dónde va cada uno
-  const dueno = B.own, eqP = dueno ? dueno.e : -1;
+  const dueno = B.own, eqP = dueno ? dueno.e : B.para ? B.para.e : -1, enMano = !!(dueno && dueno.arq);
   for (let e = 0; e < 2; e++) {
-    const dir = futAtaca(e), mios = campo(e), suyos = campo(1 - e), myGoal = futArco(1 - e);
-    let cazador = null;
-    const enMano = dueno && dueno.arq;   // el arquero la tiene en las manos
-    if (eqP !== e && !enMano) { let dc = 1e9; for (const F of mios) { const d = Math.hypot(F.u - B.u, F.v - B.v); if (d < dc) { dc = d; cazador = F; } } }
-    for (const F of C.J.filter(F => F.e === e && !F.oculto)) {
+    const dir = futAtaca(e), mios = campo(e), suyos = campo(1 - e), gMio = futLinea(e), gSuyo = futLinea(1 - e);
+    // el que presiona o va a buscarla: el más cercano (no cambia por poca diferencia)
+    let caz = null;
+    if (eqP !== e && !enMano) { let dc = 1e9; for (const F of mios) { if (F.yo) continue; const d = Math.hypot(F.u - B.u, F.v - B.v) - (C.caz[e] === F ? 1.5 : 0); if (d < dc) { dc = d; caz = F; } } }
+    C.caz[e] = caz;
+    // marcas: los demás toman un rival cada uno, primero al más peligroso
+    const marca = new Map();
+    if (eqP === 1 - e && !enMano) {
+      const libres = mios.filter(F => !F.yo && F !== caz), rivales = suyos.filter(o => o !== dueno).sort((a, b) => Math.abs(a.v - gMio) - Math.abs(b.v - gMio));
+      for (const o of rivales) { let m = null, dm = 1e9; for (const F of libres) { if (marca.has(F)) continue; const d = Math.hypot(F.u - o.u, F.v - o.v) - (F.marca === o ? 1.5 : 0); if (d < dm) { dm = d; m = F; } } if (m) marca.set(m, o); }
+    }
+    for (const F of C.J) {
+      if (F.e !== e || F.oculto) continue;
+      F.marca = marca.get(F) || null;
       let tu, tv, vmax;
-      if (!juegan) { [tu, tv] = C.golT > 0 ? [F.u, F.v] : futSaqueLugar(C, F); vmax = 5.5; }
+      if (!juegan) { [tu, tv] = C.golT > 0 ? [F.u, F.v] : futSaqueLugar(C, F); vmax = FUT_V.saque; }
       else if (F.arq) {
-        const cerca = Math.abs(B.v - F.home[1]) < 5.5 && !dueno;
-        tu = cerca ? B.u : clamp(14 + (B.u - 14) * 0.45, 11.8, 16.2); tv = cerca ? B.v : F.home[1] - futAtaca(1 - e) * 0; vmax = 4.6;
+        vmax = FUT_V.arq; tu = clamp(14 + (B.u - 14) * 0.4, 11.9, 16.1); tv = F.home[1];
         if (dueno === F) { tu = F.u; tv = F.v; }
-      } else if (dueno === F) {   // la lleva: va al arco, un poco hacia el medio
-        tu = F.u + (14 - F.u) * 0.35 + Math.sin(elapsed * 0.9 + F.ph) * 1.2; tv = F.v + dir * 4; vmax = 4.1;
-      } else if (eqP === e && enMano) {   // su arquero la tiene en la mano: vuelven a su mitad, abiertos, a recibir
-        tu = F.home[0] < 14 ? 7.5 : 20.5; tv = 14 - dir * 5.5; vmax = 5;
-      } else if (eqP === e) {   // su equipo la tiene: se abre para recibir, adelante y del otro lado
-        const o = dueno; tu = clamp(14 + (14 - o.u) * 0.8 + (F.home[0] - 14) * 0.3, 4, 24); tv = clamp(o.v + dir * 6, 4.5, 23.5); vmax = 4.3;
-        if (B.para === F) { tu = B.u; tv = B.v; vmax = 5; }
-      } else if (F === cazador) { tu = B.u; tv = B.v; vmax = dueno ? 4.7 : 5.2; }   // presiona o va a buscarla
-      else {   // marca: entre la pelota y su arco
-        tu = clamp(14 + (B.u - 14) * 0.5 + (F.home[0] - 14) * 0.4, 4, 24); tv = myGoal + (B.v - myGoal) * 0.55; vmax = 3.8;
-      }
-      const du = tu - F.u, dv = tv - F.v, d = Math.hypot(du, dv), paso = Math.min(d, vmax * dt);
-      F.vu = d > 0.05 ? du / d * paso / dt : 0; F.vv = d > 0.05 ? dv / d * paso / dt : 0;
+        else if (!dueno && B.tiroDe === 1 - e && (gMio - B.v) * B.vv > 0 && bs > 5) { const t = (F.v - B.v) / B.vv; tu = clamp(B.u + B.vu * t, 11.5, 16.5); vmax = 2.8; }   // viene un tiro: va a donde va a pasar
+        else if (futEnArea(e, B.u, B.v) && (dueno ? dueno.e !== e : bs < 7 && !(B.para && B.para.e === e))) { tu = B.u; tv = B.v; vmax = FUT_V.arqSale; }   // la pelota entró al área: sale a buscarla
+      } else if (dueno === F) {   // la lleva: va hasta el borde del área (no entra: ahí manda el arquero), esquivando al que tiene adelante
+        tu = clamp(F.u, 8.5, 19.5) + Math.sin(elapsed * 0.8 + F.k0) * 1; tv = gSuyo - dir * (FUT_AREA + 1.1); vmax = FUT_V.lleva;
+        for (const o of suyos) { const a = (o.v - F.v) * dir; if (a > 0 && a < 2.4 && Math.abs(o.u - F.u) < 1.3) { if (!F.giro) F.giro = F.u > o.u || (F.u === o.u && F.u < 14) ? 1 : -1; tu = F.u + F.giro * 3; } }
+        if (Math.abs(tu - F.u) < 1.5) F.giro = null;
+      } else if (B.para === F && !dueno) { tu = B.u + B.vu * 0.25; tv = B.v + B.vv * 0.25; vmax = FUT_V.recibe; }   // el pase es para él: va a recibirla
+      else if (eqP === e && enMano) { tu = FUT_LANE[F.rol]; tv = 14 - dir * (F.rol === 2 ? 7.5 : 4); vmax = FUT_V.apoyo; }   // su arquero la tiene en la mano: vuelven a su mitad, abiertos
+      else if (eqP === e) {   // su equipo la tiene: los de los costados se muestran adelante, cada uno por su andarivel; el central acompaña de atrás
+        const o = dueno || B.para;
+        if (F.rol === 2) { tu = 14 + (B.u - 14) * 0.35; tv = o.v - dir * 5; }
+        else { tu = FUT_LANE[F.rol] + Math.sin(elapsed * 0.45 + F.k0) * 1.6; if (!o.yo && o.rol !== 2 && Math.abs(o.u - tu) < 4) tu = 14 + (14 - o.u) * 0.5; tv = o.v + dir * 5.5; }
+        tv = dir < 0 ? Math.max(tv, gSuyo + FUT_AREA + 1.5) : Math.min(tv, gSuyo - FUT_AREA - 1.5); vmax = FUT_V.apoyo;
+      } else if (F === caz) { tu = B.u; tv = B.v + (dueno ? Math.sign(gMio - B.v) * 0.35 : 0); vmax = dueno ? FUT_V.presiona : FUT_V.busca; }   // presiona (del lado de su arco) o va a buscarla
+      else if (F.marca) {   // marca a su rival, parado entre él y el arco (a vos te marcan de lejos)
+        const o = F.marca, gu = 14 - o.u, gv = gMio - o.v, n = Math.hypot(gu, gv) || 1, gap = o.yo ? 2.8 : 1.5; tu = o.u + gu / n * gap; tv = o.v + gv / n * gap; vmax = FUT_V.marca;
+      } else if (eqP === 1 - e && !enMano) { tu = 14 + (B.u - 14) * 0.5; tv = gMio + (B.v - gMio) * 0.5; vmax = FUT_V.marca; }   // sobra: cubre entre la pelota y su arco
+      else { tu = FUT_LANE[F.rol] * 0.7 + B.u * 0.3; tv = F.home[1] + (B.v - 14) * 0.45; vmax = FUT_V.forma; }   // nadie la tiene (o la tiene el arquero rival): cada uno en su zona
+      tu = clamp(tu, 3, 25); tv = clamp(tv, F.arq ? 1.8 : 3, F.arq ? 26.2 : 25);
+      // se mueve: acelera y frena suave, y llega despacio
+      const du = tu - F.u, dv = tv - F.v, d = Math.hypot(du, dv), sp = d > 0.08 ? Math.min(vmax, d * 3.2) : 0, ka = Math.min(1, dt * 7);
+      F.vu += ((d > 0.08 ? du / d * sp : 0) - F.vu) * ka; F.vv += ((d > 0.08 ? dv / d * sp : 0) - F.vv) * ka;
       F.u += F.vu * dt; F.v += F.vv * dt;
       for (const o of todos) if (o !== F && !o.yo) { const su = F.u - o.u, sv = F.v - o.v, sd = Math.hypot(su, sv); if (sd > 0.01 && sd < 0.75) { F.u += su / sd * (0.75 - sd) * 0.5; F.v += sv / sd * (0.75 - sd) * 0.5; } }
       if (P0) { const su = F.u - YO.u, sv = F.v - YO.v, sd = Math.hypot(su, sv); if (sd > 0.01 && sd < 0.7) { F.u += su / sd * (0.7 - sd); F.v += sv / sd * (0.7 - sd); } }
       F.u = clamp(F.u, 2.4, 25.6); F.v = clamp(F.v, 1.8, 26.2);
       F.vel = Math.hypot(F.vu, F.vv);
+      { let hu, hv; if (F.vel > 0.6) { hu = F.vu / F.vel; hv = F.vv / F.vel; } else { const n = Math.hypot(B.u - F.u, B.v - F.v) || 1; hu = (B.u - F.u) / n; hv = (B.v - F.v) / n; } const kg = Math.min(1, dt * 8); F.fu += (hu - F.fu) * kg; F.fv += (hv - F.fv) * kg; }
       // decide el que la tiene
       if (juegan && dueno === F) {
-        F.decT -= dt;
-        const dg = Math.abs(F.v - futArco(e)), comp = mios.filter(o => o !== F), apretado = suyos.some(o => Math.hypot(o.u - F.u, o.v - F.v) < 1.8);
+        F.decT -= dt; F.tenT += dt;
+        const comp = mios.filter(o => o !== F);
         if (F.arq) {   // con la pelota en la mano: cuando los suyos llegaron a su mitad, se la tira a uno
           F.espera += dt; const listos = comp.filter(o => (o.v - 14) * dir < -2.5);
           if (F.decT <= 0 && (listos.length || F.espera > 5)) {
             const yo = listos.find(o => o.yo), L = listos.length ? listos : comp, o = yo && Math.random() < 0.6 ? yo : L.length ? pick(L) : null;
-            if (o) { futbolPase(C, F, o); for (const R of C.J) if (R.e !== e) R.corta = B.pase; if (Math.hypot(C.x - player.x, C.z - player.z) < 40) pop(o.yo ? '¡TOMÁ, ES TUYA!' : '¡AHÍ VA!', C.x0 + F.u, 2.8, C.z0 + F.v, 'talk'); }
+            if (o) { futbolPase(C, F, o); for (const R of C.J) if (R.e !== e) R.corta = B.pase; dice(o.yo ? '¡TOMÁ, ES TUYA!' : '¡AHÍ VA!', F); }
             else futbolSuelta(C, F, rand(-4, 4), dir * 10, 13, 3, false);
           }
-        }
-        else if (dg < 9.5 && F.decT <= 0.4) futbolTiro(C, F);
-        else if (F.decT <= 0) {
-          const adelantado = comp.filter(o => (o.v - F.v) * dir > 1.5), yoLibre = comp.find(o => o.yo);
-          const o = yoLibre && Math.random() < 0.7 ? yoLibre : adelantado.length ? pick(adelantado) : comp.length && (apretado || Math.random() < 0.35) ? pick(comp) : null;
-          if (o) futbolPase(C, F, o); F.decT = rand(1, 2);
+        } else {
+          const dg = Math.abs(F.v - gSuyo), apretado = suyos.some(o => Math.hypot(o.u - F.u, o.v - F.v) < 2.1);
+          // el mejor pase: compañero con el camino limpio, mejor si está adelante y solo (y un poco más si sos vos)
+          let mejor = null, ms = -1e9;
+          for (const o of comp) {
+            const dd = Math.hypot(o.u - F.u, o.v - F.v); if (dd < 3 || dd > 17) continue;
+            let l = 9; for (const r of suyos) { const t = clamp(((r.u - F.u) * (o.u - F.u) + (r.v - F.v) * (o.v - F.v)) / (dd * dd), 0, 1); l = Math.min(l, Math.hypot(F.u + (o.u - F.u) * t - r.u, F.v + (o.v - F.v) * t - r.v)); }
+            if (l < 1.2) continue;
+            const s = (o.v - F.v) * dir * 0.3 + Math.min(l, 4) * 0.6 + (o.yo ? 2.5 : 0) + rand(0, 1.5); if (s > ms) { ms = s; mejor = o; }
+          }
+          const tiroOk = dg < 13.5 && Math.abs(F.u - 14) < 9;
+          if (dg <= FUT_AREA + 2.6 && tiroOk && F.decT <= 0.3) { if (mejor && F.tenT < 3 && Math.random() < 0.35) { futbolPase(C, F, mejor); } else futbolTiro(C, F); }   // llegó al borde del área: patea (no se mete)
+          else if (F.decT <= 0) {
+            if (tiroOk && Math.random() < 0.18) futbolTiro(C, F);   // de lejos
+            else if (mejor && (apretado || Math.random() < 0.8)) futbolPase(C, F, mejor);
+            else if (F.tenT > 5) { if (tiroOk) futbolTiro(C, F); else { futbolSuelta(C, F, 14 - F.u, dir * 8, 10, 1.5, false); F.kickT = 0.42; } }   // no la tiene para siempre
+            else F.decT = rand(0.5, 1.1);
+          } else if (apretado && mejor && F.decT < 0.6 && F.tenT > 0.5) futbolPase(C, F, mejor);   // lo aprietan: la larga antes
         }
       }
     }
   }
-  // la pelota: al pie del que la tiene, o suelta rodando
+  // la pelota: enganchada al pie del que la tiene (un toquecito adelante en cada paso), o suelta rodando
   if (B.own) {
-    const o = B.own; let fu = o.vu, fv = o.vv, n = Math.hypot(fu, fv);
-    if (o.yo) { if (n < 0.6) { const [ax, az] = fwd(); fu = ax; fv = az; n = 1; } }
-    else if (n < 0.3) { fu = 0; fv = futAtaca(o.e); n = 1; }
-    const ad = o.arq ? 0.38 : 0.55; B.u = clamp(o.u + fu / n * ad, 2.3, 25.7); B.v = clamp(o.v + fv / n * ad, 1.6, 26.4); B.vu = o.vu; B.vv = o.vv; B.y = o.arq ? 1.05 : 0.22; B.vy = 0;
+    const o = B.own, n = Math.hypot(o.fu, o.fv) || 1, anda = Math.hypot(o.vu, o.vv) > 0.5;
+    const ad = o.arq ? 0.4 : 0.5 + (anda ? 0.13 * Math.max(0, Math.sin(o.ph)) : 0);
+    const tx = clamp(o.u + o.fu / n * ad, 2.3, 25.7), tz = clamp(o.v + o.fv / n * ad, 1.6, 26.4), ty = o.arq ? 1.05 : 0.22;
+    B.eng = Math.min(1, B.eng + dt * 5); const k = B.eng >= 1 ? 1 : Math.min(1, dt * 12);   // recién recibida va al pie de a poco
+    const ru = B.u, rv = B.v; B.u += (tx - B.u) * k; B.v += (tz - B.v) * k; B.y += (ty - B.y) * Math.min(1, dt * 10); B.vy = 0;
+    B.vu = (B.u - ru) / Math.max(dt, 0.001); B.vv = (B.v - rv) / Math.max(dt, 0.001); if (Math.hypot(B.vu, B.vv) > 12) B.vu = B.vv = 0;
   } else {
     B.u += B.vu * dt; B.v += B.vv * dt;
     if (B.y > 0.23 || B.vy > 0) { B.vy -= 14 * dt; B.y += B.vy * dt; if (B.y < 0.22) { B.y = 0.22; B.vy = Math.abs(B.vy) > 1.5 ? -B.vy * 0.42 : 0; } }
@@ -4161,16 +4228,18 @@ function futbolSim(C, dt) {
   }
   B.m.position.set(C.x0 + B.u, B.y + 0.05, C.z0 + B.v); B.m.rotation.x += B.vv * dt / 0.22; B.m.rotation.z -= B.vu * dt / 0.22;
   B.sh.position.set(C.x0 + B.u, 0.13, C.z0 + B.v);
-  // poses
+  // poses: el paso va con la velocidad, el cuerpo gira suave, la patada se ve entera
+  const tiroViene = !B.own && B.tiroDe >= 0 && bs > 5;
   for (const F of C.J) {
     if (F.oculto) continue;
-    const r = F.r; F.ph += dt * 2.4 * Math.max(F.vel, 2.5);
-    walkPose(r, F.ph, F.vel > 0.3 ? Math.min(0.85, 0.35 + F.vel * 0.1) : 0.05); r.body.rotation.set(0, 0, 0); r.body.position.y = 0;
-    if (F.kickT > 0) { const k = Math.sin((1 - F.kickT / 0.3) * PI); r.legR.rotation.set(-1.3 * k, 0, 0); r.legL.rotation.set(0.25 * k, 0, 0); }
-    const db = Math.hypot(B.u - F.u, B.v - F.v);
+    const r = F.r; F.ph += dt * 2.7 * Math.max(F.vel, 1.2);
+    walkPose(r, F.ph, F.vel > 0.3 ? Math.min(0.8, 0.25 + F.vel * 0.15) : 0.04); r.body.rotation.set(F.vel > 0.3 ? Math.min(0.14, F.vel * 0.035) : 0, 0, 0); r.body.position.y = 0;
+    if (F.kickT > 0) { const q = 1 - F.kickT / 0.42, k = q < 0.3 ? -q / 0.3 * 0.6 : Math.sin((q - 0.3) / 0.7 * PI) * 1.35 - 0.6 * (1 - (q - 0.3) / 0.7); r.legR.rotation.set(-k, 0, 0); r.legL.rotation.set(0.2, 0, 0); r.armL.rotation.set(-0.5, 0, -0.5); r.armR.rotation.set(0.4, 0, 0.5); r.body.rotation.x = -0.1; }
     if (F.arq && B.own === F) { r.armL.rotation.set(1.4, 0, 0); r.armR.rotation.set(1.4, 0, 0); }
-    else if (F.arq && db < 5 && F.vel < 0.5) { r.armL.rotation.set(0, 0, -0.8); r.armR.rotation.set(0, 0, 0.8); r.body.position.y = -0.08; }
-    const mira = F.vel > 0.4 ? [F.vu, F.vv] : [B.u - F.u, B.v - F.v]; r.g.rotation.y = faceTo(mira[0], mira[1]);
+    else if (F.arq && tiroViene && B.tiroDe !== F.e) { r.armL.rotation.set(0.6, 0, -1.2); r.armR.rotation.set(0.6, 0, 1.2); r.body.position.y = -0.1; }
+    else if (F.arq && Math.hypot(B.u - F.u, B.v - F.v) < 7 && F.vel < 1) { r.armL.rotation.set(0, 0, -0.7); r.armR.rotation.set(0, 0, 0.7); r.body.position.y = -0.08; }
+    else if (F.marca && F.vel < 1) { r.armL.rotation.set(0, 0, -0.45); r.armR.rotation.set(0, 0, 0.45); }
+    const quiere = faceTo(F.fu, F.fv); let g = quiere - r.g.rotation.y; g = ((g + PI) % (2 * PI) + 2 * PI) % (2 * PI) - PI; r.g.rotation.y += g * Math.min(1, dt * 9);
     r.g.position.set(C.x0 + F.u, 0.1, C.z0 + F.v);
   }
   C.gritoT -= dt;
@@ -4178,7 +4247,13 @@ function futbolSim(C, dt) {
 }
 function enCancha(C, x, z, m = 0) { return x > C.x0 + 2 - m && x < C.x0 + 26 + m && z > C.z0 + 2 - m && z < C.z0 + 26 + m; }
 function ctxFutbol() {
-  if (player.futbol) return ['DEJAR EL PARTIDO', () => futbolDejar()];
+  const P0 = player.futbol;
+  if (P0) {
+    const C = P0.C, B = C.B, K = C.J.find(F => F.e === 0 && F.arq);
+    if (YO.arq) return B.own === YO ? null : ['SALIR DEL ARCO (JUGAR DE CAMPO)', () => futbolArquero(false)];
+    if (C.fin == null && B.own !== YO && !(K && B.own === K) && YO.v > 20.5 && YO.u > 7.5 && YO.u < 20.5) return ['SER ARQUERO', () => futbolArquero(true)];
+    return ['DEJAR EL PARTIDO', () => futbolDejar()];
+  }
   if (player.car || player.air || player.nivel || player.sk || player.down || player.juego || state !== 'play') return null;
   for (const C of canchas) if (C.on && enCancha(C, player.x, player.z)) return ['JUGAR PARTIDO', () => futbolEmpezar(C)];
   return null;
@@ -4186,25 +4261,41 @@ function ctxFutbol() {
 function futbolArmas(ver) {   // durante el partido no hay armas en la mano
   const r = player.rig; if (r.gunMesh) r.gunMesh.visible = ver; if (r.held) r.held.visible = ver;
 }
-function futbolCamiseta(on) {   // mientras jugás tenés la camiseta celeste de tu equipo
-  const m = player.rig.mats; if (on) { if (player.futbol.col == null) player.futbol.col = m[0].color.getHex(); m[0].color.setHex(FUT_COL[0][0]); m[1].color.setHex(FUT_COL[0][0]); } else if (player.futbol && player.futbol.col != null) { m[0].color.setHex(player.futbol.col); m[1].color.setHex(player.futbol.col); }
+function futbolCamiseta(on) {   // mientras jugás tenés la camiseta celeste de tu equipo (o la del arquero)
+  const m = player.rig.mats, c = FUT_COL[0][YO.arq ? 1 : 0]; if (on) { if (player.futbol.col == null) player.futbol.col = m[0].color.getHex(); m[0].color.setHex(c); m[1].color.setHex(c); } else if (player.futbol && player.futbol.col != null) { m[0].color.setHex(player.futbol.col); m[1].color.setHex(player.futbol.col); }
+}
+function futbolArquero(on) {   // cambiás de puesto con el arquero de tu equipo: él pasa a jugar de campo por la derecha (o vuelve al arco)
+  const P0 = player.futbol; if (!P0 || YO.arq === on) return; const C = P0.C;
+  if (on) {
+    const K = C.J.find(F => F.e === 0 && F.arq); if (!K || C.B.own === K || C.B.own === YO) return;
+    K.arq = false; K.rol = 1; K.home = FUT_HOME[0][1]; futColor(K.r, FUT_COL[0][0]); P0.exArq = K; YO.arq = true;
+    pop('¡DALE, ATAJÁ VOS! YO VOY ARRIBA', C.x0 + K.u, 2.9, C.z0 + K.v, 'talk'); pop('SOS EL ARQUERO', player.x, 3.3, player.z, 'got');
+  } else {
+    const K = P0.exArq; if (C.B.own === YO) C.B.own = null;
+    if (K) { K.arq = true; K.rol = 3; K.home = FUT_HOME[0][3]; futColor(K.r, FUT_COL[0][1]); if (C.B.own === K) C.B.own = null; if (C.B.para === K) C.B.para = null; }
+    P0.exArq = null; YO.arq = false;
+    if (K && C.on) pop('VUELVO AL ARCO', C.x0 + K.u, 2.9, C.z0 + K.v, 'talk');
+  }
+  futbolCamiseta(true); sfx('go');
 }
 function futbolEmpezar(C) {
   if (state !== 'play' || player.futbol || !C.on) return;
   bajarTabla(true); player.attack = null; player.walking = false; input.fwd = false; shootHeld = false;
   for (const F of C.J) { F.oculto = false; F.r.g.visible = true; }
-  const yoF = C.J.find(F => F.e === 0 && !F.arq && F.home[0] > 14); yoF.oculto = true; yoF.r.g.visible = false;
-  player.futbol = { C, cd: 0, kickT: 0, tiros: 0 };
+  const yoF = C.J.find(F => F.e === 0 && !F.arq && F.rol === 1); yoF.oculto = true; yoF.r.g.visible = false;
+  player.futbol = { C, cd: 0, kickT: 0, tiros: 0, exArq: null }; YO.arq = false;
   futbolCamiseta(true);
-  C.sc = [0, 0]; C.fin = null; C.pausa = 3; C.golT = 0; C.saque = 0; YO.noT = 0; futbolAlMedio(C); YO.u = player.x - C.x0; YO.v = player.z - C.z0;
+  C.sc = [0, 0]; C.fin = null; C.pausa = 3; C.golT = 0; C.saque = 0; C.espS = 0; YO.noT = 0; futbolAlMedio(C); YO.u = player.x - C.x0; YO.v = player.z - C.z0; [YO.fu, YO.fv] = fwd();
   futbolArmas(false); updateShootBtn(); pLab.textContent = 'PATEAR';
-  pop('¡A JUGAR! VOS Y UN COMPAÑERO CONTRA DOS · GANA EL QUE METE 2', player.x, 3.2, player.z, 'got'); sfx('go');
+  pop('¡A JUGAR! VOS Y DOS COMPAÑEROS CONTRA TRES · GANA EL QUE METE 2', player.x, 3.2, player.z, 'got'); sfx('go');
 }
 function futbolDejar(silencio) {
   const P0 = player.futbol; if (!P0) return; const C = P0.C;
+  if (YO.arq) futbolArquero(false);
   futbolCamiseta(false); player.futbol = null; futbolArmas(true); updateShootBtn(); updateAttackBtn();
   for (const F of C.J) if (F.oculto) { F.oculto = false; F.r.g.visible = true; }
   if (C.B && C.B.own === YO) C.B.own = null;
+  if (C.B && C.B.para === YO) C.B.para = null;
   C.sc = [0, 0]; C.fin = null;
   if (!silencio) pop('ME VOY, MUCHACHOS', player.x, 3, player.z, 'talk');
 }
@@ -4214,14 +4305,20 @@ function futbolFin(C) {
   else pop('PERDISTE ' + s + '... LA REVANCHA CON F', player.x, 3.4, player.z, 'talk');
   C.fin = null; futbolDejar(true); futbolAlMedio(C); C.pausa = 2.5; C.golT = 0;
 }
-function futbolPatear(pase) {   // PIÑA = patear fuerte hacia donde mirás · PATADA = pase al compañero
+function futbolPatear(pase) {   // PIÑA = patear fuerte hacia donde mirás · PATADA = pase al compañero que está hacia donde mirás
   const P0 = player.futbol; if (!P0 || P0.cd > 0 || player.down) return;
-  const C = P0.C, B = C.B; P0.cd = 0.3; P0.kickT = 0.32;
-  const cerca = B.own === YO || (!B.own && Math.hypot(B.u - YO.u, B.v - YO.v) < 1.5 && B.y < 1.3);
+  const C = P0.C, B = C.B; P0.cd = 0.3; P0.kickT = 0.36;
+  const cerca = B.own === YO || (!YO.arq && !B.own && Math.hypot(B.u - YO.u, B.v - YO.v) < 1.5 && B.y < 1.3);
   if (!cerca || C.pausa > 0) { sfx('whiff'); return; }
-  if (!pase) { const [fx, fz] = fwd(); futbolSuelta(C, YO, fx, fz, 19, 1.6, true, true); P0.tiros++; return; }
-  const o = C.J.find(F => F.e === 0 && !F.arq && !F.oculto);
-  futbolPase(C, YO, o);
+  const [fx, fz] = fwd();
+  if (!pase) {   // de arquero es el saque largo, por arriba; de campo, el tiro
+    if (YO.arq) futbolSuelta(C, YO, fx, fz, 15, 5.5, false, true); else { futbolSuelta(C, YO, fx, fz, 19, 1.6, true, true); P0.tiros++; }
+    return;
+  }
+  let o = null, ms = -1e9;
+  for (const F of C.J) { if (F.e !== 0 || F.arq || F.oculto) continue; const du = F.u - YO.u, dv = F.v - YO.v, d = Math.hypot(du, dv) || 1, s = (du * fx + dv * fz) / d * 3 - d * 0.08; if (s > ms) { ms = s; o = F; } }
+  if (!o) return;
+  futbolPase(C, YO, o); if (YO.arq) for (const R of C.J) if (R.e === 1) R.corta = B.pase;   // el saque del arquero no se corta
   pop(pick(['¡TOMÁ!', '¡AHÍ VA!', '¡TUYA!']), player.x, 3, player.z, 'talk');
 }
 function updateFutbol(dt) {
@@ -4234,16 +4331,23 @@ function updateFutbol(dt) {
   const P0 = player.futbol; if (!P0) return;
   const C = P0.C, r = player.rig;
   if (player.car || player.air || player.down || player.tren || player.bus || player.juego || state !== 'play' || canchas.indexOf(C) < 0) { futbolDejar(true); return; }
-  // no salís de la cancha
-  player.x = clamp(player.x, C.x0 + 2.3, C.x0 + 25.7); player.z = clamp(player.z, C.z0 + 2.3, C.z0 + 25.7);
+  // no salís de la cancha (de arquero, de tu área)
+  if (YO.arq) { player.x = clamp(player.x, C.x0 + 6.6, C.x0 + 21.4); player.z = clamp(player.z, C.z0 + 26 - FUT_AREA + 0.1, C.z0 + 25.9); }
+  else { player.x = clamp(player.x, C.x0 + 2.3, C.x0 + 25.7); player.z = clamp(player.z, C.z0 + 2.3, C.z0 + 25.7); }
   r.g.position.x = player.x; r.g.position.z = player.z;
   futbolArmas(false); P0.cd -= dt; P0.kickT = Math.max(0, P0.kickT - dt); player.attack = null;
-  if (P0.kickT > 0) { const k = Math.sin((1 - P0.kickT / 0.32) * PI); r.legR.rotation.set(-1.4 * k, 0, 0); r.legL.rotation.set(0.25 * k, 0, 0); }
-  if (pLab.textContent !== 'PATEAR') pLab.textContent = 'PATEAR';
   const B = C.B, tengo = B.own === YO;
+  if (P0.kickT > 0) { const k = Math.sin((1 - P0.kickT / 0.36) * PI); r.legR.rotation.set(-1.4 * k, 0, 0); r.legL.rotation.set(0.25 * k, 0, 0); }
+  if (YO.arq) {   // de arquero: la pelota en las manos, o los brazos abiertos cuando viene
+    if (tengo) { r.armL.rotation.set(1.4, 0, 0); r.armR.rotation.set(1.4, 0, 0); }
+    else if (B.v > 14 && (!B.own || B.own.e === 1)) { r.armL.rotation.set(0.3, 0, -0.9); r.armR.rotation.set(0.3, 0, 0.9); }
+  }
+  const pl = YO.arq ? 'SACAR' : 'PATEAR'; if (pLab.textContent !== pl) pLab.textContent = pl;
+  const sc = 'CELESTES ' + C.sc[0] + ' – ' + C.sc[1] + ' ROJOS · ';
   const t = C.fin != null ? (C.fin === 0 ? '¡GANASTE!' : 'PERDISTE...') + ' · CELESTES ' + C.sc[0] + ' – ' + C.sc[1] + ' ROJOS'
-    : C.pausa > 0 ? 'CELESTES ' + C.sc[0] + ' – ' + C.sc[1] + ' ROJOS · ' + (C.golT > 0 ? '¡GOL!' : 'SAQUE DEL MEDIO ' + (C.saque === 0 ? '(SACAN USTEDES)' : '(SACAN ELLOS)') + ' EN ' + Math.ceil(C.pausa))
-    : 'CELESTES ' + C.sc[0] + ' – ' + C.sc[1] + ' ROJOS · ' + (tengo ? 'TENÉS LA PELOTA: ' + (DESKTOP ? 'CLIC PATEA · DERECHO PASA' : 'PATEAR O PASE') : B.own && B.own.arq && B.own.e === 0 ? 'LA TIENE TU ARQUERO: VOLVÉ A TU MITAD Y TE LA PASA' : B.own && B.own.e === 0 ? 'LA TIENE TU COMPAÑERO: PICÁ AL ARCO' : B.own ? 'LA TIENEN ELLOS: ¡SACÁSELA!' : 'ANDÁ A BUSCAR LA PELOTA');
+    : C.pausa > 0 ? sc + (C.golT > 0 ? '¡GOL!' : 'SAQUE DEL MEDIO ' + (C.saque === 0 ? '(SACAN USTEDES)' : '(SACAN ELLOS)') + ' EN ' + Math.ceil(C.pausa))
+    : YO.arq ? sc + 'SOS EL ARQUERO · ' + (tengo ? 'LA TENÉS: ' + (DESKTOP ? 'CLIC SACA LARGO · DERECHO SE LA DA A UN COMPAÑERO' : 'SACAR O PASE') : B.own && B.own.e === 1 ? '¡CUIDADO, VAN A PATEAR! PONETE ADELANTE DE LA PELOTA' : !B.own && B.tiroDe === 1 ? '¡ATAJALA!' : 'SI ENTRAN AL ÁREA CON LA PELOTA, ANDÁ Y SE LA AGARRÁS')
+    : sc + (tengo ? (futEnArea(1, YO.u, YO.v) ? '¡PATEÁ YA, QUE SALE EL ARQUERO!' : 'TENÉS LA PELOTA: ' + (DESKTOP ? 'CLIC PATEA · DERECHO PASA' : 'PATEAR O PASE') + ' · PATEÁ DE LEJOS') : B.own && B.own.arq && B.own.e === 0 ? 'LA TIENE TU ARQUERO: VOLVÉ A TU MITAD Y TE LA PASA' : B.own && B.own.e === 0 ? 'LA TIENE TU COMPAÑERO: MOSTRATE ADELANTE' : B.own ? 'LA TIENEN ELLOS: ¡SACÁSELA!' : B.para === YO ? '¡ES PARA VOS!' : 'ANDÁ A BUSCAR LA PELOTA');
   if (hintEl.textContent !== t) hintEl.textContent = t; hintEl.hidden = false;
 }
 function buildSpecial(g, x0, z0, kind, rng) {   // every one faces south (+z)
@@ -4284,6 +4388,7 @@ function buildSpecial(g, x0, z0, kind, rng) {   // every one faces south (+z)
     put(tbox(28, 0.1, 28, lawnMat, 4), 14, 0.05, 14);
     const linea = (w, d, x, z) => put(box(w, 0.03, d, whiteMat), x, 0.12, z);
     linea(24, 0.25, 14, 2); linea(24, 0.25, 14, 26); linea(0.25, 24, 2, 14); linea(0.25, 24, 26, 14); linea(24, 0.25, 14, 14);
+    for (const z of [2 + FUT_AREA, 26 - FUT_AREA]) { linea(15, 0.2, 14, z); for (const x of [6.5, 21.5]) linea(0.2, FUT_AREA, x, z < 14 ? 2 + FUT_AREA / 2 : 26 - FUT_AREA / 2); }   // las áreas: ahí manda el arquero
     const circ = new THREE.Mesh(new THREE.RingGeometry(3, 3.25, 28), whiteMat); circ.rotation.x = -PI / 2; put(circ, 14, 0.12, 14);
     for (const z of [1.2, 26.8]) { for (const x of [11, 17]) put(box(0.2, 2.4, 0.2, whiteMat), x, 1.2, z); put(box(6.2, 0.2, 0.2, whiteMat), 14, 2.4, z); }
     for (const [x, z] of [[1, 1], [27, 1], [1, 27], [27, 27]]) { put(box(0.4, 9, 0.4, mat(0x5a5a66)), x, 4.5, z); put(box(1.6, 0.6, 0.8, lampHeadMat), x, 9, z); }
