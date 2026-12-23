@@ -4978,10 +4978,10 @@ function detalleCuadra(g, i, j, zone, puertas, shop, station, bizHere) {
   const ventanas = (Q, sx, sz) => {   // luces sobre las ventanas pintadas de las caras que dan a la calle
     const { L, h } = Q, { cx, cz, w, d } = L, torre = Q.t !== 'centro', G = Q.t === 'torreG';
     for (const porX of [true, false]) for (const sg of G ? [-1, 1] : [porX ? sx : sz]) {
-      const largo = porX ? d : w, cols = torre ? (G ? 10 : 5) : 5, filas = torre ? Math.round(h / 3.4) : h / 3, fh = h / filas;
+      const largo = porX ? d : w, cols = torre ? (G ? 10 : 5) : 5, filas = torre ? Math.round(h / 3.4) : h / 3, fh = h / filas, lado = porX ? (sg > 0 ? 1 : 0) : sg > 0 ? 3 : 2, conP = todas.some(q => q.side === lado && (G || (q.off < 14 ? 0 : 1) === (porX ? L.b : L.a)));   // con un local en esa cara, la planta baja está tapada por su frente: ahí no van luces
       for (let f = 0; f < filas - 1; f++) for (let k = 0; k < cols; k++) {
         if (dr() > (torre ? 0.16 : 0.45)) continue;
-        const u = ((k + 0.5) / cols - 0.5) * largo, y = torre ? h - (f + 0.42) * fh : h - f * 3 - 1.5, an = torre ? largo / cols - 0.3 : largo * 0.105, al = torre ? fh * 0.7 : 1.5;
+        const u = ((k + 0.5) / cols - 0.5) * largo, y = torre ? h - (f + 0.42) * fh : h - f * 3 - 1.5, an = torre ? largo / cols - 0.3 : largo * 0.105, al = torre ? fh * 0.7 : 1.5; if (conP && y - al / 2 < 6) continue;
         const q = box(porX ? 0.04 : an, al, porX ? an : 0.04, ventMat); q.position.set(porX ? cx + sg * (w / 2 + 0.03) : cx + u, y, porX ? cz + u : cz + sg * (d / 2 + 0.03)); vg[(dr() * 4) | 0].add(q);
       }
     }
