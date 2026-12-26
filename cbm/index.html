@@ -4252,7 +4252,7 @@ function ctxFutbol() {
     const C = P0.C, B = C.B, K = C.J.find(F => F.e === 0 && F.arq);
     if (YO.arq) return null;   // de arquero no hay botón en el medio (tapaba la vista): seguís en el arco hasta que termina el partido
     if (C.fin == null && B.own !== YO && !(K && B.own === K) && YO.v > 20.5 && YO.u > 7.5 && YO.u < 20.5) return ['SER ARQUERO', () => futbolArquero(true)];
-    return ['DEJAR EL PARTIDO', () => futbolDejar()];
+    return null;   // jugando no hay botón de dejar el partido (tapaba la vista): se juega hasta que termina
   }
   if (player.car || player.air || player.nivel || player.sk || player.down || player.juego || state !== 'play') return null;
   for (const C of canchas) if (C.on && enCancha(C, player.x, player.z)) return ['JUGAR PARTIDO', () => futbolEmpezar(C)];
