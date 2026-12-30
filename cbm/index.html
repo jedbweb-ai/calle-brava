@@ -8264,7 +8264,7 @@ function updateGangs(dt) {
     let rival = false;
     for (const q of peds) if (q.gang && q.gang !== c.banda && q.state !== 'ko' && Math.hypot(q.x - c.x, q.z - c.z) < 16 && losClear(q.x, q.z, c.x, c.z)) { rival = true; break; }
     const vos = !rival && actitud(c.banda) === 'enemigo' && !player.car && !player.down && Math.hypot(player.x - c.x, player.z - c.z) < 20 && losClear(player.x, player.z, c.x, c.z);
-    if (rival || vos) bajarBanda(c, vos);
+    if ((rival || vos) && !player.futbol) bajarBanda(c, vos);   // jugando al fútbol nadie arma tiroteos alrededor
   }
   for (const k in GANGS) {
     const G = GANGS[k], d0 = Math.min(...G.zonas.map(Z => Math.hypot(player.x - Z.x, player.z - Z.z) - Z.r));
@@ -8292,8 +8292,8 @@ function updateGangs(dt) {
   }
   rondaT -= dt;
   if (rondaT <= 0) { rondaT = rand(16, 28); if (peds.filter(p => p.ronda && p.state !== 'ko').length < 5) spawnRonda(); }
-  encT -= dt; if (encT <= 0) { encT = 0.6; if (!peleaB) buscarEncuentro(); }
-  cruceT -= dt; if (cruceT <= 0) { cruceT = rand(55, 85); if (!peleaB && !mision && !race) provocarCruce(); }   // cada tanto dos bandas se cruzan cerca tuyo
+  encT -= dt; if (encT <= 0) { encT = 0.6; if (!peleaB && !player.futbol) buscarEncuentro(); }
+  cruceT -= dt; if (cruceT <= 0) { cruceT = rand(55, 85); if (!peleaB && !mision && !race && !player.futbol) provocarCruce(); }   // cada tanto dos bandas se cruzan cerca tuyo
   updatePeleaB(dt);
   for (const f of flames) { f.scale.set(1 + Math.random() * 0.2, 0.8 + Math.random() * 0.5, 1 + Math.random() * 0.2); }
 }
@@ -8319,7 +8319,7 @@ function updatePeleaB(dt) {
   const E = peleaB; if (!E) return; E.t += dt;
   const vivosA = E.A.filter(vivoNPC), vivosB = E.B.filter(vivoNPC);
   const fin = () => { for (const p of [...vivosA, ...vivosB]) { p.foe = null; if (p.home) p.post = null; else p.post = null; } for (const k of E.cops) if (vivoNPC(k)) { k.foe = null; k.seVa = true; } const pcs = E.pcs || (E.pc ? [E.pc] : []); if (E.cops.length) setTimeout(() => { for (const k of E.cops) if (vivoNPC(k)) sacarDeEscena(k); for (const pc of pcs) patrulleroSeVa(pc, false); }, 3500); else for (const pc of pcs) if (cars.indexOf(pc) >= 0) { pc.objetivo = null; pc.state = pc.driver ? 'drive' : 'parked'; } for (const c of E.autosB || []) if (cars.indexOf(c) >= 0 && c.driver) { c.objetivo = null; c.state = 'drive'; } peleaB = null; };
-  if (E.t > (E.pc ? 300 : 120) || ((!vivosA.length || !vivosB.length) && E.stage === 'insultos')) { fin(); return; }
+  if (player.futbol || E.t > (E.pc ? 300 : 120) || ((!vivosA.length || !vivosB.length) && E.stage === 'insultos')) { fin(); return; }
   if (E.stage === 'insultos') {
     if (E.t > E.dijo * 0.7 && E.dijo < 4) { const L = E.dijo % 2 ? vivosB : vivosA, p = pick(L); if (p) pop(pick(INSULTOS), p.x, 2.9, p.z, 'talk'); E.dijo++; }
     if (E.t > 3) {
@@ -8682,7 +8682,7 @@ function npcShootAt(p, f) {
   if (Math.hypot(p.x - player.x, p.z - player.z) < 40) sfx('shot');
 }
 function foeLogic(p, dt) {   // pelea con otro NPC: los armados tiran a distancia, los demás se acercan y pegan
-  const f = p.foe; if (!vivoNPC(f)) { p.foe = null; return false; }
+  const f = p.foe; if (!vivoNPC(f) || player.futbol) { p.foe = null; return false; }   // jugando al fútbol se cortan las peleas entre NPCs (tapaban la pantalla y pesaban)
   const r = p.rig, tx = f.x - p.x, tz = f.z - p.z, d = Math.hypot(tx, tz) || 1, ux = tx / d, uz = tz / d, armed = p.cop || p.pistol;
   const mv = armed ? (d > 11 ? 1 : d < 5 ? -0.5 : 0) : d > 1.2 ? 1 : 0, sp = p.cop ? 3.2 : 3;
   p.x += ux * mv * sp * dt; p.z += uz * mv * sp * dt;
