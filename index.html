@@ -102,6 +102,7 @@ body.menu-open #aim{visibility:hidden}
 .btn:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
 #bF.on{background:var(--sun)}
 .btn.truco{font-size:10px;background:#9be8c8}.btn.truco .lab{padding:0}.btn.truco svg{width:26px;height:26px;margin-bottom:-5px}
+#bSalirF{pointer-events:auto;position:fixed;left:calc(10px + env(safe-area-inset-left,0px));top:50%;transform:translateY(-50%);width:50px;height:50px;font-size:9px;background:var(--tomato);color:var(--paper);z-index:6}#bSalirF svg{width:20px;height:20px;margin-bottom:-4px}#bSalirF .lab{padding:0}
 .btn.run{font-size:10px;background:#ffe6a3}.btn.run .lab{padding:0}.btn.run.on{background:var(--tomato);color:var(--paper)}.btn.run.on svg{animation:nudge .35s ease-in-out infinite alternate}.btn.run svg{width:24px;height:24px;margin-bottom:-6px}
 #bF.on svg{animation:nudge .5s ease-in-out infinite alternate}
 @keyframes nudge{to{transform:translateY(-3px)}}
@@ -311,6 +312,7 @@ body.menu-open #hud,body.menu-open #controls,body.menu-open #hint,body.menu-open
 <div id="aim" hidden><svg viewBox="0 0 34 34" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="17" cy="17" r="9"/><path d="M17 2v7M17 25v7M2 17h7M25 17h7"/><circle cx="17" cy="17" r="1.2" fill="currentColor"/></svg></div>
 <button id="enter" hidden>ENTRAR A LA ARMERÍA</button>
 <div id="controls">
+    <button id="bSalirF" class="btn" aria-label="Salir del partido" hidden><span class="lab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg><br>SALIR</span></button>
   <div class="dpad">
     <button id="bRun" class="btn run" aria-label="Correr" aria-pressed="false"><span class="lab"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="14.5" cy="4" r="2.3"/><path d="M9 9.5 12.5 7l3 1.5 2 3.5h3v2h-4.2l-1.6-2.4-1.4 3.6 3 2.6V23h-2.2v-5l-3.1-2.5L9.8 23H7.5l2.6-9.4 1-2.7-1.5 1-1.2 2.8-1.9-.8z"/></svg><br>CORRER</span></button>
     <button id="bT" class="btn truco" aria-label="Truco" hidden><span class="lab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M3 15c2 2.5 4 3 6 3h6c2 0 4-.5 6-3"/><circle cx="8" cy="20.5" r="1.3" fill="currentColor"/><circle cx="16" cy="20.5" r="1.3" fill="currentColor"/><path d="M12 11V3M8.5 6.5 12 3l3.5 3.5"/></svg><br>TRUCO</span></button>
@@ -4070,6 +4072,10 @@ function futbolSim(C, dt) {
   if (B.para && (B.para.oculto || (B.para.yo && !P0))) B.para = null;
   // ¿quién agarra la pelota suelta?
   const bs = Math.hypot(B.vu, B.vv);
+  if (B.para && !B.own) {   // un pase que no llega a destino caduca (antes la pelota quedaba esperando para siempre al que no venía)
+    if (B.paraN !== B.pase) { B.paraN = B.pase; B.paraT = 0; }
+    B.paraT += dt; if (B.paraT > 4 || (bs < 1.2 && B.paraT > 0.8)) B.para = null;
+  }
   if (juegan && !B.own && B.y < 2.4 && !B.red) {
     let mejor = null, md = 1e9;
     for (const F of todos) {
@@ -4207,7 +4213,7 @@ function futbolSim(C, dt) {
     }
     B.u = clamp(B.u, 0.6, 27.4); B.v = clamp(B.v, 0.6, 27.4);
     B.quieta = Math.hypot(B.vu, B.vv) < 0.3 ? B.quieta + dt : 0;
-    if (B.quieta > 6 && juegan) { B.quieta = 0; B.u = 14; B.v = 14; }   // por si queda en un rincón donde no llega nadie
+    if (B.quieta > 6 && juegan) { B.quieta = 0; B.u = 14; B.v = 14; B.para = null; }   // por si queda en un rincón donde no llega nadie
   }
   B.m.position.set(C.x0 + B.u, B.y + 0.05, C.z0 + B.v); B.m.rotation.x += B.vv * dt / 0.22; B.m.rotation.z -= B.vu * dt / 0.22;
   B.sh.position.set(C.x0 + B.u, 0.13, C.z0 + B.v);
@@ -7484,6 +7490,8 @@ sideBtn(bL, 'l'); sideBtn(bR, 'r');
 let correr = false; const bRun = document.getElementById('bRun');
 function setCorrer(on) { correr = on; bRun.classList.toggle('on', on); bRun.setAttribute('aria-pressed', on ? 'true' : 'false'); }
 tapBtn(bRun, () => { if (active()) setCorrer(!correr); });
+const bSalirF = document.getElementById('bSalirF');   // botón chico a la izquierda, solo durante un partido de fútbol: irse del partido
+tapBtn(bSalirF, () => { if (player.futbol && state === 'play') futbolDejar(false); });
 const bT = document.getElementById('bT'); tapBtn(bT, truco);
 tapBtn(bF, fwdPress, fwdRelease);
 tapBtn(document.getElementById('bB'), () => backBtn(true), () => backBtn(false));
@@ -7553,6 +7561,7 @@ window.addEventListener('keydown', e => {
   else if (k === 'shift') input.run = true;
   else if (k === 'j' || k === 'z') punchBtn();
   else if (k === 'k' || k === 'x') kickBtn();
+  else if (k === 'g' && player.futbol && state === 'play') futbolDejar(false);   // G: irse del partido de fútbol
   else if (k === 'f' && player.sk && state === 'play' && !player.car && !player.air) truco();   // arriba de la tabla F es el truco (E o Enter para bajarte o entrar a un lugar)
   else if (k === 'e' || k === 'f' || k === 'enter') { if (player.car) { if (k === 'f' && ctxAction) ctxAction(); else exitCar(); } else if (ctxAction) ctxAction(); else if (player.sk && state === 'play') bajarTabla(); }
 });
@@ -13930,6 +13939,7 @@ function drawAim() {   // the crosshair sits where a shot (or a swing) straight 
 let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  { const hf = !player.futbol || state !== 'play'; if (bSalirF.hidden !== hf) bSalirF.hidden = hf; }
   { const h = !!(player.car || player.air); if (bRun.hidden !== h) bRun.hidden = h; const ht = !player.sk || h || state !== 'play'; if (bT.hidden !== ht) bT.hidden = ht; const kl = h ? null : player.futbol ? 'PASE' : player.sk ? 'BAJAR' : 'PATADA'; if (kl && kLab.textContent !== kl) kLab.textContent = kl; }   // en auto o avión no hay CORRER
   try { updateMotores(); } catch (e) {}
   if (state === 'play') {
