@@ -2697,13 +2697,15 @@ function knockProp(pr, dx, dz, byPlayer) {
   fallingProps.push(pr);
   sfx('crack');
   burst(pr.x, 0.8, pr.z, pr.type === 'tree' ? 0x6b4a36 : 0x8d97a3, 4, 2);
+  if (pr.type === 'sem') { burst(pr.x, 2.8, pr.z, 0xffc93c, 3, 2.5); burst(pr.x, 2.6, pr.z, 0xff3b30, 2, 2.5); }   // saltan las luces
 }
 function propImpact(pr) {
   const tx = pr.x + pr.dx * pr.len, tz = pr.z + pr.dz * pr.len;
   sfx('thud');
   const near = Math.hypot(tx - player.x, tz - player.z);
   if (near < 18) shake = Math.max(shake, 0.3 * (1 - near / 18));
-  if (pr.type !== 'lamp') { burst(tx, 0.7, tz, pr.color, 12, 3); burst(pr.x + pr.dx, 0.3, pr.z + pr.dz, 0x6b4a36, 4, 2); }
+  if (pr.type === 'sem') { burst(tx, 0.4, tz, 0x1d1b26, 7, 3.5); burst(tx, 0.4, tz, 0xff3b30, 3, 3); burst(tx, 0.4, tz, 0x3df07a, 3, 3); burst(pr.x + pr.dx * 2.5, 0.3, pr.z + pr.dz * 2.5, 0x3a3a44, 5, 2); }
+  else if (pr.type !== 'lamp') { burst(tx, 0.7, tz, pr.color, 12, 3); burst(pr.x + pr.dx, 0.3, pr.z + pr.dz, 0x6b4a36, 4, 2); }
   else { burst(tx, 0.4, tz, 0xfff0b8, 9, 3.5); burst(pr.x + pr.dx * 2, 0.3, pr.z + pr.dz * 2, 0x2b2838, 5, 2); }
   for (const p of peds) {
     if (p.state === 'ko') continue;
@@ -3286,14 +3288,19 @@ function armarBanda(add, cx, y, cz, ancho) {   // el público queda hacia +z
   for (const sx of [-1, 1]) { const x = cx + sx * (ancho / 2 - 0.7); add(box(1.0, 1.9, 0.8, neg), x, y + 0.95, cz + 1.2); for (const h of [0.5, 1.35]) { const c = cil(0.3, 0.03, mat(0x5a5660)); c.rotation.x = PI / 2; add(c, x, y + h, cz + 1.61); } }
   return { guitarra: [gx, iz], bajo: [jx, iz], bateria: [cx, bz - 0.55], voz: [cx, cz + 1.3] };
 }
-let bandaT = 0, bandaPaso = 0, bandaUlt = 0;
+let bandaT = 0, bandaPaso = 0, bandaUlt = 0, bandaT0 = 0;
+function bandaPos() {   // en qué paso de la vuelta va la banda ahora (con decimales; sigue contando de corrido), o null si no está sonando
+  if (!ac || ac.state !== 'running') return null; const n = ac.currentTime;
+  if (muestras.listo) return bandaLoop && n - bandaVivo < 0.7 && n >= bandaT0 ? (n - bandaT0) / 0.11 : null;
+  return n - bandaUlt < 0.5 ? bandaPaso + (n - bandaT) / 0.11 : null;
+}
 const BAJO_N = [82, 0, 82, 82, 0, 98, 0, 82, 110, 0, 110, 98, 0, 82, 73, 0], VIOLA_N = [0, 0, 330, 0, 0, 0, 392, 0, 0, 0, 440, 0, 392, 0, 330, 294];
 function bandaSuena(dt, vol, solo) {   // una vuelta de 16 pasos a ~136 pulsos por minuto; `solo` = el instrumento que estás tocando vos (la banda lo calla)
   if (!ac || !settings.sound || vol <= 0.01) return;
   if (ac.state !== 'running') return;
   if (muestras.listo) {   // la base grabada: tres pistas que dan vueltas solas; acá solo se les mueve el volumen
     bandaVivo = ac.currentTime;
-    if (!bandaLoop) { const t0 = ac.currentTime + 0.05; bandaLoop = ['bandaB', 'bandaJ', 'bandaG'].map(n => { const sr = ac.createBufferSource(), g = ac.createGain(); sr.buffer = muestras[n]; sr.loop = true; g.gain.value = 0; sr.connect(g); g.connect(salida); sr.start(t0); return { s: sr, g }; }); }
+    if (!bandaLoop) { const t0 = ac.currentTime + 0.05; bandaT0 = t0; bandaLoop = ['bandaB', 'bandaJ', 'bandaG'].map(n => { const sr = ac.createBufferSource(), g = ac.createGain(); sr.buffer = muestras[n]; sr.loop = true; g.gain.value = 0; sr.connect(g); g.connect(salida); sr.start(t0); return { s: sr, g }; }); }
     const quien = ['bateria', 'bajo', 'guitarra']; bandaLoop.forEach((v, i) => v.g.gain.setTargetAtTime(solo === quien[i] ? 0 : vol, ac.currentTime, 0.06));
     return;
   }
@@ -4663,26 +4670,31 @@ function semLuz(cx, cz, alongZ) {
 const semM = { poste: mat(0x3a3a44), caja: mat(0x1d1b26), off: [mat(0x4a1c1c), mat(0x4a3a12), mat(0x143f22)], on: [basic(0xff3b30), basic(0xffc93c), basic(0x3df07a)] };
 function ponerSemaforo(b) {
   const cx = b.i * P, cz = b.j * P; if (!b.g || !semEn(cx, cz)) return;
-  const fijo = new THREE.Group(), lit = { z: [0, 1, 2].map(() => new THREE.Group()), x: [0, 1, 2].map(() => new THREE.Group()) };
+  const postes = [];
   const medio = alongZ => (alongZ ? hwyX(cx, cz) : hwyZ(cz, cx)) ? HALF - 0.9 : ROAD;   // media calzada de la calle que va en ese sentido
   for (const [hx, hz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
     const az = hz !== 0, rx = -hz, rz = hx, lado = medio(az) + 0.7, atras = medio(!az) + 0.7, x = cx - hx * atras + rx * lado, z = cz - hz * atras + rz * lado, y = hgt(x, z), ry = Math.atan2(hx, hz), brazo = Math.min(7.5, lado - LANE);
-    const pon = (G, m, dr, yy, df) => { m.position.set(x - rx * dr - hx * df, y + yy, z - rz * dr - hz * df); m.rotation.y = ry; G.add(m); };
+    // cada poste es una cosa de la calle más (como los faroles): se choca, se cae y se rompe. Va armado alrededor de su base.
+    const g = new THREE.Group(), tilt = new THREE.Group(), content = new THREE.Group(), fijo = new THREE.Group(), lit = [0, 1, 2].map(() => new THREE.Group());
+    g.position.set(x, y, z); g.add(tilt); tilt.add(content); content.add(fijo);
+    const pon = (G, m, dr, yy, df) => { m.position.set(-rx * dr - hx * df, yy, -rz * dr - hz * df); m.rotation.y = ry; G.add(m); };
     pon(fijo, box(0.2, 5.3, 0.2, semM.poste), 0, 2.65, 0); pon(fijo, box(0.42, 0.5, 0.42, semM.caja), 0, 0.25, 0); pon(fijo, box(brazo, 0.13, 0.13, semM.poste), brazo / 2, 5.2, 0);
     for (const [dr, yc, k] of [[brazo, 4.55, 1], [0.02, 2.75, 0.72]]) {   // la cabeza colgada sobre el carril y una repetidora en el poste
       pon(fijo, box(0.46 * k, 1.3 * k, 0.3, semM.caja), dr, yc, dr ? 0 : 0); pon(fijo, box(0.62 * k, 0.06, 0.4, semM.caja), dr, yc + 0.68 * k, 0.05);
-      for (let q = 0; q < 3; q++) { const yy = yc + (1 - q) * 0.4 * k; pon(fijo, box(0.28 * k, 0.28 * k, 0.05, semM.off[q]), dr, yy, 0.16); pon(lit[az ? 'z' : 'x'][q], box(0.3 * k, 0.3 * k, 0.05, semM.on[q]), dr, yy, 0.175); }
+      for (let q = 0; q < 3; q++) { const yy = yc + (1 - q) * 0.4 * k; pon(fijo, box(0.28 * k, 0.28 * k, 0.05, semM.off[q]), dr, yy, 0.16); pon(lit[q], box(0.3 * k, 0.3 * k, 0.05, semM.on[q]), dr, yy, 0.175); }
     }
+    fusionarGrupo(fijo); for (const G of lit) { fusionarGrupo(G); G.visible = false; content.add(G); }
+    b.g.add(g);
+    const pr = { g, tilt, content, type: 'sem', x, z, state: 'up', ang: 0, av: 0, t: 0, landed: false, len: 5.3, color: 0x3a3a44, byPlayer: false, dx: 0, dz: 0 };
+    b.props.push(pr); streetProps.push(pr); postes.push({ pr, az, lit });
   }
-  fusionarGrupo(fijo); b.g.add(fijo);
-  for (const a of ['z', 'x']) for (const G of lit[a]) { fusionarGrupo(G); G.visible = false; b.g.add(G); }
-  b.sem = { cx, cz, lit }; semaforos.push(b.sem);
+  b.sem = { cx, cz, postes }; semaforos.push(b.sem);
 }
 function updateSemaforos() {
   for (const S of semaforos) {
     if (Math.abs(S.cx - player.x) + Math.abs(S.cz - player.z) > 170) continue;
     const ez = semLuz(S.cx, S.cz, true), ex = semLuz(S.cx, S.cz, false);
-    for (let q = 0; q < 3; q++) { S.lit.z[q].visible = q === 2 - ez; S.lit.x[q].visible = q === 2 - ex; }
+    for (const T of S.postes) { const e = T.pr.state === 'up' ? 2 - (T.az ? ez : ex) : -1; for (let q = 0; q < 3; q++) T.lit[q].visible = q === e; }   // el poste chocado queda apagado
   }
 }
 function semPeaton(p) {   // ¿este peatón está por bajar a la calle con el semáforo en contra?
@@ -6914,18 +6926,34 @@ function prepararMuestras() {
   if (!ac || muestras.listo || muestras.enCurso) return; muestras.enCurso = true;
   const dosVueltas = fn => () => { for (let k = 0; k < 32; k++) fn(k % 16, k * 0.11); };   // se graban dos vueltas y se guarda la segunda: así la cola de la última nota ya está al principio y la vuelta no hace "clic"
   const pasos = [
-    ['bombo', 0.5, () => parche('bombo', 1)], ['redo', 0.35, () => parche('redo', 1)], ['plato', 1.0, () => parche('plato', 1)], ['tom', 0.5, () => parche('tom', 1)], ['hihat', 0.15, () => parche('hihat', 1)], ['ride', 1.2, () => parche('ride', 1)], ['tomB', 0.6, () => parche('tomB', 1)], ['aro', 0.15, () => parche('aro', 1)],
+    ['bombo', 1.0, () => parche('bombo', 1)], ['redo', 0.9, () => parche('redo', 1)], ['plato', 1.6, () => parche('plato', 1)], ['tom', 1.0, () => parche('tom', 1)], ['hihat', 0.2, () => parche('hihat', 1)], ['ride', 1.6, () => parche('ride', 1)], ['tomB', 1.1, () => parche('tomB', 1)], ['aro', 0.7, () => parche('aro', 1)],
     ['bandaB', VUELTA, dosVueltas((k, w) => { if (k % 4 === 0) parche('bombo', 0.55, w); if (k % 8 === 4) parche('redo', 0.4, w); if (k % 2 === 0) noise(7500, 0.03, 0.08 * VOL_MUSICA, 'highpass', w); }), VUELTA],
     ['bandaJ', VUELTA, dosVueltas((k, w) => { if (BAJO_N[k]) notaBajo(BAJO_N[k], w, 0.2, 0.55); }), VUELTA],
     ['bandaG', VUELTA, dosVueltas((k, w) => { if (VIOLA_N[k]) notaViola(VIOLA_N[k] / 2, w, 0.2, 0.13, true); }), VUELTA],
-    ...Object.keys(RIFFS).flatMap(que => RIFFS[que].map((r, n) => ['riff_' + que + n, r.reduce((a, q) => a + q[1], 0) + 0.7, () => tocarRiff(que, r)]))
+    ...Object.keys(RIFFS).flatMap(que => RIFFS[que].map((r, n) => ['riff_' + que + n, r.reduce((a, q) => a + q[1], 0) + 1.3, () => tocarRiff(que, r)]))
   ];
   let p = Promise.resolve();
   for (const [n, dur, fn, desde] of pasos) p = p.then(() => grabar(n, dur, fn, desde || 0));
   p.then(() => { muestras.listo = true; muestras.enCurso = false; }, () => { muestras.enCurso = false; muestras.fallo = true; });
 }
-function tocarMuestra(n, vol, when = 0) {
-  const sr = ac.createBufferSource(), g = ac.createGain(); sr.buffer = muestras[n]; g.gain.value = vol; sr.connect(g); g.connect(salida); sr.start(ac.currentTime + when);
+function tocarMuestra(n, vol, when = 0, rate = 1) {
+  const sr = ac.createBufferSource(), g = ac.createGain(); sr.buffer = muestras[n]; sr.playbackRate.value = rate; g.gain.value = vol; sr.connect(g); g.connect(salida); sr.start(ac.currentTime + when);
+}
+/* "sala": un poco de eco de salón para la voz, la guitarra y la batería. Solo se usa al grabar las muestras (no cuesta nada al tocar);
+   si el navegador no puede, devuelve null y el sonido queda seco. */
+const ambNodos = new WeakMap();
+function ambiente() {
+  try {
+    let n = ambNodos.get(ac); if (n) return n;
+    const cv = ac.createConvolver(), L = Math.floor(ac.sampleRate * 1.0), b = ac.createBuffer(1, L, ac.sampleRate), d = b.getChannelData(0), w = ac.createGain();
+    for (let i = 0; i < L; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / L, 3);
+    cv.buffer = b; n = ac.createGain(); w.gain.value = 0.6; n.connect(cv); cv.connect(w); w.connect(salida); ambNodos.set(ac, n); return n;
+  } catch (e) { return null; }
+}
+function aSala(nodo, cuanto) { if (!grabando) return; const a = ambiente(); if (!a) return; const g = ac.createGain(); g.gain.value = cuanto; nodo.connect(g); g.connect(a); }
+function chasquido(dest, t, freq, dur, v) {   // el golpecito de la púa o del dedo al principio de la nota
+  const sr = ac.createBufferSource(), fl = ac.createBiquadFilter(), g = ac.createGain(); sr.buffer = noiseBuf; sr.loop = true; fl.type = 'bandpass'; fl.frequency.value = freq; fl.Q.value = 1;
+  g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur); sr.connect(fl); fl.connect(g); g.connect(dest); sr.start(t, Math.random() * 0.3); sr.stop(t + dur + 0.03);
 }
 function pararBanda() {
   const L = bandaLoop; if (!L) return; bandaLoop = null;
@@ -6945,61 +6973,70 @@ function tone(type, f0, f1, dur, vol, when = 0) {
 }
 /* instrumentos de la banda. Bajo eléctrico: sierra + cuadrada + sub por un pasabajos que se cierra (el "plum"). Guitarra eléctrica: dos sierras
    desafinadas (y la quinta, si es acorde) por una distorsión, con vibrato en las notas largas (el "bim" de un punteo). Parches de batería aparte. */
-let curvaDist = null;
+let curvaDist = null, curvaBajo = null;
 const VOL_MUSICA = 0.5;   // volumen general de la banda y de los instrumentos (bajarlo o subirlo acá)
-function notaBajo(f, when = 0, dur = 0.42, vol = 0.9) {
+const VOL_TOCAR = 1.8;    // cuánto más fuerte suena lo que tocás vos (frases de bajo, guitarra y voz, y los parches de la batería)
+function notaBajo(f, when = 0, dur = 0.42, vol = 0.9) {   // sierra + cuadrada + sub + octava, por un pasabajos que se cierra y una saturación suave (más cuerpo), con el golpe del dedo
   vol *= VOL_MUSICA;
-  const t = ac.currentTime + when, fl = ac.createBiquadFilter(), g = ac.createGain();
-  fl.type = 'lowpass'; fl.Q.value = 7; fl.frequency.setValueAtTime(Math.min(2400, f * 14), t); fl.frequency.exponentialRampToValueAtTime(Math.max(160, f * 2.2), t + dur * 0.55);
-  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.008); g.gain.exponentialRampToValueAtTime(vol * 0.45, t + 0.14); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-  for (const [tipo, mult, gan, det] of [['sawtooth', 1, 0.65, 0], ['square', 1, 0.3, -7], ['sine', 0.5, 0.7, 0]]) {
+  if (!curvaBajo) { curvaBajo = new Float32Array(512); for (let i = 0; i < 512; i++) curvaBajo[i] = Math.tanh((i / 256 - 1) * 2.2); }
+  const t = ac.currentTime + when, fl = ac.createBiquadFilter(), ws = ac.createWaveShaper(), g = ac.createGain();
+  ws.curve = curvaBajo;
+  fl.type = 'lowpass'; fl.Q.value = 3.5; fl.frequency.setValueAtTime(Math.min(2600, f * 16), t); fl.frequency.exponentialRampToValueAtTime(Math.max(220, f * 3), t + dur * 0.6);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.007); g.gain.exponentialRampToValueAtTime(vol * 0.6, t + 0.16); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  for (const [tipo, mult, gan, det] of [['sawtooth', 1, 0.5, 0], ['square', 1, 0.22, -7], ['sine', 0.5, 0.5, 0], ['sine', 2, 0.16, 4]]) {
     const o = ac.createOscillator(), og = ac.createGain(); o.type = tipo; o.frequency.setValueAtTime(f * mult * 1.03, t); o.frequency.exponentialRampToValueAtTime(f * mult, t + 0.05); o.detune.value = det; og.gain.value = gan;
     o.connect(og); og.connect(fl); o.start(t); o.stop(t + dur + 0.05);
   }
-  fl.connect(g); g.connect(salida);
+  chasquido(g, t, 1900, 0.018, 0.5);
+  fl.connect(ws); ws.connect(g); g.connect(salida);
 }
-function notaViola(f, when = 0, dur = 0.45, vol = 0.4, acorde = false) {
+function notaViola(f, when = 0, dur = 0.45, vol = 0.4, acorde = false) {   // sierras desafinadas por una distorsión; la nota va cayendo de a poco como una cuerda, con el golpe de la púa; los acordes llevan quinta y octava
   vol *= VOL_MUSICA;
   if (!curvaDist) { curvaDist = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = i / 512 - 1; curvaDist[i] = Math.tanh(x * 9) * 0.9 + Math.sin(x * 3) * 0.1; } }
   if (!violaBus) { const hp = ac.createBiquadFilter(), pk = ac.createBiquadFilter(), lp = ac.createBiquadFilter(); violaBus = hp;
-    lp.type = 'lowpass'; lp.frequency.value = 3600; lp.Q.value = 0.7; hp.type = 'highpass'; hp.frequency.value = 140; pk.type = 'peaking'; pk.frequency.value = 1500; pk.gain.value = 7; pk.Q.value = 1.2;
-    hp.connect(pk); pk.connect(lp); lp.connect(salida); }
+    lp.type = 'lowpass'; lp.frequency.value = 3800; lp.Q.value = 0.7; hp.type = 'highpass'; hp.frequency.value = 130; pk.type = 'peaking'; pk.frequency.value = 1400; pk.gain.value = 6; pk.Q.value = 1.1;
+    hp.connect(pk); pk.connect(lp); lp.connect(salida); aSala(lp, 0.28); }
   const t = ac.currentTime + when, pre = ac.createGain(), ws = ac.createWaveShaper(), g = ac.createGain();
   ws.curve = curvaDist; pre.gain.value = 0.9;
-  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.006); g.gain.setValueAtTime(vol * 0.85, t + dur * 0.6); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.006); g.gain.exponentialRampToValueAtTime(vol * 0.6, t + dur * 0.78); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
   const lfo = dur > 0.5 ? ac.createOscillator() : null, lg = lfo ? ac.createGain() : null;
   if (lfo) { lfo.frequency.value = 5.6; lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(f * 0.012, t + 0.3); lfo.connect(lg); lfo.start(t); lfo.stop(t + dur + 0.05); }
-  for (const [mult, gan, det] of acorde ? [[1, 0.6, -6], [1, 0.45, 6], [1.5, 0.5, 0]] : [[1, 0.6, -5], [1, 0.6, 5], [2, 0.15, 0]]) {
+  for (const [mult, gan, det] of acorde ? [[1, 0.5, -6], [1, 0.38, 6], [1.5, 0.42, 0], [2, 0.26, 3]] : [[1, 0.6, -5], [1, 0.6, 5], [2, 0.18, 0]]) {
     const o = ac.createOscillator(), og = ac.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f * mult * 0.985, t); o.frequency.exponentialRampToValueAtTime(f * mult, t + 0.03); o.detune.value = det; og.gain.value = gan;
     if (lg) lg.connect(o.frequency); o.connect(og); og.connect(pre); o.start(t); o.stop(t + dur + 0.05);
   }
+  chasquido(pre, t, 3000, 0.014, 0.45);
   pre.connect(ws); ws.connect(g); g.connect(violaBus);
 }
-const FORMANTES = { a: [[800, 1, 6], [1200, 0.6, 7], [2600, 0.2, 8]], o: [[480, 1, 6], [850, 0.5, 7], [2500, 0.12, 8]], e: [[450, 1, 6], [1900, 0.5, 8], [2600, 0.2, 8]], u: [[340, 1, 6], [720, 0.35, 7], [2400, 0.08, 8]] };
-function notaVoz(f, when = 0, dur = 0.4, vol = 0.5, vocal = 'a') {   // una voz simple: sierra + triángulo por tres filtros que hacen de vocal (a, o, e, u), con vibrato y la nota que entra desde abajo
-  vol *= VOL_MUSICA;
-  const t = ac.currentTime + when, F = FORMANTES[vocal] || FORMANTES.a, g = ac.createGain(), o = ac.createOscillator(), o2 = ac.createOscillator(), mix = ac.createGain(), g2 = ac.createGain(), lfo = ac.createOscillator(), lg = ac.createGain();
-  o.type = 'sawtooth'; o2.type = 'triangle'; mix.gain.value = 1; g2.gain.value = 0.45;
-  for (const q of [o, o2]) { q.frequency.setValueAtTime(f * 0.93, t); q.frequency.exponentialRampToValueAtTime(f, t + 0.07); }
-  lfo.frequency.value = 5.8; lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(f * 0.016, t + Math.min(0.25, dur * 0.6)); lfo.connect(lg); lg.connect(o.frequency); lg.connect(o2.frequency);
-  o.connect(mix); o2.connect(g2); g2.connect(g);
-  for (const [fr, gan, Q] of F) { const bp = ac.createBiquadFilter(), bg = ac.createGain(); bp.type = 'bandpass'; bp.frequency.value = fr; bp.Q.value = Q; bg.gain.value = gan * 1.6; mix.connect(bp); bp.connect(bg); bg.connect(g); }
-  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.04); g.gain.setValueAtTime(vol * 0.9, t + dur * 0.7); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-  g.connect(salida); for (const q of [o, o2, lfo]) { q.start(t); q.stop(t + dur + 0.05); }
+const FORMANTES = { a: [[730, 1, 6], [1090, 0.6, 7], [2440, 0.3, 9], [3300, 0.18, 10]], o: [[500, 1, 6], [860, 0.55, 7], [2400, 0.15, 9], [3200, 0.1, 10]], e: [[480, 1, 6], [1800, 0.5, 8], [2500, 0.28, 9], [3300, 0.15, 10]], u: [[350, 1, 6], [700, 0.4, 7], [2300, 0.09, 9], [3200, 0.07, 10]] };
+function notaVoz(f, when = 0, dur = 0.4, vol = 0.5, vocal = 'a') {   // voz de cantante: dos sierras apenas desafinadas una octava abajo (registro de hombre) + un doble arriba + aire, por cuatro filtros que hacen de vocal; entra desde abajo, con vibrato, y queda con eco de sala
+  vol *= VOL_MUSICA; f *= 0.5;
+  const t = ac.currentTime + when, F = FORMANTES[vocal] || FORMANTES.a, g = ac.createGain(), mix = ac.createGain(), lfo = ac.createOscillator(), lg = ac.createGain(), oscs = [lfo];
+  lfo.frequency.value = 5.5 + Math.random() * 0.5; lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(f * 0.014, t + Math.min(0.3, dur * 0.6)); lfo.connect(lg);
+  for (const [tipo, mult, gan, det, dest] of [['sawtooth', 1, 0.6, -7, mix], ['sawtooth', 1, 0.6, 7, mix], ['sawtooth', 2, 0.22, 0, mix], ['triangle', 1, 0.35, 0, g]]) {
+    const o = ac.createOscillator(), og = ac.createGain(); o.type = tipo; o.detune.value = det; og.gain.value = gan;
+    o.frequency.setValueAtTime(f * mult * 0.93, t); o.frequency.exponentialRampToValueAtTime(f * mult, t + 0.08); lg.connect(o.frequency); o.connect(og); og.connect(dest); oscs.push(o);
+  }
+  { const sr = ac.createBufferSource(), ag = ac.createGain(); sr.buffer = noiseBuf; sr.loop = true; ag.gain.value = 0.05; sr.connect(ag); ag.connect(mix); sr.start(t, Math.random() * 0.3); sr.stop(t + dur + 0.05); }   // aire
+  for (const [fr, gan, Q] of F) { const bp = ac.createBiquadFilter(), bg = ac.createGain(); bp.type = 'bandpass'; bp.frequency.value = fr; bp.Q.value = Q; bg.gain.value = gan * 2; mix.connect(bp); bp.connect(bg); bg.connect(g); }
+  const fin = Math.max(0.1, dur - 0.12);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.05); g.gain.setValueAtTime(vol * 0.9, t + fin); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  g.connect(salida); aSala(g, 0.4); for (const q of oscs) { q.start(t); q.stop(t + dur + 0.05); }
 }
-function parche(q, vol = 1, when = 0) {   // bombo, redoblante, platillo o tom, con cuerpo
-  if (!grabando && muestras[q]) { tocarMuestra(q, vol, when); return; }   // ya está grabado: se reproduce
+function parche(q, vol = 1, when = 0, rate = 1) {   // los parches de la batería, con cuerpo y un poco de sala
+  if (!grabando && muestras[q]) { tocarMuestra(q, vol, when, rate); return; }   // ya está grabado: se reproduce
   vol *= VOL_MUSICA;
-  const t = ac.currentTime + when, ruido = (freq, dur, v, tipo, Q = 0.8) => { const sr = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); sr.buffer = noiseBuf; sr.loop = true; f.type = tipo; f.frequency.value = freq; f.Q.value = Q; g.gain.setValueAtTime(v * vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur); sr.connect(f); f.connect(g); g.connect(salida); sr.start(t, Math.random() * 0.2); sr.stop(t + dur + 0.03); };
-  const golpe = (tipo, f0, f1, dur, v) => { const o = ac.createOscillator(), g = ac.createGain(); o.type = tipo; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur * 0.7); g.gain.setValueAtTime(v * vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur); o.connect(g); g.connect(salida); o.start(t); o.stop(t + dur + 0.03); };
-  if (q === 'bombo') { golpe('sine', 165, 42, 0.32, 1.0); golpe('triangle', 90, 45, 0.12, 0.5); ruido(1800, 0.02, 0.35, 'lowpass'); }
-  else if (q === 'redo') { ruido(3200, 0.2, 0.75, 'bandpass', 0.6); ruido(7000, 0.12, 0.35, 'highpass'); golpe('triangle', 235, 170, 0.11, 0.55); }
-  else if (q === 'plato') { ruido(8500, 0.9, 0.5, 'highpass'); ruido(5200, 0.5, 0.3, 'bandpass', 2); golpe('square', 5400, 5200, 0.06, 0.05); }
+  const t = ac.currentTime + when, out = ac.createGain(); out.connect(salida); if (q !== 'hihat') aSala(out, q === 'bombo' ? 0.1 : 0.22);
+  const ruido = (freq, dur, v, tipo, Q = 0.8) => { const sr = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); sr.buffer = noiseBuf; sr.loop = true; f.type = tipo; f.frequency.value = freq; f.Q.value = Q; g.gain.setValueAtTime(v * vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur); sr.connect(f); f.connect(g); g.connect(out); sr.start(t, Math.random() * 0.2); sr.stop(t + dur + 0.03); };
+  const golpe = (tipo, f0, f1, dur, v) => { const o = ac.createOscillator(), g = ac.createGain(); o.type = tipo; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur * 0.7); g.gain.setValueAtTime(v * vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur); o.connect(g); g.connect(out); o.start(t); o.stop(t + dur + 0.03); };
+  if (q === 'bombo') { golpe('sine', 150, 44, 0.4, 1.1); golpe('triangle', 95, 48, 0.14, 0.5); ruido(3000, 0.012, 0.5, 'bandpass', 1); ruido(1800, 0.02, 0.3, 'lowpass'); }
+  else if (q === 'redo') { ruido(2600, 0.24, 0.8, 'bandpass', 0.5); ruido(6500, 0.16, 0.45, 'highpass'); golpe('triangle', 240, 180, 0.12, 0.6); golpe('sine', 330, 250, 0.07, 0.3); }
+  else if (q === 'plato') { ruido(8500, 1.1, 0.5, 'highpass'); ruido(5200, 0.6, 0.32, 'bandpass', 2); golpe('square', 5400, 5200, 0.06, 0.05); }
   else if (q === 'hihat') { ruido(9000, 0.07, 0.5, 'highpass'); golpe('square', 6200, 6000, 0.03, 0.03); }
   else if (q === 'ride') { ruido(6500, 1.1, 0.6, 'bandpass', 3); golpe('square', 3100, 3050, 0.5, 0.14); golpe('sine', 4600, 4550, 0.3, 0.14); }
-  else if (q === 'tomB') { golpe('sine', 150, 68, 0.45, 1.0); golpe('triangle', 220, 110, 0.12, 0.3); ruido(600, 0.04, 0.2, 'lowpass'); }
+  else if (q === 'tomB') { golpe('sine', 150, 68, 0.5, 1.0); golpe('triangle', 220, 110, 0.12, 0.3); ruido(600, 0.04, 0.25, 'lowpass'); }
   else if (q === 'aro') { golpe('triangle', 900, 520, 0.05, 0.6); ruido(2400, 0.04, 0.45, 'bandpass', 2); golpe('square', 1700, 1500, 0.03, 0.08); }
-  else { golpe('sine', 260, 115, 0.34, 0.9); golpe('triangle', 390, 180, 0.1, 0.3); ruido(900, 0.04, 0.2, 'lowpass'); }
+  else { golpe('sine', 260, 115, 0.38, 0.9); golpe('triangle', 390, 180, 0.1, 0.3); ruido(900, 0.04, 0.25, 'lowpass'); }
 }
 function noise(freq, dur, vol, kind = 'lowpass', when = 0) {
   if (!grabando && voces >= MAX_VOCES) return;
@@ -10996,7 +11033,7 @@ function updateBandaSala(R, dt) {
     }
   }
   if (show && tocan) bandaSuena(dt, 0.25 + 0.75 * Math.min(1, tocan / 3), bateriaOn ? 'bateria' : R.tocaT > 0 ? R.tocaQue : null);
-  if (bateriaOn) { if (room !== bateriaR || state !== 'inside') cerrarBateria(); else { const pr = player.rig, g2 = bateriaGolpe > 0; bateriaGolpe -= dt; pr.armL.rotation.x = -1.15 + (g2 && bateriaMano ? 0.7 : 0); pr.armR.rotation.x = -1.15 + (g2 && !bateriaMano ? 0.7 : 0); pr.armL.rotation.z = 0.2; pr.armR.rotation.z = -0.2; } }
+  if (bateriaOn) { if (room !== bateriaR || state !== 'inside') cerrarBateria(); else { bateriaRitmo(dt); const pr = player.rig, g2 = bateriaGolpe > 0; bateriaGolpe -= dt; pr.armL.rotation.x = -1.15 + (g2 && bateriaMano ? 0.7 : 0); pr.armR.rotation.x = -1.15 + (g2 && !bateriaMano ? 0.7 : 0); pr.armL.rotation.z = 0.2; pr.armR.rotation.z = -0.2; } }
 }
 const CANTOS_POGO = ['¡AGUANTE LA GUITARRA!', '¡AGUANTE EL INDIO!', '¡AGUANTE EL ROCK!', '¡HAGAMOS POGO!', '¡POGO, POGO, POGO!', '¡AGUANTE EL ROCK NACIONAL!', '¡OLÉ, OLÉ, OLÉ, OLÉ!', '¡VAMOS LOS RICOTEROS!',
   '¡ESTO ES UNA MISA, LOCO!', '¡EL QUE NO SALTA ES UN CHETO!', '¡TODOS A SALTAR!', '¡ABRAN LA RONDA!', '¡SUBAN EL VOLUMEN!', '¡QUÉ VIOLERO, POR DIOS!', '¡AGUANTE EL BAJO!', '¡DALE BATERO, DALE!', '¡BANDERAS ARRIBA!', '¡QUE NO PARE NUNCA!',
@@ -11032,36 +11069,53 @@ const RIFFS = {   // [nota, cuánto dura, extra] — cada vez que tocás sale un
     [[587, 0.2, 'a'], [494, 0.2, 'a'], [440, 0.2, 'a'], [392, 0.2, 'a'], [330, 0.4, 'o'], [392, 0.4, 'o'], [330, 0.9, 'o']]]
 };
 const RIFF_POP = { bajo: ['♪ PLUM PLUM PLUM PLUM ♪', '♪ DUM DUM DU-DUM ♪', '♪ PLUM PA PLUM ♪', '♪ DUUUM DUM DUM ♪', '♪ TUCU TUCU PLUM ♪'], guitarra: ['♪ BIM BIM BIM BIM ♪', '♪ CHAN CHAN CHAAAN ♪', '♪ TIRIRIRÍ ♪', '♪ TARARÁ TARARÁ ♪', '♪ ÑIAAAU ♪'], voz: ['♪ NA NA NAAA ♪', '♪ OH OH OHHH ♪', '♪ LE LE LA LAAA ♪', '♪ UUUH YEAAAH ♪', '♪ NA NA NA NO OHHH ♪'] };
-function tocarRiff(que, r) { let t = 0; for (const [f, d, x] of r) { if (que === 'bajo') notaBajo(f, t, d * 1.5, 1.35); else if (que === 'voz') notaVoz(f, t, d * 1.05, 1.5, x); else notaViola(f, t, d * (d > 0.5 ? 1 : 1.6), 0.5, !!x); t += d; } }
+function tocarRiff(que, r) { let t = 0; for (const [f, d, x] of r) { if (que === 'bajo') notaBajo(f, t, d * 1.5, 1.35); else if (que === 'voz') notaVoz(f, t, d * 1.05, 1.5, x); else notaViola(f, t, d * (d > 0.5 ? 1 : 1.6), 0.4, !!x); t += d; } }
 function tocarInstrumento(R, que) {
   if (que === 'bateria') { abrirBateria(R); return; }
   initAudio(); const L = RIFFS[que]; let n = (Math.random() * L.length) | 0; if (n === R['riff_' + que]) n = (n + 1) % L.length; R['riff_' + que] = n;   // nunca la misma frase dos veces seguidas
   R.tocaT = L[n].reduce((a, q) => a + q[1], 0) + 0.3; R.tocaQue = que;
-  if (ac && settings.sound) try { if (muestras['riff_' + que + n]) tocarMuestra('riff_' + que + n, 1); else tocarRiff(que, L[n]); } catch (e) {}
+  if (ac && settings.sound) try { if (muestras['riff_' + que + n]) tocarMuestra('riff_' + que + n, VOL_TOCAR); else tocarRiff(que, L[n]); } catch (e) {}
   pop(RIFF_POP[que][n], R.px, 2.9, R.pz, 'got');
   const m = R.actors.find(a => a.banda === que && a.st === 'idle'); if (m && !R.heist && Math.random() < 0.4) setTimeout(() => { if (room === R) roomSay(m, que === 'voz' ? ['¡EY, EL MICRÓFONO ES MÍO! ...BUENO, DALE', '¡CANTATE UNA, DALE!', '¡NO ME DESAFINES, EH!'] : ['¡EY! ...BUENO, DALE, TOCÁ UNA', '¡NO ME LA DESAFINES!', '¡MIRÁ QUE SALE CARA, EH!']); }, 500);
   const pub = R.actors.filter(a => a.role === 'customer' && a.st === 'browse'); if (pub.length && !R.heist && Math.random() < 0.5) setTimeout(() => { if (room === R) roomSay(pick(pub), que === 'voz' ? ['¡BRAVO!', '¡QUÉ VOZ! xD', '¡OTRA, OTRA!', '¡CANTA MEJOR QUE EL CANTANTE!'] : ['¡BRAVO!', '¡OTRA, OTRA!', '¡ESE NO ES DE LA BANDA! xD', '¡TEMAZO!']); }, 1500);
 }
 /* minijuego de batería: cuatro parches sobre la pantalla (flechas del teclado o tocando): ▲ platillo, ◀ redoblante, ▼ bombo, ▶ tom */
 let bateriaOn = false, bateriaR = null, bateriaUI = null, bateriaGolpe = 0, bateriaMano = false, bateriaN = 0;
+const BR = { combo: 0, ult: -9, mejor: 0, msg: '', msgT: 0, luz: '', txt: '' };   // seguir el ritmo: con la banda tocando, bombo y redoblante se prenden de a uno por pulso; pegarles justo suma
 const BAT = { hihat: ['Z', 'HI-HAT', '#c9ccd2'], plato: ['▲', 'PLATILLO', '#e8c766'], ride: ['V', 'CAMPANA', '#d9a441'], aro: ['X', 'ARO', '#f28ab2'], redo: ['◀', 'REDOBLANTE', '#f4f1ea'], bombo: ['▼', 'BOMBO', '#ef5a3c'], tom: ['▶', 'TOM', '#5b8bd9'], tomB: ['C', 'TOM DE PISO', '#2bb3a3'] }, TECLAS_BAT = { arrowup: 'plato', arrowleft: 'redo', arrowdown: 'bombo', arrowright: 'tom', z: 'hihat', x: 'aro', c: 'tomB', v: 'ride' };
 function golpeBateria(q) {
   initAudio(); bateriaGolpe = 0.12; bateriaMano = !bateriaMano; bateriaN++;
   if (ac && settings.sound) try {
-    parche(q, 1);
+    parche(q, VOL_TOCAR, 0, 0.97 + Math.random() * 0.06);   // cada golpe sale apenas distinto
   } catch (e) {}
+  if (q === 'bombo' || q === 'redo') {
+    const pos = bandaPos();
+    if (pos != null) {
+      const bt = Math.round(pos / 4), err = Math.abs(pos - bt * 4) * 0.11, toca = bt % 2 === 0 ? 'bombo' : 'redo';
+      if (q === toca && err < 0.17) {
+        if (bt !== BR.ult) {
+          BR.ult = bt; BR.combo++; BR.mejor = Math.max(BR.mejor, BR.combo); BR.msg = err < 0.07 ? '¡JUSTO!' : '¡BIEN!'; BR.msgT = 0.5;
+          const R0 = bateriaR;
+          if (BR.combo % 8 === 0 && R0 && room === R0 && !R0.heist) {   // cada 8 seguidos, el público tira propina
+            const plata = Math.min(40, 10 + BR.combo / 8 * 5); addMoney(plata); sfx('cash'); pop('+$' + plata + ' PROPINA · RITMO ×' + BR.combo, R0.px, 3.1, R0.pz, 'got');
+            const pub0 = R0.actors.filter(a => a.role === 'customer' && a.st === 'browse'); if (pub0.length) roomSay(pick(pub0), ['¡QUÉ BATERO!', '¡NO PARES!', '¡TOMÁ, PARA LA BIRRA!', '¡ESE RITMO, ESE RITMO!', '¡SOS UN RELOJ! xD']);
+          }
+        }
+      } else if (BR.combo) { BR.combo = 0; BR.msg = 'SE CORTÓ'; BR.msgT = 0.6; }
+    }
+  }
   const b = bateriaUI && bateriaUI.querySelector('[data-b="' + q + '"]'); if (b) { b.style.transform = 'scale(0.86)'; setTimeout(() => { b.style.transform = ''; }, 90); }
   const R = bateriaR; if (R && room === R && !R.heist && bateriaN % 12 === 0) { const pub = R.actors.filter(a => a.role === 'customer' && a.st === 'browse'); if (pub.length) roomSay(pick(pub), ['¡DALE, BATERO!', '¡QUÉ REDOBLE!', '¡BRAVO!', '¡OTRA, OTRA!']); }
 }
 function abrirBateria(R) {
-  if (bateriaOn) return; initAudio(); bateriaOn = true; bateriaR = R; bateriaN = 0;
+  if (bateriaOn) return; initAudio(); bateriaOn = true; bateriaR = R; bateriaN = 0; BR.combo = 0; BR.ult = -9; BR.mejor = 0; BR.msgT = 0; BR.luz = BR.txt = '';
   if (!bateriaUI) {   // se arma una sola vez: un panel abajo con el título, la cruz para salir y los ocho parches en una grilla
     const u = bateriaUI = document.createElement('div'), el = (tag, css, txt) => { const e = document.createElement(tag); e.style.cssText = css; if (txt) e.textContent = txt; return e; };
     u.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:60;display:flex;justify-content:center;padding:0 10px calc(10px + env(safe-area-inset-bottom));pointer-events:none;touch-action:none;user-select:none;-webkit-user-select:none;font-family:inherit';
     const p = el('div', 'pointer-events:auto;width:100%;max-width:560px;box-sizing:border-box;background:rgba(29,27,46,.9);border:3px solid #1d1b2e;border-radius:18px;padding:8px 10px 12px;box-shadow:0 6px 0 rgba(0,0,0,.35)'); p.dataset.panel = '1';
     const h = el('div', 'display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px');
     const tt = el('div', 'display:flex;flex-direction:column;gap:1px;min-width:0'); tt.appendChild(el('span', 'font-weight:900;font-size:15px;letter-spacing:1px;color:#ffc93c', 'BATERÍA'));
-    tt.appendChild(el('span', 'font-weight:700;font-size:11px;color:#fff4e2;opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis', DESKTOP ? 'FLECHAS Y Z · X · C · V   —   F PARA SALIR' : 'TOCÁ LOS PARCHES'));
+    { const inf = el('span', 'font-weight:700;font-size:11px;color:#fff4e2;opacity:.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis', DESKTOP ? 'FLECHAS Y Z · X · C · V   —   F PARA SALIR' : 'TOCÁ LOS PARCHES'); inf.dataset.info = '1'; tt.appendChild(inf); }
     const x = el('button', 'flex:none;width:40px;height:40px;border-radius:50%;border:3px solid #fff4e2;background:#ef5a3c;color:#fff;font-weight:900;font-size:18px;line-height:1;padding:0;cursor:pointer;touch-action:none', '✕'); x.setAttribute('aria-label', 'Dejar de tocar la batería');
     x.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); cerrarBateria(); }); h.appendChild(tt); h.appendChild(x); p.appendChild(h);
     const gr = el('div', 'display:grid;gap:8px;grid-template-columns:repeat(4,1fr)'); gr.dataset.grilla = '1';
@@ -11075,6 +11129,20 @@ function abrirBateria(R) {
   bateriaUI.style.display = 'flex'; const ct = document.getElementById('controls'); if (ct) ct.style.visibility = 'hidden';
   input.l = input.r = input.fwd = input.back = false; player.walking = false;
   pop('♪ ¡A LA BATERÍA! ♪', R.px, 3.0, R.pz, 'got');
+}
+function bateriaRitmo(dt) {   // cada cuadro, sentado en la batería: prende el parche que toca y actualiza el cartel
+  if (!bateriaUI) return;
+  const pos = bandaPos(); let luz = '';
+  if (pos != null) {
+    const fr = pos / 4, bt = Math.round(fr);
+    if (Math.abs(fr - bt) < 0.24) luz = bt % 2 === 0 ? 'bombo' : 'redo';
+    if (BR.combo && Math.floor(fr - 0.45) > BR.ult + 1) { BR.combo = 0; BR.msg = 'SE CORTÓ'; BR.msgT = 0.6; }   // dejaste pasar dos pulsos
+  } else BR.combo = 0;
+  if (luz !== BR.luz) { BR.luz = luz; for (const q of ['bombo', 'redo']) { const b = bateriaUI.querySelector('[data-b="' + q + '"]'); if (b) b.style.boxShadow = q === luz ? '0 0 0 4px #fff, 0 0 20px 8px #ffc93c' : '0 4px 0 #0c0b14'; } }
+  if (BR.msgT > 0) BR.msgT -= dt;
+  const base = DESKTOP ? 'FLECHAS Y Z · X · C · V   —   F PARA SALIR' : 'TOCÁ LOS PARCHES';
+  const txt = pos == null ? base : (BR.msgT > 0 ? BR.msg + '  ' : '') + (BR.combo ? 'RITMO ×' + BR.combo + (BR.combo % 8 ? '' : ' ★') : 'SEGUÍ LAS LUCES: ' + (DESKTOP ? '▼ BOMBO · ◀ REDOBLANTE' : 'BOMBO · REDOBLANTE'));
+  if (txt !== BR.txt) { BR.txt = txt; const i = bateriaUI.querySelector('[data-info]'); if (i) i.textContent = txt; }
 }
 function bateriaAjustar() {   // parado: dos filas de cuatro; con el celular acostado: una sola fila de ocho, más baja, para no tapar la pantalla
   const ac2 = innerWidth > innerHeight && innerHeight <= 500, gr = bateriaUI.querySelector('[data-grilla]');
